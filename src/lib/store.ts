@@ -61,7 +61,7 @@ function adoptBaseIds(blocks: Block[], base: Block[]): Block[] {
 /** 一段實際紀錄的格式是否正確 */
 function parseEntry(raw: unknown): Entry | null {
   if (!isRecord(raw)) return null;
-  const { ref, label, type, start, end, cut, float, long } = raw;
+  const { ref, label, type, start, end, cut, float, long, part } = raw;
   if (typeof ref !== 'string' || typeof label !== 'string' || !isBlockType(type) || !isTime(start)) return null;
   if (end !== undefined && (!isTime(end) || toMin(end) < toMin(start))) return null;
   const e: Entry = { ref, label, type: legacyType(type, label), start };
@@ -69,6 +69,7 @@ function parseEntry(raw: unknown): Entry | null {
   if (cut === true) e.cut = true;
   if (float === true) e.float = true;
   if (long === true) e.long = true;
+  if (part === true && float !== true) e.part = true;
   return e;
 }
 

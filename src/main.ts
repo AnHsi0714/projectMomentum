@@ -191,7 +191,7 @@ function focusSeg(index: number, scroll = false): boolean {
  * 「現在」區塊的開始、結束按鈕：寫進實際紀錄並存檔，不經過調整時間表。
  * 按完後焦點放回「現在」區塊的第一個按鈕（按鈕可能換了一組），沒有就放到頁面標題。
  */
-function handleRun(act: string, ref: string | undefined, at: number | undefined) {
+function handleRun(act: string, ref: string | undefined, at: number | undefined, part = false) {
   const now = currentTime();
   const sel = state.selDate;
   const dk = dkey(sel);
@@ -220,15 +220,19 @@ function handleRun(act: string, ref: string | undefined, at: number | undefined)
   } else if (act === 'start') {
     const b = blocks.find(x => x.id === ref);
     if (!b) return;
-    startTask(dk, b, now);
-    message = `${r && r.ref !== b.id ? `「${r.label}」已結束。` : ''}開始「${b.label}」。`;
+    startTask(dk, b, now, part);
+    message = part
+      ? `開始「${b.label}」的下一個內容，從現在開始記，本週多算一次。`
+      : `${r && r.ref !== b.id ? `「${r.label}」已結束。` : ''}開始「${b.label}」。`;
   } else if (act === 'again') {
     // 接著做剛結束的任務：從現在記新的一段。預定長度已經用完，不再問還在不在做
     const b = blocks.find(x => x.id === ref);
     if (!b) return;
-    startTask(dk, b, now);
+    startTask(dk, b, now, part);
     keepRunning(dk);
-    message = `接著做「${b.label}」，從現在開始記，做完再按結束。`;
+    message = part
+      ? `開始「${b.label}」的下一個內容，從現在開始記，本週多算一次，做完再按結束。`
+      : `接著做「${b.label}」，從現在開始記，做完再按結束。`;
   } else if (act === 'float') {
     const f = floats.find(x => x.id === ref);
     if (!f) return;
@@ -425,7 +429,7 @@ main.addEventListener('click', e => {
     // 這一天沒有任務時，焦點放在插入任務的名稱欄（見 openDraft）
     openDraft();
   } else if (run) {
-    handleRun(run.dataset.run!, run.dataset.ref, run.dataset.at === undefined ? undefined : Number(run.dataset.at));
+    handleRun(run.dataset.run!, run.dataset.ref, run.dataset.at === undefined ? undefined : Number(run.dataset.at), run.dataset.part === '1');
   } else if (action) {
     const num = (v: string | undefined) => (v === undefined ? undefined : Number(v));
     handleAction(action.dataset.act!, num(action.dataset.i), num(action.dataset.k));

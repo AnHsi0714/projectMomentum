@@ -28,6 +28,8 @@ export interface Rec {
   float?: true;
   cut?: true;
   long?: true;
+  /** 從這一段開始換成下一個內容 */
+  part?: true;
 }
 
 /** 草稿的一列：時段，做過的多帶實際紀錄的資訊 */
@@ -77,6 +79,7 @@ function buildRows(dk: string, plan: Block[], now: Date): DraftRow[] {
     if (e.float) rec.float = true;
     if (e.cut) rec.cut = true;
     if (e.long) rec.long = true;
+    if (e.part) rec.part = true;
     const label = (e.float ? undefined : plan.find(b => b.id === e.ref)?.label) ?? e.label;
     return [{ id: `r${i}`, start: e.start, end: fmtTime(finish), label, type: e.type, mode: 'press', rec }];
   });
@@ -97,9 +100,13 @@ export const isDirty = (d: Draft): boolean =>
 /**
  * 兩列是不是同一件事，接在一起或重疊時確認會合併成一段：
  * 做過的看是不是同一個任務或浮動事項的紀錄；計畫看名稱、類型與是否固定都相同。做過的和計畫不合併。
+ * 比較晚開始的那一段換了下一個內容的，是不同的內容，不合併（重疊的話是衝突）。
  */
-export const sameItem = (a: DraftRow, b: DraftRow): boolean =>
-  a.rec && b.rec ? a.rec.ref === b.rec.ref : !a.rec && !b.rec && sameTask(a, b);
+export function sameItem(a: DraftRow, b: DraftRow): boolean {
+  if (!a.rec || !b.rec) return !a.rec && !b.rec && sameTask(a, b);
+  const later = toMin(a.start) <= toMin(b.start) ? b : a;
+  return a.rec.ref === b.rec.ref && !later.rec!.part;
+}
 
 /** 確認時會合併的兩列（在草稿裡的位置，a < b），拖動時就列出來，不用等確認後才知道 */
 export function draftMerges(d: Draft): [number, number][] {
@@ -380,7 +387,13 @@ export function confirmDraft(d: Draft, now: Date): ConfirmResult {
   if (found.length > 0) return { conflicts: found };
 
   // 同一件事接在一起或重疊的先合併：做過的合成一段紀錄，中斷、超時的標記照後面那一段
-  const recMerge = mergeTouching(d.blocks.filter(b => b.rec), sameItem, (into, from) => (into.rec = from.rec));
+  const recMerge = mergeTouching(d.blocks.filter(b => b.rec), sameItem, (into, from) => {
+    // 合併後的一段從前面那一段開始，換內容的標記照前面那一段
+    const part = into.rec!.part;
+    into.rec = { ...from.rec! };
+    if (part) into.rec.part = true;
+    else delete into.rec.part;
+  });
   const planMerge = mergeTouching(d.blocks.filter(b => !b.rec), sameItem);
   const rows = sortBlocks([...recMerge.blocks, ...planMerge.blocks]);
   const done = rows.filter(b => b.rec);
@@ -392,6 +405,7 @@ export function confirmDraft(d: Draft, now: Date): ConfirmResult {
     if (r.cut && !running) e.cut = true;
     if (r.float) e.float = true;
     if (r.long) e.long = true;
+    if (r.part) e.part = true;
     return e;
   });
 

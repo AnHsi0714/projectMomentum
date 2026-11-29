@@ -83,6 +83,8 @@ export interface Entry {
   cut?: true;
   float?: true;
   long?: true;
+  /** 從這一段開始換成下一個內容（例如做完單元一，開始單元二），本週的次數多算一次 */
+  part?: true;
 }
 
 export interface Habit {

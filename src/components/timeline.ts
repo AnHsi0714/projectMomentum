@@ -4,7 +4,7 @@ import { habitOf } from '../config/habits';
 import { KIND_OF, KINDS, TYPE_LABEL } from '../config/kinds';
 import { LIFE_TYPES, isClock, SLEEP_MIN } from '../lib/blocks';
 import { draftConflicts, isRunningRow, type Draft } from '../lib/draft';
-import { logFor, plannedEnd, statusOf, type Status } from '../lib/log';
+import { entriesOf, logFor, partsOf, plannedEnd, statusOf, type Status } from '../lib/log';
 import { floatsFor, isCanceled } from '../lib/schedule';
 import { dkey, elapsedMinutes, fmtDur, fmtTime, isDone, parseKey, toMin } from '../lib/time';
 import type { Block, BlockType, Entry } from '../types';
@@ -89,12 +89,17 @@ interface ViewItem {
 /**
  * 實際紀錄的一段：左邊是實際開始與結束，右邊是計畫的時間。
  * 浮動事項沒有計畫，右邊寫「浮動」。一個任務被浮動事項打斷再繼續，會分成兩段，各自一列。
+ * 換過內容的任務，右邊再寫第幾個內容。
  */
 function entryItem(dk: string, e: Entry, plan: Block | undefined, elapsed: number, expectedEnd: number, now: Date): ViewItem {
   // 任務的最後一段照整個任務的狀態（做滿了沒、過了就寢沒）；前面被打斷、後來又接著做的段落標中斷
   const last = plan && logFor(dk).filter(x => x.ref === e.ref).at(-1) === e;
   const st: Status = !e.end ? 'running' : last ? statusOf(dk, plan, now) : e.cut ? 'cut' : 'done';
   const start = toMin(e.start);
+  // 做了不只一個內容的任務，每一段寫是第幾個內容
+  const segs = e.float ? [] : entriesOf(dk, e.ref);
+  const nth = 1 + segs.slice(1, segs.indexOf(e) + 1).filter(x => x.part).length;
+  const part = partsOf(dk, e.ref) > 1 ? `・第 ${nth} 個內容` : '';
   return {
     start,
     // 進行中的照實際開始加上預定長度往後推，例如晚 2 分鐘開始就晚 2 分鐘結束，後面的休息跟著從那時算起
@@ -102,7 +107,7 @@ function entryItem(dk: string, e: Entry, plan: Block | undefined, elapsed: numbe
     type: e.type,
     label: plan?.label ?? e.label,
     time: e.end ? timeRange(e.start, e.end) : html`${e.start} 起`,
-    plan: plan ? html`計畫 ${timeRange(plan.start, plan.end)}` : e.float ? '浮動' : undefined,
+    plan: plan ? html`計畫 ${timeRange(plan.start, plan.end)}${part}` : e.float ? '浮動' : part.slice(1) || undefined,
     badge: e.float && st !== 'running' ? '' : STATUS_BADGE[st],
     current: st === 'running',
     past: st !== 'running',

@@ -116,12 +116,19 @@ export const wokeAt = (dk: string, floats: Float[]): string | undefined => {
 /** 浮動事項比目標時間晚多少分鐘以內開始，還算完成 */
 export const TARGET_GRACE = 30;
 
-/** 今天某個習慣的一項：一個任務、固定時段或有目標時間的浮動事項。note 是沒完成時的說明 */
+/**
+ * 今天某個習慣的一項：一個任務、固定時段或有目標時間的浮動事項。note 是沒完成時的說明。
+ * parts 是做了幾個內容：任務暫停後選「下一個內容」繼續，每次多一個；其他都是 1。
+ */
 export interface HabitItem {
   ref: string;
   done: boolean;
+  parts: number;
   note?: string;
 }
+
+/** 一個任務今天做了幾個內容：第一段算一個，之後每一段標了 part 的再多一個（第一段的標記不算，例如前面的段落被刪掉了） */
+export const partsOf = (dk: string, ref: string): number => 1 + entriesOf(dk, ref).slice(1).filter(e => e.part).length;
 
 /**
  * 今天每個習慣有哪些項目，依習慣分組。只列已經開始或已經能判斷的：
@@ -145,10 +152,11 @@ export function habitItems(dk: string, now: Date): Map<string, HabitItem[]> {
     if (e.float) continue;
     // 還在時間表上的照 statusOf（被打斷但做滿了也算完成），已經刪掉的只看紀錄
     const b = blocks.find(x => x.id === e.ref);
-    add(habitOf(e), { ref: e.ref, done: (b ? statusOf(dk, b, now) : refStatus(dk, e.ref, now)) === 'done' });
+    const done = (b ? statusOf(dk, b, now) : refStatus(dk, e.ref, now)) === 'done';
+    add(habitOf(e), { ref: e.ref, done, parts: partsOf(dk, e.ref) });
   }
   for (const b of blocks) {
-    if (isClock(b) && toMin(b.start) <= elapsed && !isCanceled(dk, b)) add(habitOf(b), { ref: b.id, done: toMin(b.end) <= elapsed });
+    if (isClock(b) && toMin(b.start) <= elapsed && !isCanceled(dk, b)) add(habitOf(b), { ref: b.id, done: toMin(b.end) <= elapsed, parts: 1 });
   }
   for (const f of floatsFor(day)) {
     if (!f.start) continue;
@@ -157,9 +165,9 @@ export function habitItems(dk: string, now: Date): Map<string, HabitItem[]> {
     const at = isWake(f) ? wokeAt(dk, [f]) : entriesOf(dk, f.id)[0]?.start;
     if (at) {
       const done = toMin(at) <= limit;
-      add(habitOf(f), { ref: f.id, done, note: done ? undefined : `${at} ${verb}，目標 ${f.start}` });
+      add(habitOf(f), { ref: f.id, done, parts: 1, note: done ? undefined : `${at} ${verb}，目標 ${f.start}` });
     } else if (elapsed > limit) {
-      add(habitOf(f), { ref: f.id, done: false, note: `還沒${verb}，目標 ${f.start}` });
+      add(habitOf(f), { ref: f.id, done: false, parts: 1, note: `還沒${verb}，目標 ${f.start}` });
     }
   }
   return out;
@@ -193,11 +201,16 @@ function close(dk: string, at: number, cut: boolean): void {
 
 const push = (dk: string, e: Entry) => (data.log[dk] ??= []).push(e);
 
-/** 開始（或繼續）一個任務。正在進行的紀錄記到現在 */
-export function startTask(dk: string, b: Block, now: Date): void {
+/**
+ * 開始（或繼續）一個任務。正在進行的紀錄記到現在。
+ * part 是繼續時換成下一個內容（做完單元一，開始單元二），沒有的話是接著做同一個內容。
+ */
+export function startTask(dk: string, b: Block, now: Date, part = false): void {
   const m = elapsedMinutes(dk, now);
   close(dk, m, false);
-  push(dk, { ref: b.id, label: b.label, type: b.type, start: fmtTime(m) });
+  const e: Entry = { ref: b.id, label: b.label, type: b.type, start: fmtTime(m) };
+  if (part && entriesOf(dk, b.id).length) e.part = true;
+  push(dk, e);
   save();
 }
 

@@ -13,6 +13,7 @@ import { timeRange } from './time-range';
 //   任務多一個暫停，以及「回到」別的任務（前一個任務與被打斷、暫停的任務）：這個先暫停，切回去做那一個，之後再按繼續回來。
 //   固定時段（上課、通勤）照時鐘：名稱、還剩多久、進度尺，不用按。
 //   都沒有：休息，下面是下一個任務的開始按鈕、被打斷的任務的繼續按鈕，以及剛結束的任務的接著做按鈕。
+//     繼續與接著做旁邊各有「開始『X』的下一個內容」：做完單元一休息，回來做單元二時按這個，本週的次數多算一次。
 // 浮動事項（吃飯、洗澡、假日起床）的開始按鈕一直列在最下面，按下去會暫停正在做的任務。
 // 按鈕用 data-run 標示動作、data-ref 標示對象，由 main.ts 處理。
 
@@ -132,16 +133,23 @@ function restBody(
   const beforeDay = !started && first && m < toMin(first.start);
   const late = next ? m - toMin(next.start) : 0;
   const when = next ? (late > 0 ? `預定 ${next.start}，晚了 ${fmtDur(late)}` : late < 0 ? `預定 ${next.start}，還有 ${fmtDur(-late)}` : `預定 ${next.start}`) : '';
+  const nextPart = (act: string, b: Block) =>
+    html`<button type="button" class="btn" data-run=${act} data-ref=${b.id} data-part="1">開始「${b.label}」的下一個內容<span class="hero-btn-note">多算一次</span></button>`;
   const buttons = [
-    ...cut.map(
-      (c, k) =>
+    ...cut.flatMap(
+      (c, k) => [
         html`<button type="button" class="btn ${k === 0 ? 'btn-solid' : ''}" data-run="start" data-ref=${c.id}>繼續「${c.label}」<span class="hero-btn-note">還剩 ${fmtDur(remainingOf(dk, c))}</span></button>`,
+        nextPart('start', c),
+      ],
     ),
     next
       ? html`<button type="button" class="btn ${cut.length ? '' : 'btn-solid'}" data-run="start" data-ref=${next.id}>開始「${next.label}」</button>`
       : nothing,
     again
-      ? html`<button type="button" class="btn ${cut.length || next ? '' : 'btn-solid'}" data-run="again" data-ref=${again.id}>接著做「${again.label}」</button>`
+      ? [
+        html`<button type="button" class="btn ${cut.length || next ? '' : 'btn-solid'}" data-run="again" data-ref=${again.id}>接著做「${again.label}」</button>`,
+        nextPart('again', again),
+      ]
       : nothing,
   ];
   // 過了就寢時間：不再列任何開始、繼續的按鈕，就寢後開始的紀錄也會被自動結束

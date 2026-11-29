@@ -22,7 +22,7 @@ export interface WeekAmount {
 
 /**
  * 指定習慣在這一週（傳入 7 天）的量。每週目標算的是天數，這裡補上次數與總時數：
- *   次數：完成的項目數，同一個任務被打斷分成好幾段也只算一次（見 habitItems）。
+ *   次數：完成的項目做了幾個內容。同一個任務暫停後繼續同一個內容只算一次，選「下一個內容」繼續的多算一次（見 habitItems）。
  *   總時數：實際紀錄裡這個習慣的任務做了多久，沒做滿的也算進去；加上完成的固定時段的長度。
  *   起床（固定或浮動）不算時數。還在進行的那一段等結束才算。
  */
@@ -32,7 +32,7 @@ export function weeklyAmount(habitId: string, week: Date[], now: Date): WeekAmou
   for (const d of week) {
     const dk = dkey(d);
     const items = habitItems(dk, now).get(habitId) ?? [];
-    times += items.filter(i => i.done).length;
+    times += items.filter(i => i.done).reduce((n, i) => n + i.parts, 0);
     for (const e of logFor(dk)) {
       if (!e.float && e.end && habitOf(e) === habitId) minutes += toMin(e.end) - toMin(e.start);
     }
