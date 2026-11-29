@@ -214,7 +214,7 @@ function handleRun(act: string, ref: string | undefined, at: number | undefined,
       return;
     }
     startTaskAt(dk, b, toMin(start!));
-    // 預定長度已經用完的（接著做剛結束的任務）不再問還在不在做
+    // 預定長度已經用完的（繼續剛結束的任務）不再問還在不在做
     if (remainingOf(dk, b) === 0) keepRunning(dk);
     message = `補記「${b.label}」${start} 開始，現在還在進行，做完再按結束。`;
   } else if (act === 'start') {
@@ -225,14 +225,14 @@ function handleRun(act: string, ref: string | undefined, at: number | undefined,
       ? `開始「${b.label}」的下一個內容，從現在開始記，本週多算一次。`
       : `${r && r.ref !== b.id ? `「${r.label}」已結束。` : ''}開始「${b.label}」。`;
   } else if (act === 'again') {
-    // 接著做剛結束的任務：從現在記新的一段。預定長度已經用完，不再問還在不在做
+    // 繼續剛結束的任務：從現在記新的一段。預定長度已經用完，不再問還在不在做
     const b = blocks.find(x => x.id === ref);
     if (!b) return;
     startTask(dk, b, now, part);
     keepRunning(dk);
     message = part
       ? `開始「${b.label}」的下一個內容，從現在開始記，本週多算一次，做完再按結束。`
-      : `接著做「${b.label}」，從現在開始記，做完再按結束。`;
+      : `繼續「${b.label}」，從現在開始記，做完再按結束。`;
   } else if (act === 'float') {
     const f = floats.find(x => x.id === ref);
     if (!f) return;
@@ -247,15 +247,15 @@ function handleRun(act: string, ref: string | undefined, at: number | undefined,
     pauseRunning(dk, now);
     const b = blocks.find(x => x.id === r.ref);
     const left = b ? `，還剩 ${fmtDur(remainingOf(dk, b))}` : '';
-    message = `「${r.label}」已暫停${left}。要接著做時按「繼續」。`;
+    message = `「${r.label}」已暫停${left}。要繼續時按「繼續」。`;
   } else if (act === 'switch') {
-    // 回到別的任務（前一個或被打斷的）：現在這個先暫停（之後可以繼續），那一個從現在接著做。它的預定長度用完了就不再問還在不在做
+    // 繼續別的任務（前一個或被打斷的）：現在這個先暫停（之後可以繼續），那一個從現在接著做。它的預定長度用完了就不再問還在不在做
     const b = blocks.find(x => x.id === ref);
     if (!r || r.float || !b) return;
     pauseRunning(dk, now);
     startTask(dk, b, now);
     if (remainingOf(dk, b) === 0) keepRunning(dk);
-    message = `「${r.label}」先暫停，回到「${b.label}」。做完按結束，再按繼續回到「${r.label}」。`;
+    message = `「${r.label}」先暫停，繼續「${b.label}」。做完按結束，再按「繼續『${r.label}』」回來。`;
   } else if (act === 'keep') {
     keepRunning(dk);
     message = `好，「${r?.label ?? ''}」繼續進行，不再提醒。`;

@@ -10,10 +10,11 @@ import { timeRange } from './time-range';
 
 // 「現在」區塊：依實際紀錄顯示現在在做什麼。
 //   有任務或浮動事項在進行：名稱、已進行多久、進度尺、結束按鈕；超過預定長度太多時問還在不在做。
-//   任務多一個暫停，以及「回到」別的任務（前一個任務與被打斷、暫停的任務）：這個先暫停，切回去做那一個，之後再按繼續回來。
+// 按鈕只用兩個動詞：「開始」是新的（新的任務或下一個內容），「繼續」是同一個內容。差別寫在按鈕的小字說明。
+//   任務多一個暫停，以及「繼續」別的任務（前一個任務與被打斷、暫停的任務）：這個先暫停，切回去做那一個，之後再按繼續回來。
 //   固定時段（上課、通勤）照時鐘：名稱、還剩多久、進度尺，不用按。
-//   都沒有：休息，下面是下一個任務的開始按鈕、被打斷的任務的繼續按鈕，以及剛結束的任務的接著做按鈕。
-//     繼續與接著做旁邊各有「開始『X』的下一個內容」：做完單元一休息，回來做單元二時按這個，本週的次數多算一次。
+//   都沒有：休息，下面是下一個任務的開始按鈕、被打斷的任務與剛結束的任務的繼續按鈕。
+//     每個繼續旁邊有「開始『X』的下一個內容」：做完單元一休息，回來做單元二時按這個，本週的次數多算一次。
 // 浮動事項（吃飯、洗澡、假日起床）的開始按鈕一直列在最下面，按下去會暫停正在做的任務。
 // 按鈕用 data-run 標示動作、data-ref 標示對象，由 main.ts 處理。
 
@@ -62,7 +63,7 @@ function runningBody(m: number, r: Entry, planEnd: number, nxt: Block | undefine
     : html`<div class="hero-actions">
         <button type="button" class="btn btn-solid" data-run="end">結束<span class="sr-only">「${r.label}」</span></button>
         ${r.float ? nothing : html`<button type="button" class="btn" data-run="pause">暫停<span class="sr-only">「${r.label}」</span></button>`}
-        ${backs.map(b => html`<button type="button" class="btn" data-run="switch" data-ref=${b.id}>回到「${b.label}」</button>`)}
+        ${backs.map(b => html`<button type="button" class="btn" data-run="switch" data-ref=${b.id}>繼續「${b.label}」<span class="hero-btn-note">這個先暫停</span></button>`)}
       </div>`;
   return html`<p class="hero-eyebrow">${r.float ? '進行中・浮動' : '進行中'}</p>
     <h2 class="hero-title kind-${KIND_OF[r.type]}">${r.label}</h2>
@@ -94,7 +95,7 @@ function fixedBody(m: number, dk: string, cur: Block, nxt: Block | undefined): T
 
 /**
  * 剛按了結束的任務：今天最後一段任務紀錄（不算浮動事項）已經結束、不是被打斷的，而且還在時間表上。
- * 按錯結束或想再做一下時，可以從現在接著做。
+ * 按錯結束或想再做一下時，可以從現在繼續。
  */
 function lastEnded(dk: string, blocks: Block[]): Block | undefined {
   const last = logFor(dk).filter(e => !e.float).at(-1);
@@ -124,7 +125,7 @@ function lateForm(tasks: Block[]): TemplateResult | typeof nothing {
 
 /**
  * 沒有在做任何事：休息。下面是被打斷或暫停的任務的繼續按鈕（每一個都列，最近停的在前）、下一個任務的開始按鈕，
- * 以及剛結束的任務的接著做按鈕（從現在記新的一段，中間的休息不算）。過了就寢時間這些都不列。
+ * 以及剛結束的任務的繼續按鈕（從現在記新的一段，中間的休息不算）。過了就寢時間這些都不列。
  */
 function restBody(
   m: number, dk: string, blocks: Block[], next: Block | undefined, cut: Block[], again: Block | undefined, started: boolean,
@@ -147,7 +148,7 @@ function restBody(
       : nothing,
     again
       ? [
-        html`<button type="button" class="btn ${cut.length || next ? '' : 'btn-solid'}" data-run="again" data-ref=${again.id}>接著做「${again.label}」</button>`,
+        html`<button type="button" class="btn ${cut.length || next ? '' : 'btn-solid'}" data-run="again" data-ref=${again.id}>繼續「${again.label}」<span class="hero-btn-note">${remainingOf(dk, again) ? `還剩 ${fmtDur(remainingOf(dk, again))}` : '已做滿'}</span></button>`,
         nextPart('again', again),
       ]
       : nothing,

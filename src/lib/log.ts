@@ -203,7 +203,7 @@ const push = (dk: string, e: Entry) => (data.log[dk] ??= []).push(e);
 
 /**
  * 開始（或繼續）一個任務。正在進行的紀錄記到現在。
- * part 是繼續時換成下一個內容（做完單元一，開始單元二），沒有的話是接著做同一個內容。
+ * part 是換成下一個內容（做完單元一，開始單元二），沒有的話是繼續同一個內容。
  */
 export function startTask(dk: string, b: Block, now: Date, part = false): void {
   const m = elapsedMinutes(dk, now);
