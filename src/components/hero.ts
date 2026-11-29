@@ -102,6 +102,26 @@ function lastEnded(dk: string, blocks: Block[]): Block | undefined {
 }
 
 /**
+ * 忘了按開始時補記：選任務、填開始時間，從那時開始記，現在還在進行。
+ * 欄位沒有綁定值，重畫不會清掉填到一半的內容；按下補記後由 main.ts 讀取。
+ */
+function lateForm(tasks: Block[]): TemplateResult | typeof nothing {
+  if (!tasks.length) return nothing;
+  const one = tasks.length === 1 ? tasks[0] : undefined;
+  return html`<div class="hero-late" role="group" aria-labelledby="late-title">
+    <span class="hero-late-label" id="late-title">忘了按開始？</span>
+    ${one
+      ? html`<input type="hidden" id="late-task" value=${one.id}>`
+      : html`<label class="field-label" for="late-task">任務<select id="late-task">
+          ${tasks.map(b => html`<option value=${b.id}>${b.label}</option>`)}
+        </select></label>`}
+    <label class="field-label" for="late-start">${one ? html`「${one.label}」從幾點開始` : '從幾點開始'}（24 小時制）<input type="text" id="late-start" inputmode="numeric" autocomplete="off" placeholder="例如 1654" size="6" aria-describedby="late-note"></label>
+    <button type="button" class="btn" data-run="late">補記開始</button>
+    <p class="hint" id="late-note">從那時開始記，現在還在進行，做完照常按結束。</p>
+  </div>`;
+}
+
+/**
  * 沒有在做任何事：休息。下面是被打斷或暫停的任務的繼續按鈕（每一個都列，最近停的在前）、下一個任務的開始按鈕，
  * 以及剛結束的任務的接著做按鈕（從現在記新的一段，中間的休息不算）。過了就寢時間這些都不列。
  */
@@ -137,7 +157,8 @@ function restBody(
     <div class="hero-foot">
       <p class="hero-next">${next ? html`下一個：<b>${next.label}</b>，${when}` : html`今天的任務都結束了，${SLEEP_TIME} 就寢。不延後睡眠來補進度。`}</p>
     </div>
-    ${next || cut.length || again ? html`<div class="hero-actions">${buttons}</div>` : nothing}`;
+    ${next || cut.length || again ? html`<div class="hero-actions">${buttons}</div>` : nothing}
+    ${lateForm([...cut, ...(next ? [next] : []), ...(again ? [again] : [])].filter((b, k, all) => all.findIndex(x => x.id === b.id) === k))}`;
 }
 
 /** 浮動事項的開始按鈕：吃飯、洗澡、假日起床。按下去會暫停正在做的任務 */

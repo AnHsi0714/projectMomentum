@@ -401,6 +401,33 @@
   font-weight: 700;
 }
 
+// 忘了按開始時補記：細線隔開，欄位和按鈕排成一列，窄螢幕換行
+.hero-late {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.5rem 0.75rem;
+  margin-top: 1rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line);
+
+  .field-label {
+    font-size: 0.9375rem;
+  }
+
+  .hint {
+    flex: 1 1 100%;
+    margin: 0;
+  }
+}
+
+.hero-late-label {
+  flex: 1 1 100%;
+  color: var(--text-muted);
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+
 // 按鈕裡的補充說明：還剩多久、大約多長
 .hero-btn-note {
   margin-left: 0.5rem;
@@ -410,7 +437,8 @@
 }
 
 // 調整時間表時先不開始或結束任務，按鈕藏起來
-.hero.is-adjusting .hero-actions {
+.hero.is-adjusting .hero-actions,
+.hero.is-adjusting .hero-late {
   display: none;
 }
 

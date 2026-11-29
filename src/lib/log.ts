@@ -201,6 +201,28 @@ export function startTask(dk: string, b: Block, now: Date): void {
   save();
 }
 
+/**
+ * 忘了按開始時補記：從 at（分鐘數）開始記，現在還在進行。回傳不能補記的原因，可以的話是 null。
+ *   要在現在之前，也要在前一段紀錄結束之後，不能和做過的重疊。
+ *   中間有固定時段開始的不行：那段時間照時鐘是固定時段，要在調整時間表裡補記。
+ */
+export function lateStartProblem(dk: string, blocks: Block[], at: number, now: Date): string | null {
+  const m = elapsedMinutes(dk, now);
+  if (at > m) return `${fmtTime(at)} 還沒到，補記的開始時間要在現在之前。`;
+  if (running(dk)) return '現在已經有正在進行的紀錄，先按結束再補記。';
+  const lastEnd = Math.max(0, ...logFor(dk).map(e => toMin(e.end ?? e.start)));
+  if (at < lastEnd) return `前一段紀錄到 ${fmtTime(lastEnd)} 才結束，補記的開始時間要在這之後。更早的請在調整時間表裡改。`;
+  const fixed = blocks.find(b => isClock(b) && toMin(b.start) > at && toMin(b.start) <= m);
+  if (fixed) return `${fmtTime(at)} 到現在之間有固定時段「${fixed.label}」，請在調整時間表裡補記。`;
+  return null;
+}
+
+/** 補記開始：從 at（分鐘數）開始記這個任務，現在還在進行。先用 lateStartProblem 檢查 */
+export function startTaskAt(dk: string, b: Block, at: number): void {
+  push(dk, { ref: b.id, label: b.label, type: b.type, start: fmtTime(at) });
+  save();
+}
+
 /** 開始一個浮動事項。正在做的任務先中斷，之後可以繼續；正在做的浮動事項直接結束 */
 export function startFloat(dk: string, f: Float, now: Date): void {
   const m = elapsedMinutes(dk, now);

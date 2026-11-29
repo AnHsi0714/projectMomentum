@@ -7,7 +7,9 @@ import {
   applyPlan, confirmDraft, draftConflicts, dropPending, insertRow, isDirty, moveRow, parkRow, removeRow, resetRows, resizeRow, restorePending,
   setField, sortDraft, startDraft, toggleDone, toggleLock, type Draft, type Result,
 } from './lib/draft';
-import { endRunning, keepRunning, pauseRunning, remainingOf, running, startFloat, startTask } from './lib/log';
+import {
+  endRunning, keepRunning, lateStartProblem, pauseRunning, remainingOf, running, startFloat, startTask, startTaskAt,
+} from './lib/log';
 import { blocksFor, floatsFor, setRecover } from './lib/schedule';
 import { data, exportJson, importJson, load, save, setStatusListener, type SaveStatus } from './lib/store';
 import { addDays, currentTime, dkey, elapsedMinutes, fmtDur, fmtMD, isDone, isToday, mondayOf, pad, parseKey, toMin } from './lib/time';
@@ -197,9 +199,25 @@ function handleRun(act: string, ref: string | undefined, at: number | undefined)
   const floats = floatsFor(sel.getDay());
   const r = running(dk);
   // 過了就寢時間不能再開始任何事（畫面上的按鈕也已經拿掉），以防停在舊畫面上按到
-  if (['start', 'again', 'float', 'switch'].includes(act) && elapsedMinutes(dk, now) >= SLEEP_MIN) return;
+  if (['start', 'again', 'float', 'switch', 'late'].includes(act) && elapsedMinutes(dk, now) >= SLEEP_MIN) return;
   let message = '';
-  if (act === 'start') {
+  if (act === 'late') {
+    // 忘了按開始時補記：時間不對就留在欄位上顯示原因，不重畫
+    const timeField = main.querySelector<HTMLInputElement>('#late-start');
+    const b = blocks.find(x => x.id === main.querySelector<HTMLInputElement>('#late-task')?.value);
+    if (!timeField || !b) return;
+    const start = parseTimeInput(timeField.value);
+    const problem = start === null ? '開始時間請填 24 小時制，例如 1654 或 16:54。' : lateStartProblem(dk, blocks, toMin(start), now);
+    if (problem) {
+      setMessage('hero-msg', problem, true);
+      focusStill(timeField);
+      return;
+    }
+    startTaskAt(dk, b, toMin(start!));
+    // 預定長度已經用完的（接著做剛結束的任務）不再問還在不在做
+    if (remainingOf(dk, b) === 0) keepRunning(dk);
+    message = `補記「${b.label}」${start} 開始，現在還在進行，做完再按結束。`;
+  } else if (act === 'start') {
     const b = blocks.find(x => x.id === ref);
     if (!b) return;
     startTask(dk, b, now);
@@ -491,6 +509,12 @@ initStripDrag(
 const KEY_STEP: Record<string, number> = { ArrowLeft: -STEP_MIN, ArrowRight: STEP_MIN, PageUp: -30, PageDown: 30 };
 main.addEventListener('keydown', e => {
   const t = e.target as HTMLElement;
+  // 補記開始的時間欄按 Enter 等於按「補記開始」
+  if (t.id === 'late-start' && e.key === 'Enter') {
+    e.preventDefault();
+    handleRun('late', undefined, undefined);
+    return;
+  }
   const d = state.draft;
   const step = KEY_STEP[e.key];
   if (!d || currentRoute() !== 'today' || t.dataset.seg === undefined || step === undefined) return;
