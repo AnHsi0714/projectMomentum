@@ -63,6 +63,7 @@
     改時間表在「設定」頁改，改 `DEFAULT_TEMPLATE` 不會影響已經有範本的設定檔，只影響「還原成預設」。
   - `mode`：`clock` 固定（照時鐘走）、`press` 任務（按了才算）、`float` 浮動事項。
   - `clock`、`press` 一定有 `start`；`float` 的 `start` 可省略，起床寫了就是目標時間。`stage` 只有 `float` 用，是 `stages` 裡某個階段的 id。
+  - `repeat` 只有 `float` 用，`true` 是一天可以做好幾次（做過照樣列出，見 `lib/log.ts` 的 `floatsLeft`）。沒有就是只做一次。
 - `sleep` 是就寢時間，18:00 到 23:55。沒有時用 `schedule.ts` 的 `DEFAULT_SLEEP_TIME`；程式裡用 `SLEEP_TIME`、`SLEEP_MIN`，讀設定檔時更新。
 - `stages` 是浮動事項的先後階段，順序就是先後（畫面上寫 1 到 n）。沒有時用 `schedule.ts` 的 `DEFAULT_STAGES`。
   - 舊資料的階段是數字 0、1、2，讀進來時換成預設階段的 id。

@@ -157,6 +157,10 @@ function actRow(r: ActRow, i: number, d: TemplateDraft, overlaps: RowProblem[], 
             </select></label>`
           : ''}
       </div>
+      ${float
+        ? html`<label class="check-label" for="s${i}-repeat"><input type="checkbox" id="s${i}-repeat" data-sf="repeat" data-i=${i}
+            .checked=${live(r.repeat)} aria-describedby="repeat-note"><span>一天可以做好幾次</span></label>`
+        : ''}
       <p class="act-error" id=${errId}>${problems.map(p => html`<span>${p.message}</span>`)}</p>
       <div class="actions">
         <button type="button" class="btn" data-set-act="delete" data-i=${i}>刪除<span class="sr-only">活動 ${i + 1}${r.label ? `「${r.label}」` : ''}</span></button>
@@ -289,6 +293,10 @@ export function renderSettings(): TemplateResult {
           <h3>不分先後</h3>
           <p>什麼時候做都可以的事，例如洗澡、整理。做過之前按鈕一直都在，做了也不會讓別的收起來。</p>
           <p class="hint">${usedBy(stageLabels(sd, settings.template, ANY_STAGE))}。要改哪些活動不分先後，在上面「每週範本」該活動的「先後階段」選單選「不分先後」。</p>
+        </div>
+        <div class="stage-any">
+          <h3>一天可以做好幾次</h3>
+          <p id="repeat-note">在「每週範本」的浮動事項勾選「一天可以做好幾次」，例如遛狗。做過之後按鈕照樣在，小字寫今天做過幾次。有階段的一樣照階段收起來：放在早午餐的階段，吃過晚餐就不再列出。</p>
         </div>`)}
 
       <div class="adjust-bar set-bar" role="group" aria-label="儲存設定">

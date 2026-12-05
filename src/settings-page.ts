@@ -6,7 +6,7 @@ import {
 } from './lib/settings-draft';
 import { saveSettings, settings } from './lib/store';
 import {
-  addRow, copyRowsFrom, moveTemplateRow, removeRow, replaceRows, resizeTemplateRow, setRow, sortRows, spanOf, stripRows, type ActRow,
+  addRow, copyRowsFrom, moveTemplateRow, removeRow, replaceRows, resizeTemplateRow, setRepeat, setRow, sortRows, spanOf, stripRows, type ActRow,
 } from './lib/template-draft';
 import { initListDrag } from './list-drag';
 import { reducedMotion, shake } from './lib/motion';
@@ -215,6 +215,11 @@ export function initSettingsPage(main: HTMLElement, { render, setMessage, focusS
     if (!field || currentRoute() !== 'settings' || !state.sdraft) return;
     const d = currentTemplateDraft();
     const i = Number(t.dataset.i);
+    if (field === 'repeat') {
+      if (e.type !== 'change') return;
+      setRepeat(d, i, t.checked);
+      return render();
+    }
     setRow(d, i, field, t.value);
     // 改成浮動事項時先選最後一個階段（整天都會列出），之後可以再改
     const row = d.rows[i];

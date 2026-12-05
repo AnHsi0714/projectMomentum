@@ -9,6 +9,7 @@ import { fmtTime, toMin } from './time';
 
 /**
  * 草稿裡的一個活動。start、minutes 是輸入欄位的文字，儲存時才檢查。stage 是階段 id，不是浮動事項時是空字串。
+ * repeat 是浮動事項一天可以做好幾次，不是浮動事項時是 false。
  * type 是空字串表示還沒選（新增的活動要自己選類型）
  */
 export interface ActRow {
@@ -19,6 +20,7 @@ export interface ActRow {
   start: string;
   minutes: string;
   stage: string;
+  repeat: boolean;
 }
 
 export interface TemplateDraft {
@@ -46,6 +48,7 @@ const toRow = (a: Activity): ActRow => ({
   start: a.start ?? '',
   minutes: String(a.minutes),
   stage: a.stage ?? '',
+  repeat: a.mode === 'float' && !!a.repeat,
 });
 
 const snapshot = (rows: ActRow[]) => JSON.stringify(rows);
@@ -89,7 +92,7 @@ export function addRow(d: TemplateDraft, from: number, sleep = SLEEP_MIN): numbe
   const id = newId();
   d.rows.push({
     id, label: '', type: '', mode: 'press',
-    start: gap ? fmtTime(gap.start) : '', minutes: String(gap?.minutes ?? NEW_MINUTES), stage: '',
+    start: gap ? fmtTime(gap.start) : '', minutes: String(gap?.minutes ?? NEW_MINUTES), stage: '', repeat: false,
   });
   sortRows(d);
   return d.rows.findIndex(r => r.id === id);
@@ -101,16 +104,26 @@ export function removeRow(d: TemplateDraft, i: number): ActRow | undefined {
   return row;
 }
 
-/** 改某一列的一個欄位（輸入什麼就存什麼，儲存時才檢查） */
-export function setRow(d: TemplateDraft, i: number, field: keyof Omit<ActRow, 'id'>, value: string): void {
+/** 改某一列的一個欄位（輸入什麼就存什麼，儲存時才檢查）。一天做好幾次的勾選用 setRepeat */
+export function setRow(d: TemplateDraft, i: number, field: keyof Omit<ActRow, 'id' | 'repeat'>, value: string): void {
   const row = d.rows[i];
   if (!row) return;
   if (field === 'type') row.type = value as BlockType;
   else if (field === 'mode') {
     row.mode = value as Mode;
-    if (row.mode !== 'float') row.stage = ''; // 只有浮動事項有階段
+    if (row.mode !== 'float') {
+      // 只有浮動事項有階段，也只有浮動事項能一天做好幾次
+      row.stage = '';
+      row.repeat = false;
+    }
   }
   else row[field] = value;
+}
+
+/** 浮動事項勾選或取消「一天可以做好幾次」 */
+export function setRepeat(d: TemplateDraft, i: number, on: boolean): void {
+  const row = d.rows[i];
+  if (row?.mode === 'float') row.repeat = on;
 }
 
 /** 整天換成另一份活動（例如預設範本），還沒儲存 */
@@ -252,6 +265,7 @@ export function toActivities(rows: ActRow[]): Activity[] {
       const start = r.start.trim() ? parseTimeInput(r.start) : null;
       if (start) a.start = start;
       if (r.mode === 'float') a.stage = r.stage;
+      if (r.mode === 'float' && r.repeat) a.repeat = true;
       return a;
     }),
   );

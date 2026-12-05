@@ -2,7 +2,7 @@ import { html, nothing, type TemplateResult } from 'lit-html';
 import { KIND_OF } from '../config/kinds';
 import { SLEEP_TIME } from '../config/schedule';
 import { isClock, SLEEP_MIN } from '../lib/blocks';
-import { cutTasks, floatsLeft, logFor, nextTask, plannedEnd, previousTask, remainingOf, running } from '../lib/log';
+import { cutTasks, entriesOf, floatsLeft, logFor, nextTask, plannedEnd, previousTask, remainingOf, running } from '../lib/log';
 import { isCanceled } from '../lib/schedule';
 import { state } from '../state';
 import { fmtDur, fmtTime, toMin } from '../lib/time';
@@ -172,12 +172,18 @@ function restBody(
 }
 
 /** 浮動事項的開始按鈕：吃飯、洗澡、假日起床。按下去會暫停正在做的任務 */
-function floatTools(items: Float[]): TemplateResult | typeof nothing {
+function floatTools(dk: string, items: Float[]): TemplateResult | typeof nothing {
   if (!items.length) return nothing;
   return html`<div class="hero-floats" role="group" aria-labelledby="float-title">
     <span class="hero-floats-label" id="float-title">浮動事項</span>
-    ${items.map(f => html`<button type="button" class="btn" data-run="float" data-ref=${f.id}>開始「${f.label}」<span class="hero-btn-note">約 ${fmtDur(f.minutes)}</span></button>`)}
+    ${items.map(f => html`<button type="button" class="btn" data-run="float" data-ref=${f.id}>開始「${f.label}」<span class="hero-btn-note">${floatNote(dk, f)}</span></button>`)}
   </div>`;
+}
+
+/** 浮動事項按鈕的小字：大概的長度；一天可以做好幾次的，做過了再寫今天做過幾次 */
+function floatNote(dk: string, f: Float): string {
+  const times = f.repeat ? entriesOf(dk, f.id).length : 0;
+  return `約 ${fmtDur(f.minutes)}${times ? `，今天做過 ${times} 次` : ''}`;
 }
 
 /**
@@ -202,7 +208,7 @@ export function hero(now: Date, dk: string, blocks: Block[], floats: Float[], ad
   else if (fixed) body = fixedBody(m, dk, fixed, upcoming);
   else body = restBody(m, dk, blocks, next, cutTasks(dk, blocks, now), lastEnded(dk, blocks), logFor(dk).length > 0);
   // 過了就寢時間也不列浮動事項
-  const tools = adjusting || (r && r.float) || m >= SLEEP_MIN ? nothing : floatTools(floatsLeft(dk, floats));
+  const tools = adjusting || (r && r.float) || m >= SLEEP_MIN ? nothing : floatTools(dk, floatsLeft(dk, floats));
   // 剛才的操作可以復原，直到下一個操作、換頁或換日期（見 state.undo）
   const undo = state.undo?.dk === dk && !adjusting
     ? html`<p class="hero-undo"><button type="button" class="btn" data-run="undo">復原<span class="hero-btn-note">剛才：${state.undo.what}</span></button></p>`

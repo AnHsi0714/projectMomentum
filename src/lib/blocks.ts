@@ -82,6 +82,7 @@ export const floatsOf = (acts: Activity[], stages: Stage[]): Float[] =>
     const stage = a.stage === ANY_STAGE ? null : at >= 0 ? at : stages.length - 1;
     const f: Float = { id: a.id, label: a.label, type: a.type, minutes: a.minutes, stage };
     if (a.start) f.start = a.start;
+    if (a.repeat) f.repeat = true;
     return [f];
   });
 
@@ -96,7 +97,7 @@ const MODES: ReadonlySet<unknown> = new Set(['clock', 'press', 'float']);
 /** 範本裡的一個活動格式是否正確：排在時間條上的要有開始時間，而且在就寢前結束 */
 function parseActivity(raw: unknown): Activity | null {
   if (!isRecord(raw)) return null;
-  const { id, label, type, mode, start, minutes, stage } = raw;
+  const { id, label, type, mode, start, minutes, stage, repeat } = raw;
   if (typeof id !== 'string' || !id || typeof label !== 'string' || !label.trim() || !isBlockType(type)) return null;
   if (!MODES.has(mode) || typeof minutes !== 'number' || !Number.isInteger(minutes) || minutes < STEP_MIN) return null;
   if (start !== undefined && !isTime(start)) return null;
@@ -106,6 +107,7 @@ function parseActivity(raw: unknown): Activity | null {
   const a: Activity = { id, label, type, mode: mode as Activity['mode'], minutes };
   if (start !== undefined) a.start = start;
   if (stageId !== undefined && mode === 'float') a.stage = stageId;
+  if (repeat === true && mode === 'float') a.repeat = true;
   return a;
 }
 
