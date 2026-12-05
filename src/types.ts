@@ -13,7 +13,7 @@ export type Mode = 'clock' | 'press' | 'float';
 /**
  * 每週範本裡的一個活動。id 建立後不變，實際紀錄（Entry）的 ref 指向它，同一天裡不重複。
  * start 是 HH:MM（24 小時制），clock、press 一定有；float 可以沒有。
- * stage 只有 float 用：先後階段的 id（見 Settings 的 stages）。
+ * stage 只有 float 用：先後階段的 id（見 Settings 的 stages），或 "any" 表示不分先後（見 config/schedule.ts 的 ANY_STAGE）。
  */
 export interface Activity {
   id: string;
@@ -57,7 +57,7 @@ export interface Block {
 /**
  * 浮動事項：吃飯、洗澡、浮動的起床這類長度大致固定、但不知道什麼時候開始的事。
  * 不排在時間表上，按「開始」才開始，並暫停正在做的任務。minutes 是大概的長度，
- * stage 是先後階段的順序（從 0 開始，0 是第 1 階段）。由每週範本裡 mode 是 float 的活動產生。
+ * stage 是先後階段的順序（從 0 開始，0 是第 1 階段），null 是不分先後。由每週範本裡 mode 是 float 的活動產生。
  * start 是目標時間（例如起床 08:30）：有的話，比目標晚 30 分鐘以內開始才算完成。
  */
 export interface Float {
@@ -65,7 +65,7 @@ export interface Float {
   label: string;
   type: BlockType;
   minutes: number;
-  stage: number;
+  stage: number | null;
   start?: string;
 }
 

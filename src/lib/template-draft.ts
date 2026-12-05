@@ -1,4 +1,5 @@
 import type { Activity, BlockType, Mode } from '../types';
+import { ANY_STAGE } from '../config/schedule';
 import { newId, parseTimeInput, SLEEP_MIN, STEP_MIN } from './blocks';
 import { fmtTime, toMin } from './time';
 
@@ -126,7 +127,7 @@ function order(acts: Activity[]): Activity[] {
 
 /**
  * 儲存前的檢查：名稱、時間格式、長度、就寢前結束；固定和任務都是排在時間表上的任務，彼此不能重疊；
- * 起床一天最多一個。浮動事項可以不填開始時間，填了是目標時間，但要選一個現有的先後階段（stageIds）。
+ * 起床一天最多一個。浮動事項可以不填開始時間，填了是目標時間，但要選一個現有的先後階段（stageIds）或不分先後。
  */
 export function templateProblems(rows: ActRow[], stageIds: string[], sleep = SLEEP_MIN): RowProblem[] {
   const out: RowProblem[] = [];
@@ -137,7 +138,7 @@ export function templateProblems(rows: ActRow[], stageIds: string[], sleep = SLE
     else if (r.type === 'rest' && r.mode !== 'float') {
       out.push({ index, field: 'type', message: '休息就是任務之間的空白，不用排成固定或任務。' });
     }
-    if (r.mode === 'float' && !stageIds.includes(r.stage)) out.push({ index, field: 'stage', message: '請選擇先後階段。' });
+    if (r.mode === 'float' && r.stage !== ANY_STAGE && !stageIds.includes(r.stage)) out.push({ index, field: 'stage', message: '請選擇先後階段。' });
     const minutes = Number(r.minutes);
     const okLen = r.minutes.trim() !== '' && Number.isInteger(minutes) && minutes >= STEP_MIN;
     if (!okLen) out.push({ index, field: 'minutes', message: `長度至少 ${STEP_MIN} 分鐘，請填整數。` });

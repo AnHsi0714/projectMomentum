@@ -93,11 +93,12 @@ export function previousTask(dk: string, blocks: Block[]): Block | undefined {
 /**
  * 還沒做的浮動事項：開始過的不再列出；後面階段（stage）的做過了，前面階段的也不列。
  * 今天已經開始過任何事，就是起床了，不再列起床。
+ * 不分先後的（stage 是 null，例如洗澡）一直列到做過為止，做了也不影響別的。
  */
 export function floatsLeft(dk: string, floats: Float[]): Float[] {
   const done = floats.filter(f => entriesOf(dk, f.id).length);
-  const stage = Math.max(logFor(dk).length ? 1 : 0, ...done.map(f => f.stage));
-  return floats.filter(f => !done.includes(f) && f.stage >= stage);
+  const stage = Math.max(logFor(dk).length ? 1 : 0, ...done.flatMap(f => (f.stage === null ? [] : [f.stage])));
+  return floats.filter(f => !done.includes(f) && (f.stage === null || f.stage >= stage));
 }
 
 /** 實際的起床時間：按過「起床」的開始時間；沒按起床就直接開始別的事，用今天第一筆紀錄的開始時間。固定的起床回傳 undefined */

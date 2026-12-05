@@ -59,14 +59,20 @@ const press = timed("press");
 export const DEFAULT_STAGES: Stage[] = [
   { id: "wake", label: "起床" },
   { id: "brunch", label: "早午餐" },
-  { id: "evening", label: "洗澡與晚餐" },
+  { id: "evening", label: "晚餐" },
 ];
+
+/**
+ * 浮動事項的「不分先後」：不屬於任何階段，什麼時候做都可以（例如洗澡）。
+ * 不會因為做了後面階段的事而不列，自己做了也不會讓前面階段的不列。
+ */
+export const ANY_STAGE = "any";
 
 const WAKE_LABEL = "起床、盥洗、準備";
 const wakeAt = (start: string, end: string) => clock(start, end, WAKE_LABEL, "wake");
 const WAKE_FLOAT: Activity = { id: "wake", label: WAKE_LABEL, type: "wake", mode: "float", start: "08:30", minutes: 30, stage: "wake" };
 const BRUNCH: Activity = { id: "brunch", label: "早午餐", type: "meal", mode: "float", minutes: 60, stage: "brunch" };
-const SHOWER: Activity = { id: "shower", label: "洗澡、整理", type: "prep", mode: "float", minutes: 50, stage: "evening" };
+const SHOWER: Activity = { id: "shower", label: "洗澡、整理", type: "prep", mode: "float", minutes: 50, stage: ANY_STAGE };
 const DINNER: Activity = { id: "dinner", label: "晚餐", type: "meal", mode: "float", minutes: 70, stage: "evening" };
 const BEDTIME = clock("23:00", "23:30", "睡前準備", "prep", "bedtime");
 

@@ -1,5 +1,5 @@
 import { TYPE_LABEL } from '../config/kinds';
-import { DEFAULT_STAGES, setSleepTime, SLEEP_TIME } from '../config/schedule';
+import { ANY_STAGE, DEFAULT_STAGES, setSleepTime, SLEEP_TIME } from '../config/schedule';
 import type { Activity, Block, BlockType, Float, Stage, WeekTemplate } from '../types';
 import { fmtTime, toMin } from './time';
 
@@ -73,13 +73,14 @@ export const blocksOf = (acts: Activity[]): Block[] =>
 
 /**
  * 範本裡的浮動事項，順序照範本（就是按鈕的順序）。有開始時間的是目標時間。
- * 階段換成在 stages 裡的位置；找不到的階段當成最後一個，整天都會列出
+ * 階段換成在 stages 裡的位置；不分先後的是 null；找不到的階段當成最後一個，整天都會列出
  */
 export const floatsOf = (acts: Activity[], stages: Stage[]): Float[] =>
   acts.flatMap(a => {
     if (a.mode !== 'float') return [];
     const at = stages.findIndex(s => s.id === a.stage);
-    const f: Float = { id: a.id, label: a.label, type: a.type, minutes: a.minutes, stage: at >= 0 ? at : stages.length - 1 };
+    const stage = a.stage === ANY_STAGE ? null : at >= 0 ? at : stages.length - 1;
+    const f: Float = { id: a.id, label: a.label, type: a.type, minutes: a.minutes, stage };
     if (a.start) f.start = a.start;
     return [f];
   });
