@@ -1,4 +1,5 @@
 import type { Draft } from './lib/draft';
+import type { DaySnapshot } from './lib/log';
 import type { SettingsDraft } from './lib/settings-draft';
 
 export type ViewId = 'today' | 'week' | 'review' | 'terms' | 'settings';
@@ -15,6 +16,11 @@ export const state: {
    * 但剛關掉時要留著，開關才不會在操作當下消失、焦點跟著不見；重新整理後才收起來
    */
   recoverTouched: string | null;
+  /**
+   * 「現在」區塊剛才那個操作的復原資料：哪一天、操作前的紀錄、按鈕上寫的操作（例如「結束「英文」」）。
+   * 只保留最近一個；換頁、換日期、開始調整時間表就清掉，免得蓋掉之後的變動
+   */
+  undo: { dk: string; snap: DaySnapshot; what: string } | null;
   /** 設定頁正在編輯星期幾的範本（0=日） */
   setDay: number;
   /** 設定頁整份設定的草稿（每一天的活動與先後階段），按儲存才寫進設定檔。離開設定頁時丟掉 */
@@ -27,6 +33,7 @@ export const state: {
   followToday: true,
   draft: null,
   recoverTouched: null,
+  undo: null,
   setDay: new Date().getDay(),
   sdraft: null,
   copyFrom: null,

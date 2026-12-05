@@ -8,7 +8,8 @@ import {
   setField, sortDraft, startDraft, toggleDone, toggleLock, type Draft, type Result,
 } from './lib/draft';
 import {
-  endRunning, keepRunning, lateStartProblem, pauseRunning, remainingOf, running, startFloat, startTask, startTaskAt,
+  endRunning, keepRunning, lateStartProblem, logFor, pauseRunning, remainingOf, restoreDay, running, snapshotDay, startFloat, startTask,
+  startTaskAt,
 } from './lib/log';
 import { blocksFor, floatsFor, setRecover } from './lib/schedule';
 import { data, exportJson, importJson, load, save, setStatusListener, type SaveStatus } from './lib/store';
@@ -68,6 +69,7 @@ let shown: ViewId | null = null;
 function render(navigated = false) {
   const view = currentRoute();
   shown = view;
+  if (navigated) state.undo = null;
   const hadFocus = main.contains(document.activeElement) && document.activeElement !== main;
 
   // 訊息區沒有綁定內容，lit-html 不會清它；照原本的習慣，每次重畫先清掉上一次的訊息
@@ -132,6 +134,7 @@ function goToDate(date: Date, followToday: boolean): boolean {
     if (isDirty(d) && !confirm('這一天的調整還沒確認，離開會放棄這些調整。要離開嗎？')) return false;
     state.draft = null;
   }
+  if (dkey(date) !== dkey(state.selDate)) state.undo = null;
   state.selDate = date;
   state.followToday = followToday;
   return true;
@@ -169,6 +172,8 @@ function scrollStripTo(index: number): void {
 function openDraft(): Draft {
   const sel = state.selDate;
   const now = currentTime();
+  // 調整後的紀錄不能再被復原蓋掉
+  state.undo = null;
   const d = (state.draft = startDraft(dkey(sel), sel.getDay(), now));
   const elapsed = elapsedMinutes(d.date, now);
   const index = Math.max(d.blocks.findIndex(b => !isDone(b, elapsed)), 0);
@@ -199,6 +204,19 @@ function handleRun(act: string, ref: string | undefined, at: number | undefined,
   const blocks = blocksFor(dk, sel.getDay());
   const floats = floatsFor(sel.getDay());
   const r = running(dk);
+  if (act === 'undo') {
+    const u = state.undo;
+    if (!u || u.dk !== dk) return;
+    restoreDay(dk, u.snap);
+    state.undo = null;
+    render();
+    setMessage('hero-msg', `已復原，回到「${u.what}」之前。`);
+    focusStill(main.querySelector<HTMLElement>('#now-card button') ?? $('#view-title'));
+    return;
+  }
+  // 操作前的紀錄，操作成功後存成復原資料
+  const snap = snapshotDay(dk);
+  let what = '';
   // 過了就寢時間不能再開始任何事（畫面上的按鈕也已經拿掉），以防停在舊畫面上按到
   if (['start', 'again', 'float', 'switch', 'late'].includes(act) && elapsedMinutes(dk, now) >= SLEEP_MIN) return;
   let message = '';
@@ -217,11 +235,15 @@ function handleRun(act: string, ref: string | undefined, at: number | undefined,
     startTaskAt(dk, b, toMin(start!));
     // 預定長度已經用完的（繼續剛結束的任務）不再問還在不在做
     if (remainingOf(dk, b) === 0) keepRunning(dk);
+    what = `補記「${b.label}」`;
     message = `補記「${b.label}」${start} 開始，現在還在進行，做完再按結束。`;
   } else if (act === 'start') {
     const b = blocks.find(x => x.id === ref);
     if (!b) return;
+    // 被打斷或暫停過的任務，按鈕上寫的是「繼續」
+    const resumed = logFor(dk).some(e => e.ref === b.id);
     startTask(dk, b, now, part);
+    what = part ? `開始「${b.label}」的下一個內容` : `${resumed ? '繼續' : '開始'}「${b.label}」`;
     message = part
       ? `開始「${b.label}」的下一個內容，從現在開始記，本週多算一次。`
       : `${r && r.ref !== b.id ? `「${r.label}」已結束。` : ''}開始「${b.label}」。`;
@@ -231,6 +253,7 @@ function handleRun(act: string, ref: string | undefined, at: number | undefined,
     if (!b) return;
     startTask(dk, b, now, part);
     keepRunning(dk);
+    what = part ? `開始「${b.label}」的下一個內容` : `繼續「${b.label}」`;
     message = part
       ? `開始「${b.label}」的下一個內容，從現在開始記，本週多算一次，做完再按結束。`
       : `繼續「${b.label}」，從現在開始記，做完再按結束。`;
@@ -238,14 +261,17 @@ function handleRun(act: string, ref: string | undefined, at: number | undefined,
     const f = floats.find(x => x.id === ref);
     if (!f) return;
     startFloat(dk, f, now);
+    what = `開始「${f.label}」`;
     message = `${r ? `「${r.label}」先暫停，結束後可以繼續。` : ''}開始「${f.label}」。`;
   } else if (act === 'end' || act === 'planned') {
     if (!r) return;
     endRunning(dk, now, act === 'planned' ? at : undefined);
+    what = `結束「${r.label}」`;
     message = `「${r.label}」已結束，接下來是休息，要開始下一個時再按開始。`;
   } else if (act === 'pause') {
     if (!r || r.float) return;
     pauseRunning(dk, now);
+    what = `暫停「${r.label}」`;
     const b = blocks.find(x => x.id === r.ref);
     const left = b ? `，還剩 ${fmtDur(remainingOf(dk, b))}` : '';
     message = `「${r.label}」已暫停${left}。要繼續時按「繼續」。`;
@@ -256,11 +282,14 @@ function handleRun(act: string, ref: string | undefined, at: number | undefined,
     pauseRunning(dk, now);
     startTask(dk, b, now);
     if (remainingOf(dk, b) === 0) keepRunning(dk);
+    what = `改做「${b.label}」`;
     message = `「${r.label}」先暫停，繼續「${b.label}」。做完按結束，再按「繼續『${r.label}』」回來。`;
   } else if (act === 'keep') {
     keepRunning(dk);
     message = `好，「${r?.label ?? ''}」繼續進行，不再提醒。`;
   }
+  // 「還在做」不改紀錄，不需要復原，也不蓋掉前一個操作的復原
+  if (what) state.undo = { dk, snap, what };
   const after = () => {
     render();
     setMessage('hero-msg', message);

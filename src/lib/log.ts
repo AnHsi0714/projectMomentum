@@ -269,6 +269,25 @@ export function keepRunning(dk: string): void {
   save();
 }
 
+/** 某一天的實際紀錄與習慣勾選的複本，用來復原「現在」區塊剛才的操作 */
+export interface DaySnapshot {
+  log?: Entry[];
+  checks?: Record<string, boolean>;
+}
+
+export const snapshotDay = (dk: string): DaySnapshot =>
+  structuredClone({ log: data.log[dk], checks: data.checks[dk] });
+
+/** 把某一天換回 snapshotDay 時的樣子並存檔 */
+export function restoreDay(dk: string, snap: DaySnapshot): void {
+  const { log, checks } = structuredClone(snap);
+  if (log) data.log[dk] = log;
+  else delete data.log[dk];
+  if (checks) data.checks[dk] = checks;
+  else delete data.checks[dk];
+  save();
+}
+
 /**
  * 調整時間表確認時，把這一天的實際紀錄整份換掉（entries 要依開始時間排好）。
  * 習慣的勾選跟著重新算：換掉前後牽涉到的習慣，當天有任務做完（按了結束、不是被打斷）就勾，沒有就拿掉。

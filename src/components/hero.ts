@@ -4,6 +4,7 @@ import { SLEEP_TIME } from '../config/schedule';
 import { isClock, SLEEP_MIN } from '../lib/blocks';
 import { cutTasks, floatsLeft, logFor, nextTask, plannedEnd, previousTask, remainingOf, running } from '../lib/log';
 import { isCanceled } from '../lib/schedule';
+import { state } from '../state';
 import { fmtDur, fmtTime, toMin } from '../lib/time';
 import type { Block, Entry, Float } from '../types';
 import { timeRange } from './time-range';
@@ -202,6 +203,10 @@ export function hero(now: Date, dk: string, blocks: Block[], floats: Float[], ad
   else body = restBody(m, dk, blocks, next, cutTasks(dk, blocks, now), lastEnded(dk, blocks), logFor(dk).length > 0);
   // 過了就寢時間也不列浮動事項
   const tools = adjusting || (r && r.float) || m >= SLEEP_MIN ? nothing : floatTools(floatsLeft(dk, floats));
+  // 剛才的操作可以復原，直到下一個操作、換頁或換日期（見 state.undo）
+  const undo = state.undo?.dk === dk && !adjusting
+    ? html`<p class="hero-undo"><button type="button" class="btn" data-run="undo">復原<span class="hero-btn-note">剛才：${state.undo.what}</span></button></p>`
+    : nothing;
   return html`<section class="hero ${adjusting ? 'is-adjusting' : ''}" id="now-card">${body}${adjusting ? nothing : tools}
-    <p class="form-msg" id="hero-msg" role="status"></p></section>`;
+    <p class="form-msg" id="hero-msg" role="status"></p>${undo}</section>`;
 }
