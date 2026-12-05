@@ -48,5 +48,4 @@ npm run dev
 ## 文件
 
 - [docs/rules.md](docs/rules.md)：作息、習慣與專案的規則
-- [docs/plan.md](docs/plan.md)：還沒完成的工作
 - [docs/development.md](docs/development.md)：開發說明，包括資料格式、檔案結構、設計與無障礙

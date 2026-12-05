@@ -2,7 +2,6 @@
 
 這份文件是計畫的規則本身，其他內容放在：
 
-- 還沒完成的工作：[plan.md](plan.md)
 - 專案介紹：[README](../README.md)
 - 程式怎麼改：[development.md](development.md)
 - 時段名稱的意思、命名規則與時間不夠時的取捨順序：網頁的「名詞」頁，內容寫在 `src/config/terms.ts`
@@ -11,7 +10,7 @@
 每天的時段以「設定」頁的每週範本（存在 `data/settings.json`）為唯一來源，要改時間表就在那裡改，免得兩邊對不上。  
 設定檔還沒有範本時，用 `src/config/schedule.ts` 的預設值。
 
-目前是 V1：先定整體架構，運動與自主專案的細項還沒決定，見 [plan.md](plan.md)。
+目前是 V1：先定整體架構，運動與自主專案的細項還沒決定。
 
 ## 目的
 

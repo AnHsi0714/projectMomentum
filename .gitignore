@@ -4,3 +4,6 @@ data/*.tmp
 # 個人紀錄，不要提交到公開的儲存庫
 data/momentum.json
 data/settings.json
+
+# 個人的待辦計畫，不提交
+/plan.md

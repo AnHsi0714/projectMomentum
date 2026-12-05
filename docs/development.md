@@ -108,7 +108,6 @@ vite.config.ts           Vite 設定，內含存檔 API（寫入 data/）
 data/                    使用者紀錄（不進 Git）
 docs/
   development.md         開發說明（這份文件）
-  plan.md                計畫書：還沒完成的工作
   rules.md               規則：作息、習慣與專案制度
 scripts/
   check-contrast.mjs     對比與字級檢查
@@ -185,8 +184,8 @@ src/
   - 每週目標、調整與恢復的說明、回顧問題：`habits.ts`
   - 就寢時間：`schedule.ts` 的 `SLEEP_TIME`
   - 名詞與取捨順序：`terms.ts`
-- **記待辦**：還沒完成的工作寫在 `docs/plan.md`，每個項目底下用 checkbox 列細項。  
-  做完一項就打勾，整個區塊完成後刪掉。
+- **記待辦**：還沒完成的工作寫在根目錄的 `plan.md`，這份不提交（列在 `.gitignore`）。  
+  每個項目底下用 checkbox 列細項，做完一項就打勾，整個區塊完成後刪掉。
 
 ## 設計與無障礙
 
