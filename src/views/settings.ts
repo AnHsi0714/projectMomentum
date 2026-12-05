@@ -162,9 +162,13 @@ function actRow(r: ActRow, i: number, d: TemplateDraft, overlaps: RowProblem[], 
   </li>`;
 }
 
-/** 一個先後階段：名稱、順序（1 到 n）與刪除。和活動一樣，按儲存才生效 */
+/**
+ * 一個先後階段：拖曳把手、名稱、順序（1 到 n）與刪除。和活動一樣，按儲存才生效。
+ * 把手只給滑鼠與觸控用（見 list-drag.ts），鍵盤與閱讀器用順序選單，所以把手對閱讀器隱藏。
+ */
 function stageRow(s: Stage, k: number, n: number): TemplateResult {
   return html`<li class="stage-row">
+    <span class="drag-grip" data-drag-grip aria-hidden="true" title="拖動來排順序"></span>
     <label class="field-label" for="st-${s.id}-label">名稱<input type="text" id="st-${s.id}-label" data-stage-label=${k}
       maxlength="20" autocomplete="off" .value=${live(s.label)}></label>
     <label class="field-label" for="st-${s.id}-order">順序<select id="st-${s.id}-order" data-stage-order=${k} .value=${live(String(k))}>
@@ -262,9 +266,9 @@ export function renderSettings(): TemplateResult {
         <ul class="hint hint-list" id="stage-note">
           <li>做了後面階段的事，前面階段的就不再列出，例如吃過晚餐就不會再出現早午餐。</li>
           <li>第 1 階段在當天開始做任何事之後就不再列出，適合放起床。</li>
-          <li>順序選 1 到 ${sd.stages.length}，其他階段會跟著順移。刪除還有活動在用的階段時，可以把那些活動改到別的階段。</li>
+          <li>順序選 1 到 ${sd.stages.length}，或按住左邊的把手上下拖，其他階段會跟著順移。刪除還有活動在用的階段時，可以把那些活動改到別的階段。</li>
         </ul>
-        <ol class="stage-list" role="list" aria-describedby="stage-note">
+        <ol class="stage-list" role="list" aria-describedby="stage-note" data-drag-list>
           ${sd.stages.map((st, k) => stageRow(st, k, sd.stages.length))}
         </ol>
         <div class="actions"><button type="button" class="btn" data-stage-act="add">新增階段</button></div>

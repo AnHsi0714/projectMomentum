@@ -11,6 +11,7 @@ import {
   endRunning, keepRunning, lateStartProblem, logFor, pauseRunning, remainingOf, restoreDay, running, snapshotDay, startFloat, startTask,
   startTaskAt,
 } from './lib/log';
+import { reducedMotion, shake } from './lib/motion';
 import { blocksFor, floatsFor, setRecover } from './lib/schedule';
 import { data, exportJson, importJson, load, save, setStatusListener, type SaveStatus } from './lib/store';
 import { addDays, currentTime, dkey, elapsedMinutes, fmtDur, fmtMD, isDone, isToday, mondayOf, pad, parseKey, toMin } from './lib/time';
@@ -230,6 +231,7 @@ function handleRun(act: string, ref: string | undefined, at: number | undefined,
     if (problem) {
       setMessage('hero-msg', problem, true);
       focusStill(timeField);
+      shake(timeField);
       return;
     }
     startTaskAt(dk, b, toMin(start!));
@@ -300,9 +302,6 @@ function handleRun(act: string, ref: string | undefined, at: number | undefined,
   else after();
 }
 
-/** 減少動態的設定，隨時可能被使用者切換，所以每次都重新查 */
-const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
 /**
  * 共用元素轉場：「現在」區塊的標題與時間表上 key 那一列的名稱共用一個轉場名稱，
  * 瀏覽器會把標題從原本的位置與大小移到那一列。畫面其餘部分淡入淡出。
@@ -347,6 +346,7 @@ function insert(d: Draft) {
   const fail = (id: string, text: string) => {
     setMessage('adjust-msg', text, true);
     focusStill(field(id));
+    shake(field(id));
   };
   if (!float && !label) return fail('new-label', '請輸入要插入的任務名稱。');
   if (!start) return fail('new-start', '開始時間請用 24 小時制，例如 1400 或 14:00。');
@@ -410,6 +410,7 @@ function handleAction(act: string, index?: number, k?: number) {
     const fail = (text: string) => {
       setMessage('adjust-msg', text, true);
       focusStill(input);
+      shake(input);
     };
     if (!/^\d{4}-\d{2}-\d{2}$/.test(input.value)) return fail('請先選要複製哪一天。');
     if (input.value === d.date) return fail('選的是同一天，請選另一個日期。');

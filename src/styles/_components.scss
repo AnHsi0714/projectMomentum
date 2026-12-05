@@ -1587,9 +1587,36 @@ select {
     animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
   }
 
+  // 拖曳排序時其他列滑開讓位，被拖的那一列直接跟著指標
+  .is-sorting > :not(.is-dragging) {
+    transition: transform 0.15s ease;
+  }
+
+  // 填錯的欄位左右輕搖（見 lib/motion.ts 的 shake）
+  .is-shaking {
+    animation: shake 0.36s ease-in-out;
+  }
+
   ::view-transition-old(root),
   ::view-transition-new(root) {
     animation-duration: 0.2s;
+  }
+}
+
+@keyframes shake {
+  0%,
+  100% {
+    transform: none;
+  }
+
+  20%,
+  60% {
+    transform: translateX(-6px);
+  }
+
+  40%,
+  80% {
+    transform: translateX(6px);
   }
 }
 
@@ -1798,18 +1825,61 @@ select {
 
 .stage-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 6rem auto;
+  grid-template-columns: auto minmax(0, 1fr) 6rem auto;
   align-items: end;
   gap: 0.5rem 0.75rem;
   padding-bottom: 0.5rem;
   border-bottom: 1px solid var(--line);
 
   @media (max-width: 30rem) {
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: auto minmax(0, 1fr) auto;
 
-    .field-label:first-child {
-      grid-column: 1 / -1;
+    > .drag-grip {
+      grid-row: span 2;
+      align-self: center;
     }
+
+    > label:first-of-type {
+      grid-column: 2 / -1;
+    }
+  }
+}
+
+// 拖曳把手：兩排點，按住上下拖（見 list-drag.ts）。觸控時不捲動頁面，拖曳才接得住
+.drag-grip {
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 2.75rem;
+  color: var(--text-muted);
+  cursor: grab;
+  touch-action: none;
+
+  &::before {
+    content: '';
+    width: 10px;
+    height: 20px;
+    background: radial-gradient(circle, currentcolor 1.5px, transparent 2px) 0 0 / 5px 5px;
+  }
+
+  &:hover {
+    color: var(--text);
+  }
+}
+
+// 拖動中：被拖的列浮在上面並加框，其他列滑開讓位
+.is-sorting > * {
+  position: relative;
+}
+
+.is-dragging {
+  z-index: 2;
+  outline: 2px solid var(--text);
+  background: var(--surface);
+  cursor: grabbing;
+
+  .drag-grip {
+    cursor: grabbing;
   }
 }
 

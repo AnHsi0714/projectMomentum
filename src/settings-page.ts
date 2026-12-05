@@ -8,6 +8,8 @@ import { saveSettings, settings } from './lib/store';
 import {
   addRow, copyRowsFrom, moveTemplateRow, removeRow, replaceRows, resizeTemplateRow, setRow, sortRows, spanOf, stripRows, type ActRow,
 } from './lib/template-draft';
+import { initListDrag } from './list-drag';
+import { reducedMotion, shake } from './lib/motion';
 import { fmtTime } from './lib/time';
 import { currentRoute, state } from './state';
 import { currentSettingsDraft, currentTemplateDraft, stripFrom } from './views/settings';
@@ -43,6 +45,13 @@ export function initSettingsPage(main: HTMLElement, { render, setMessage, focusS
     const el = document.getElementById(id);
     if (el && main.contains(el)) focusStill(el);
     return !!el;
+  };
+  /** 把焦點放到填錯的欄位，並讓它搖一下 */
+  const focusBad = (id: string) => {
+    const el = document.getElementById(id);
+    if (!el || !main.contains(el)) return;
+    focusStill(el);
+    shake(el);
   };
   const say = (text: string) => setMessage('set-msg', text);
   const fail = (text: string) => setMessage('set-error', text, true);
@@ -152,7 +161,7 @@ export function initSettingsPage(main: HTMLElement, { render, setMessage, focusS
     const bad = checkSettingsDraft(sd, settings.template);
     if (bad && 'sleep' in bad) {
       fail(bad.sleep);
-      focusId('set-sleep');
+      focusBad('set-sleep');
       return;
     }
     if (bad) {
@@ -162,7 +171,7 @@ export function initSettingsPage(main: HTMLElement, { render, setMessage, focusS
       const rows = new Set(d.problems.map(p => p.index)).size;
       fail(`${dayName(bad.day)}有 ${rows} 個活動需要修正，原因已標在欄位下面。`);
       const p = d.problems[0];
-      focusId(`s${p.index}-${p.field}`);
+      focusBad(`s${p.index}-${p.field}`);
       return;
     }
     const { days, stages, sleep } = commitSettingsDraft(sd);
@@ -319,6 +328,18 @@ export function initSettingsPage(main: HTMLElement, { render, setMessage, focusS
     }
   }
 
+  // 拖曳把手排階段的順序，和順序選單做的事一樣
+  initListDrag(main, (from, to) => {
+    if (currentRoute() !== 'settings' || !state.sdraft) return;
+    const stages = state.sdraft.stages;
+    const s = stages[from];
+    if (!s) return;
+    remember();
+    moveDraftStage(state.sdraft, from, to);
+    render();
+    say(`「${s.label}」移到第 ${stages.indexOf(s) + 1} 階段。按儲存後才會生效。`);
+  });
+
   // 階段的名稱與順序：名稱打完離開欄位才改（空白就退回原本的名稱），順序選了就移動
   main.addEventListener('change', e => {
     const t = e.target as HTMLInputElement;
@@ -330,6 +351,7 @@ export function initSettingsPage(main: HTMLElement, { render, setMessage, focusS
       const label = t.value.trim();
       if (!label) {
         t.value = s.label;
+        shake(t);
         return fail('階段名稱不能空白，已退回原本的名稱。');
       }
       s.label = label;
@@ -347,8 +369,7 @@ export function initSettingsPage(main: HTMLElement, { render, setMessage, focusS
 }
 
 /** 捲動要不要動畫：使用者要求減少動態時直接跳過去 */
-const scrollBehavior = (): ScrollBehavior =>
-  window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+const scrollBehavior = (): ScrollBehavior => (reducedMotion() ? 'auto' : 'smooth');
 
 /** 時間條上第 k 塊對應清單上的第幾列（見 template-draft.ts 的 stripRows） */
 const rowAt = (k: number): number | undefined => (state.sdraft ? stripRows(currentTemplateDraft().rows)[k]?.index : undefined);
