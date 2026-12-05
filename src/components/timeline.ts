@@ -65,6 +65,9 @@ function editRow(d: Draft, i: number, now: Date, clash: boolean): TemplateResult
   </li>`;
 }
 
+/** 一段實際紀錄的識別：對象加上開始時間。同一個任務分成好幾段時，開始時間不會重複 */
+export const entryKey = (e: Entry): string => `${e.ref}@${e.start}`;
+
 /** 任務狀態在列上的標記。還沒開始的不標，完成的打勾（見 check.ts） */
 const STATUS_BADGE: Record<Status, string | TemplateResult> = {
   todo: '', running: '進行中', cut: '中斷', done: checkMark(), missed: '沒做', unfinished: '未完成',
@@ -84,6 +87,8 @@ interface ViewItem {
   current: boolean;
   past: boolean;
   canceled: boolean;
+  /** 實際紀錄那一段的識別（見 entryKey），結束任務時的轉場用它找到這一列 */
+  entry?: string;
 }
 
 /**
@@ -112,6 +117,7 @@ function entryItem(dk: string, e: Entry, plan: Block | undefined, elapsed: numbe
     current: st === 'running',
     past: st !== 'running',
     canceled: plan ? isCanceled(dk, plan) : false,
+    entry: entryKey(e),
   };
 }
 
@@ -146,7 +152,7 @@ function viewRow(it: ViewItem): TemplateResult {
   const cls = ['slot', `kind-${KIND_OF[it.type]}`, it.current && 'is-current', it.past && 'is-past', it.canceled && 'is-canceled']
     .filter(Boolean)
     .join(' ');
-  return html`<li class=${cls} aria-current=${it.current ? 'time' : nothing}>
+  return html`<li class=${cls} aria-current=${it.current ? 'time' : nothing} data-entry=${it.entry ?? nothing}>
     <span class="slot-time">${it.time}</span>
     <span class="slot-label">${it.label}${!it.badge && it.past ? html`<span class="sr-only">（已過）</span>` : ''}</span>
     ${it.plan || it.badge || it.canceled

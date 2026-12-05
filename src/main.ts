@@ -14,6 +14,7 @@ import { blocksFor, floatsFor, setRecover } from './lib/schedule';
 import { data, exportJson, importJson, load, save, setStatusListener, type SaveStatus } from './lib/store';
 import { addDays, currentTime, dkey, elapsedMinutes, fmtDur, fmtMD, isDone, isToday, mondayOf, pad, parseKey, toMin } from './lib/time';
 import { currentRoute, isRouteHash, state, type ViewId } from './state';
+import { entryKey } from './components/timeline';
 import { renderToday } from './views/today';
 import { renderReview } from './views/review';
 import { renderTerms } from './views/terms';
@@ -260,9 +261,42 @@ function handleRun(act: string, ref: string | undefined, at: number | undefined,
     keepRunning(dk);
     message = `好，「${r?.label ?? ''}」繼續進行，不再提醒。`;
   }
-  render();
-  setMessage('hero-msg', message);
-  focusStill(main.querySelector<HTMLElement>('#now-card button') ?? $('#view-title'));
+  const after = () => {
+    render();
+    setMessage('hero-msg', message);
+    focusStill(main.querySelector<HTMLElement>('#now-card button') ?? $('#view-title'));
+  };
+  // 結束時，「現在」區塊的任務名稱移進時間表上那一列，看得出它被收進紀錄
+  if ((act === 'end' || act === 'planned') && r) moveIntoTimeline(entryKey(r), after);
+  else after();
+}
+
+/** 減少動態的設定，隨時可能被使用者切換，所以每次都重新查 */
+const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/**
+ * 共用元素轉場：「現在」區塊的標題與時間表上 key 那一列的名稱共用一個轉場名稱，
+ * 瀏覽器會把標題從原本的位置與大小移到那一列。畫面其餘部分淡入淡出。
+ * 瀏覽器不支援、使用者要求減少動態，或找不到標題時，直接更新畫面。
+ * 同一時間只能有一個元素帶這個名稱，所以更新前拿掉標題的，更新後才加到那一列。
+ */
+function moveIntoTimeline(key: string, update: () => void) {
+  const from = main.querySelector<HTMLElement>('#now-card .hero-title');
+  if (!document.startViewTransition || reducedMotion() || !from) {
+    update();
+    return;
+  }
+  from.style.viewTransitionName = 'moved-task';
+  let to: HTMLElement | null = null;
+  const vt = document.startViewTransition(() => {
+    from.style.viewTransitionName = '';
+    update();
+    to = main.querySelector<HTMLElement>(`[data-entry="${CSS.escape(key)}"] .slot-label`);
+    if (to) to.style.viewTransitionName = 'moved-task';
+  });
+  vt.finished.finally(() => {
+    if (to) to.style.viewTransitionName = '';
+  });
 }
 
 /** 把草稿操作的結果寫進訊息區 */

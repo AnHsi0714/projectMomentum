@@ -1569,6 +1569,40 @@ select {
   .hero-meter i {
     transition: width 0.6s ease;
   }
+
+  // 達標蓋章：從大而斜落下，壓過頭再彈回原位（見 habit-list.ts）
+  .habit-count.is-stamped {
+    display: inline-block;
+    animation: stamp 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  }
+
+  // 結束任務時，「現在」的任務名稱移進時間表那一列（見 main.ts 的 moveIntoTimeline）
+  ::view-transition-group(moved-task) {
+    animation-duration: 0.45s;
+    animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation-duration: 0.2s;
+  }
+}
+
+@keyframes stamp {
+  0% {
+    opacity: 0;
+    transform: scale(2.2) rotate(-14deg);
+  }
+
+  60% {
+    opacity: 1;
+    transform: scale(0.9) rotate(2deg);
+  }
+
+  100% {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 // Windows 高對比模式：用系統色與邊框保留所有狀態
