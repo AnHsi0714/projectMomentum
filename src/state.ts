@@ -2,6 +2,9 @@ import type { Draft } from './lib/draft';
 import type { DaySnapshot } from './lib/log';
 import type { SettingsDraft } from './lib/settings-draft';
 
+/** 設定頁可以收合的節：就寢時間、每週範本、複製到其他天、浮動事項的先後階段 */
+export type FoldKey = 'sleep' | 'template' | 'copy' | 'stages';
+
 export type ViewId = 'today' | 'week' | 'review' | 'terms' | 'settings';
 
 export const state: {
@@ -21,6 +24,8 @@ export const state: {
    * 只保留最近一個；換頁、換日期、開始調整時間表就清掉，免得蓋掉之後的變動
    */
   undo: { dk: string; snap: DaySnapshot; what: string } | null;
+  /** 設定頁每一節是否展開，一開始都收起來 */
+  setOpen: Record<FoldKey, boolean>;
   /** 設定頁正在編輯星期幾的範本（0=日） */
   setDay: number;
   /** 設定頁整份設定的草稿（每一天的活動與先後階段），按儲存才寫進設定檔。離開設定頁時丟掉 */
@@ -34,6 +39,7 @@ export const state: {
   draft: null,
   recoverTouched: null,
   undo: null,
+  setOpen: { sleep: false, template: false, copy: false, stages: false },
   setDay: new Date().getDay(),
   sdraft: null,
   copyFrom: null,

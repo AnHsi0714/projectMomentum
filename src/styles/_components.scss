@@ -37,6 +37,42 @@
   margin-top: 0.75rem;
 }
 
+// 可以收合的一節（設定頁）：標題本身是按鈕，右邊的箭頭朝下是收起、朝上是展開
+.fold-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+
+  &::after {
+    content: '';
+    flex: none;
+    width: 0.625rem;
+    height: 0.625rem;
+    margin-right: 0.375rem;
+    border-right: 2px solid currentcolor;
+    border-bottom: 2px solid currentcolor;
+    transform: translateY(-25%) rotate(45deg);
+  }
+
+  &[aria-expanded='true']::after {
+    transform: translateY(25%) rotate(-135deg);
+  }
+}
+
+.fold-body {
+  margin-top: 0.75rem;
+}
+
 // 時間表標題列底下的說明（調整模式），和下面的清單隔開一點
 .sec-head + .hint {
   margin-block: 0.5rem;
@@ -1192,6 +1228,11 @@
   background: var(--bg);
 }
 
+// 設定頁的儲存列不加上框線：每一節的標題已經有底線，再加一條會變成兩條粗線疊在一起
+.set-bar {
+  border-top: 0;
+}
+
 // 側欄的「恢復模式」：一個勾選，附一句說明
 .tool {
   margin-top: 0.5rem;
@@ -1587,6 +1628,10 @@ select {
     animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
   }
 
+  .fold-btn::after {
+    transition: transform 0.15s ease;
+  }
+
   // 拖曳排序時其他列滑開讓位，被拖的那一列直接跟著指標
   .is-sorting > :not(.is-dragging) {
     transition: transform 0.15s ease;
@@ -1842,6 +1887,23 @@ select {
     > label:first-of-type {
       grid-column: 2 / -1;
     }
+  }
+}
+
+// 階段下面：哪些活動用到它
+.stage-users {
+  grid-column: 2 / -1;
+  margin: 0;
+}
+
+// 不分先後：不是階段，不能排順序也不在這裡新增，放在「新增階段」下面隔開，說明並列出用到的活動
+.stage-any {
+  margin-top: 1.5rem;
+  padding-top: 0.75rem;
+  border-top: 2px solid var(--line);
+
+  p {
+    margin-top: 0.25rem;
   }
 }
 

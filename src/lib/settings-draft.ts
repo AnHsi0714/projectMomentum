@@ -110,15 +110,24 @@ export function undo(sd: SettingsDraft): boolean {
 
 // 先後階段
 
-/** 哪些浮動事項用到這個階段，例如「週一的晚餐」。看的是草稿裡的內容 */
-export function stageUsers(sd: SettingsDraft, saved: WeekTemplate, id: string): string[] {
-  const out: string[] = [];
+/** 一週裡（從週一起）用到階段 id 的浮動事項，附上星期幾。看的是草稿裡的內容 */
+function stageUses(sd: SettingsDraft, saved: WeekTemplate, id: string): { day: number; label: string }[] {
+  const out: { day: number; label: string }[] = [];
   for (const day of [1, 2, 3, 4, 5, 6, 0]) {
     const acts: Pick<ActRow, 'label' | 'mode' | 'stage'>[] = sd.days[day]?.rows ?? (saved[day] ?? []).map(a => ({ ...a, stage: a.stage ?? '' }));
-    for (const a of acts) if (a.mode === 'float' && a.stage === id) out.push(`週${DAY_NAMES[day]}的${a.label.trim() || '未命名活動'}`);
+    for (const a of acts) if (a.mode === 'float' && a.stage === id) out.push({ day, label: a.label.trim() || '未命名活動' });
   }
   return out;
 }
+
+/** 哪些浮動事項用到這個階段，例如「週一的晚餐」 */
+export const stageUsers = (sd: SettingsDraft, saved: WeekTemplate, id: string): string[] =>
+  stageUses(sd, saved, id).map(u => `週${DAY_NAMES[u.day]}的${u.label}`);
+
+/** 用到這個階段的浮動事項名稱，不分星期、不重複，例如「早午餐」。id 也可以是不分先後（ANY_STAGE） */
+export const stageLabels = (sd: SettingsDraft, saved: WeekTemplate, id: string): string[] => [
+  ...new Set(stageUses(sd, saved, id).map(u => u.label)),
+];
 
 /** 把用到 from 階段的浮動事項都改到 to 階段（刪除階段前用） */
 export function reassignStage(sd: SettingsDraft, saved: WeekTemplate, from: string, to: string): void {

@@ -11,7 +11,7 @@ import {
 import { initListDrag } from './list-drag';
 import { reducedMotion, shake } from './lib/motion';
 import { fmtTime } from './lib/time';
-import { currentRoute, state } from './state';
+import { currentRoute, state, type FoldKey } from './state';
 import { currentSettingsDraft, currentTemplateDraft, stripFrom } from './views/settings';
 
 // 設定頁的事件：選星期、改欄位、新增、刪除、還原、複製、先後階段、儲存與復原。main.ts 只負責呼叫 initSettingsPage。
@@ -62,6 +62,14 @@ export function initSettingsPage(main: HTMLElement, { render, setMessage, focusS
     const dayBtn = t.closest<HTMLElement>('[data-set-day]');
     const act = t.closest<HTMLElement>('[data-set-act]');
     const stageAct = t.closest<HTMLElement>('[data-stage-act]');
+    const foldBtn = t.closest<HTMLElement>('[data-fold]');
+    if (foldBtn) {
+      // 標題按鈕還是同一個元素，重畫後焦點留在它上面
+      const key = foldBtn.dataset.fold as FoldKey;
+      state.setOpen[key] = !state.setOpen[key];
+      render();
+      return;
+    }
     const seg = t.closest<HTMLElement>('.set-strip [data-seg]');
     if (seg) {
       const at = rowAt(Number(seg.dataset.seg));
@@ -132,6 +140,8 @@ export function initSettingsPage(main: HTMLElement, { render, setMessage, focusS
         state.sdraft = null;
         render();
         say('已取消所有變更，回到儲存過的樣子。');
+        // 沒有變更了，取消鈕會停用，焦點改放到儲存
+        focusStill(main.querySelector<HTMLElement>('[data-set-act="save"]')!);
         break;
       case 'save':
         save();
@@ -160,11 +170,14 @@ export function initSettingsPage(main: HTMLElement, { render, setMessage, focusS
     if (!isSettingsDirty(sd)) return say('沒有要儲存的變更。');
     const bad = checkSettingsDraft(sd, settings.template);
     if (bad && 'sleep' in bad) {
+      state.setOpen.sleep = true;
+      render();
       fail(bad.sleep);
       focusBad('set-sleep');
       return;
     }
     if (bad) {
+      state.setOpen.template = true;
       state.setDay = bad.day;
       render();
       const d = currentTemplateDraft();

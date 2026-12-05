@@ -2,15 +2,17 @@ import { html, type TemplateResult } from 'lit-html';
 import { ifDefined } from 'lit-html/directives/if-defined.js';
 import { live } from 'lit-html/directives/live.js';
 import { KIND_OF, TYPE_LABEL } from '../config/kinds';
-import { DAY_NAMES } from '../config/schedule';
+import { ANY_STAGE, DAY_NAMES } from '../config/schedule';
 import { blanks, lanes, SLEEP_RANGE } from '../lib/blocks';
 import { fmtDur, fmtTime, pad, currentTime, dkey } from '../lib/time';
 import { viewHead } from '../components/view-head';
 import { isAdjusted } from '../lib/schedule';
-import { dayDraft, dirtyDays, dirtyNames, draftSleep, startSettingsDraft, type SettingsDraft } from '../lib/settings-draft';
+import {
+  dayDraft, dirtyDays, dirtyNames, draftSleep, isSettingsDirty, stageLabels, startSettingsDraft, type SettingsDraft,
+} from '../lib/settings-draft';
 import { settings } from '../lib/store';
 import { liveOverlaps, spanOf, stripRows, type ActRow, type RowField, type RowProblem, type TemplateDraft } from '../lib/template-draft';
-import { state } from '../state';
+import { state, type FoldKey } from '../state';
 import { isStripDragging } from '../strip-drag';
 import type { Block, BlockType, Mode, Stage } from '../types';
 
@@ -149,8 +151,9 @@ function actRow(r: ActRow, i: number, d: TemplateDraft, overlaps: RowProblem[], 
         ${float
           ? html`<label class="field-label" for="s${i}-stage">先後階段<select id="s${i}-stage" data-sf="stage" data-i=${i} .value=${live(r.stage)}
               aria-invalid=${bad('stage') ? 'true' : 'false'} aria-describedby=${ifDefined(desc('stage', 'stage-note'))}>
-              ${stages.some(s => s.id === r.stage) ? '' : html`<option value="" selected>請選擇</option>`}
+              ${r.stage === ANY_STAGE || stages.some(s => s.id === r.stage) ? '' : html`<option value="" selected>請選擇</option>`}
               ${stages.map((s, k) => html`<option value=${s.id} ?selected=${s.id === r.stage}>${k + 1}. ${s.label}</option>`)}
+              <option value=${ANY_STAGE} ?selected=${r.stage === ANY_STAGE}>不分先後</option>
             </select></label>`
           : ''}
       </div>
@@ -162,11 +165,14 @@ function actRow(r: ActRow, i: number, d: TemplateDraft, overlaps: RowProblem[], 
   </li>`;
 }
 
+/** 用到某個階段的活動，寫成一句話；沒有就說沒有 */
+const usedBy = (labels: string[]) => (labels.length ? `用到的活動：${labels.join('、')}` : '還沒有活動用這個階段');
+
 /**
- * 一個先後階段：拖曳把手、名稱、順序（1 到 n）與刪除。和活動一樣，按儲存才生效。
+ * 一個先後階段：拖曳把手、名稱、順序（1 到 n）與刪除，下面寫哪些活動用它。和活動一樣，按儲存才生效。
  * 把手只給滑鼠與觸控用（見 list-drag.ts），鍵盤與閱讀器用順序選單，所以把手對閱讀器隱藏。
  */
-function stageRow(s: Stage, k: number, n: number): TemplateResult {
+function stageRow(s: Stage, k: number, n: number, labels: string[]): TemplateResult {
   return html`<li class="stage-row">
     <span class="drag-grip" data-drag-grip aria-hidden="true" title="拖動來排順序"></span>
     <label class="field-label" for="st-${s.id}-label">名稱<input type="text" id="st-${s.id}-label" data-stage-label=${k}
@@ -175,6 +181,7 @@ function stageRow(s: Stage, k: number, n: number): TemplateResult {
       ${Array.from({ length: n }, (_, j) => html`<option value=${j} ?selected=${j === k}>${j + 1}</option>`)}
     </select></label>
     <button type="button" class="btn" data-stage-act="delete" data-k=${k}>刪除<span class="sr-only">階段「${s.label}」</span></button>
+    <p class="hint stage-users">${usedBy(labels)}</p>
   </li>`;
 }
 
@@ -190,6 +197,19 @@ function dayButtons(sd: SettingsDraft, cur: number): TemplateResult {
   </div>`;
 }
 
+/**
+ * 可以收合的一節：標題是一個按鈕（aria-expanded），按了展開或收起內容。
+ * 設定頁很長，收起不用的節，要找的節不必一路捲下去。展開與否記在 state.setOpen，換頁回來還是一樣
+ */
+function fold(key: FoldKey, title: string, body: TemplateResult): TemplateResult {
+  const open = state.setOpen[key];
+  return html`<section class="sec fold ${open ? 'is-open' : ''}" aria-labelledby="fold-${key}-title">
+    <h2 id="fold-${key}-title"><button type="button" class="fold-btn" data-fold=${key} aria-expanded=${open ? 'true' : 'false'}
+      aria-controls="fold-${key}">${title}</button></h2>
+    <div class="fold-body" id="fold-${key}" ?hidden=${!open}>${body}</div>
+  </section>`;
+}
+
 export function renderSettings(): TemplateResult {
   const sd = currentSettingsDraft();
   const d = currentTemplateDraft();
@@ -203,18 +223,15 @@ export function renderSettings(): TemplateResult {
   const touchesToday = dirtyDays(sd).includes(today.getDay()) && !isAdjusted(dkey(today));
   return html`${viewHead('設定', '每週範本：每天原定的活動')}
     <div class="stack set-page">
-      <section class="sec" aria-labelledby="sleep-title">
-        <h2 id="sleep-title">就寢時間</h2>
+      ${fold('sleep', '就寢時間', html`
         <p class="hint" id="sleep-note">每天最晚到這個時間，任何任務都不能排到之後，到了就不再開始新的事。
           24 小時制，${SLEEP_RANGE[0]} 到 ${SLEEP_RANGE[1]} 之間，打 2330 或 23:30 都可以。改了之後七天的活動都要在新的時間前結束。</p>
         <div class="insert-fields set-sleep">
           <label class="field-label" for="set-sleep">就寢時間<input type="text" id="set-sleep" inputmode="numeric" autocomplete="off"
             placeholder="例如 2330" maxlength="5" .value=${live(sd.sleep)} aria-describedby="sleep-note"></label>
-        </div>
-      </section>
+        </div>`)}
 
-      <section class="sec" aria-labelledby="set-day-title">
-        <h2 id="set-day-title">每週範本：${dayName}</h2>
+      ${fold('template', `每週範本：${dayName}`, html`
         <ul class="hint hint-list" id="set-modes">
           <li>沒調整過的日子（包括過去的日子）會照新的範本顯示；在「今天」調整過的日子有自己的時間表，不受影響。刪掉的活動如果已經有實際紀錄，紀錄還在。</li>
           <li><strong>固定</strong>：照時鐘自動開始與結束，結束時間到了就算完成，例如上課、通勤。</li>
@@ -237,11 +254,9 @@ export function renderSettings(): TemplateResult {
         <div class="actions">
           <button type="button" class="btn" data-set-act="add">新增活動</button>
           <button type="button" class="btn" data-set-act="default">${dayName}還原成預設</button>
-        </div>
-      </section>
+        </div>`)}
 
-      <section class="sec">
-        <h2>複製到其他天</h2>
+      ${fold('copy', '複製到其他天', html`
         <fieldset class="insert-form">
           <legend>從哪一天複製到哪幾天</legend>
           <p class="hint" id="copy-note">複製的是畫面上的內容（包括還沒儲存的），勾選的日子原本的活動會被換掉。按儲存後才生效。</p>
@@ -258,21 +273,23 @@ export function renderSettings(): TemplateResult {
             )}
           </div>
           <div class="actions"><button type="button" class="btn" data-set-act="copy" aria-describedby="copy-note">複製</button></div>
-        </fieldset>
-      </section>
+        </fieldset>`)}
 
-      <section class="sec" aria-labelledby="stage-title">
-        <h2 id="stage-title">浮動事項的先後階段</h2>
+      ${fold('stages', '浮動事項的先後階段', html`
         <ul class="hint hint-list" id="stage-note">
-          <li>做了後面階段的事，前面階段的就不再列出，例如吃過晚餐就不會再出現早午餐。</li>
-          <li>第 1 階段在當天開始做任何事之後就不再列出，適合放起床。</li>
+          <li>決定「現在」區塊的浮動事項按鈕什麼時候收起來：做了後面階段的事，前面階段的就不再列出，例如吃過晚餐就不會再出現早午餐。</li>
+          <li>第 1 階段在當天開始做任何事之後就不再列出，例如起床。</li>
           <li>順序選 1 到 ${sd.stages.length}，或按住左邊的把手上下拖，其他階段會跟著順移。刪除還有活動在用的階段時，可以把那些活動改到別的階段。</li>
         </ul>
         <ol class="stage-list" role="list" aria-describedby="stage-note" data-drag-list>
-          ${sd.stages.map((st, k) => stageRow(st, k, sd.stages.length))}
+          ${sd.stages.map((st, k) => stageRow(st, k, sd.stages.length, stageLabels(sd, settings.template, st.id)))}
         </ol>
         <div class="actions"><button type="button" class="btn" data-stage-act="add">新增階段</button></div>
-      </section>
+        <div class="stage-any">
+          <h3>不分先後</h3>
+          <p>什麼時候做都可以的事，例如洗澡、整理。做過之前按鈕一直都在，做了也不會讓別的收起來。</p>
+          <p class="hint">${usedBy(stageLabels(sd, settings.template, ANY_STAGE))}。要改哪些活動不分先後，在上面「每週範本」該活動的「先後階段」選單選「不分先後」。</p>
+        </div>`)}
 
       <div class="adjust-bar set-bar" role="group" aria-label="儲存設定">
         <p class="set-status ${unsaved.length ? 'is-dirty' : ''}">${unsaved.length
@@ -283,7 +300,7 @@ export function renderSettings(): TemplateResult {
         <div class="actions">
           <button type="button" class="btn btn-solid" data-set-act="save">儲存</button>
           <button type="button" class="btn" data-set-act="undo" ?disabled=${!sd.undo.length}>復原上一步</button>
-          <button type="button" class="btn" data-set-act="revert">取消所有變更</button>
+          <button type="button" class="btn" data-set-act="revert" ?disabled=${!isSettingsDirty(sd)}>取消所有變更</button>
         </div>
       </div>
     </div>`;
