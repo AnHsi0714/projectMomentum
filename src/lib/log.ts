@@ -133,6 +133,12 @@ export interface HabitItem {
 export const partsOf = (dk: string, ref: string): number => 1 + entriesOf(dk, ref).slice(1).filter(e => e.part).length;
 
 /**
+ * 一項做完了幾個內容。選「下一個內容」表示前一個做完了，所以任務還沒完成時，最後一個以外的內容都算完成：
+ * 接著做第二個內容時是 1/2。
+ */
+export const doneParts = (i: HabitItem): number => (i.done ? i.parts : i.parts - 1);
+
+/**
  * 今天每個習慣有哪些項目，依習慣分組。只列已經開始或已經能判斷的：
  *   任務：按過開始的。
  *   固定時段：開始時間到了的，結束時間到了就完成。

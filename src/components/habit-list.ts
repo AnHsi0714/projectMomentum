@@ -1,6 +1,6 @@
 import { html, nothing, type TemplateResult } from 'lit-html';
 import { HABITS } from '../config/habits';
-import { habitItems } from '../lib/log';
+import { doneParts, habitItems } from '../lib/log';
 import { dkey } from '../lib/time';
 import { checkMark } from './check';
 
@@ -34,7 +34,7 @@ export function habitList(dk: string, now: Date): TemplateResult {
     const list = byHabit.get(h.id);
     if (!list?.length) return [];
     const n = list.reduce((sum, i) => sum + i.parts, 0);
-    const done = list.filter(i => i.done).reduce((sum, i) => sum + i.parts, 0);
+    const done = list.reduce((sum, i) => sum + doneParts(i), 0);
     const note = list.find(i => !i.done && i.note)?.note;
     const status: TemplateResult | string =
       done === n ? checkMark() : note ?? (n === 1 ? '進行中' : html`<span class="sr-only">完成 </span>${done}/${n}`);
