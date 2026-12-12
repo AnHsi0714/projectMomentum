@@ -10,7 +10,7 @@ export function pendingList(items: Block[], editable: boolean): TemplateResult |
   if (!items.length) return nothing;
   return html`<div class="pending" role="group" aria-labelledby="pending-title">
     <h3 class="pending-title" id="pending-title">暫待區</h3>
-    <p class="hint">先拿出時間表、還沒決定要不要做的任務，括號裡是原本的時間。${editable ? '排回時會放進第一段放得下的空白。' : '要排回時間表，先按「調整時間表」。'}</p>
+    <p class="hint">還沒決定要不要做的任務。${editable ? '' : '要排回時間表，先按「調整時間表」。'}</p>
     <ul class="pending-list" role="list">
       ${items.map((b, k) => {
         const name = b.label.trim() || '未命名的任務';

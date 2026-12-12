@@ -11,28 +11,23 @@ const termItem = (t: Term) => html`<div class="term">
 </div>`;
 
 export function renderTerms(): TemplateResult {
-  return html`${viewHead('名詞', '時段名稱的意思與先後順序')}
+  return html`${viewHead('名詞', '時段名稱的意思與先後順序', 'terms')}
     <div class="stack">
-      <section class="sec">
-        <h2>命名規則</h2>
-        <ul class="rule-list">${NAMING_RULES.map(r => html`<li>${r}</li>`)}</ul>
-      </section>
-      <section class="sec">
+      <section class="sec" id="priority-sec">
         <h2>時間不夠時的取捨順序</h2>
-        <p class="hint">越前面越要保住，越後面越先縮短或取消。</p>
+        <p class="hint">從最下面的開始縮短或取消。</p>
         <ol class="priority-list">
           ${PRIORITY.map(p => html`<li><b>${p.name}</b>：${p.note}</li>`)}
         </ol>
         <p class="hint hint-after">${PRIORITY_NOTE}</p>
       </section>
-      <section class="sec">
+      <section class="sec" id="kinds-sec">
         <h2>時段的種類</h2>
-        <p class="hint">每個時段是其中一種，決定要不要按開始、怎樣算完成。</p>
         <dl class="term-list">${SLOT_KINDS.map(
           k => html`<div class="term"><dt><span class="term-name">${k.term}</span></dt><dd>${k.meaning}</dd></div>`,
         )}</dl>
       </section>
-      <section class="sec">
+      <section class="sec" id="terms-sec">
         <h2>名詞解釋</h2>
         ${TERM_GROUPS.map(
           g => html`<div class="term-group">
@@ -41,6 +36,10 @@ export function renderTerms(): TemplateResult {
             <dl class="term-list">${g.items.map(termItem)}</dl>
           </div>`,
         )}
+      </section>
+      <section class="sec">
+        <h2>命名規則</h2>
+        <ul class="rule-list">${NAMING_RULES.map(r => html`<li>${r}</li>`)}</ul>
       </section>
     </div>`;
 }

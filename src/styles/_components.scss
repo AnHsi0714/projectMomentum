@@ -21,17 +21,6 @@
   font-size: 0.875rem;
 }
 
-// 條列的說明：一件事一行，前面有小圓點
-.hint-list {
-  margin: 0;
-  padding-left: 1.25rem;
-  list-style: disc;
-
-  li + li {
-    margin-top: 0.125rem;
-  }
-}
-
 .sec > h2 + .hint,
 .hint-after {
   margin-top: 0.75rem;
@@ -2005,4 +1994,55 @@ select {
 
 .set-sleep {
   max-width: 14rem;
+}
+
+// 導覽：整個視窗的透明對話框，裡面是框住區塊的外框與說明卡片（位置由 tour.ts 計算）。
+// 框外面用大範圍的陰影壓暗；高對比模式會拿掉陰影，還有外框看得出在講哪一塊
+.tour {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+
+  &::backdrop {
+    background: transparent;
+  }
+}
+
+.tour-spot {
+  position: fixed;
+  outline: 3px solid var(--text);
+  box-shadow: 0 0 0 200vmax rgb(0 0 0 / 55%);
+}
+
+.tour-card {
+  position: fixed;
+  width: min(24rem, calc(100% - 1.5rem));
+  max-height: calc(100vh - 1.5rem);
+  padding: 1rem;
+  overflow: auto;
+  border: 2px solid var(--text);
+  background: var(--surface);
+
+  h2 {
+    margin-top: 0.125rem;
+  }
+
+  #tour-text {
+    margin-top: 0.25rem;
+  }
+}
+
+.tour-count {
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
 }

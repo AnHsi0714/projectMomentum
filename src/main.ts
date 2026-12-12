@@ -22,6 +22,8 @@ import { renderReview } from './views/review';
 import { renderTerms } from './views/terms';
 import { renderWeek } from './views/week';
 import { renderSettings } from './views/settings';
+import { startTour } from './tour';
+import type { TourId } from './config/tour';
 import { hasTemplateChanges, initSettingsPage, leaveTemplateDraft, settingsStrip } from './settings-page';
 
 const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySelector<T>(sel)!;
@@ -476,8 +478,11 @@ main.addEventListener('click', e => {
   const openDay = t.closest<HTMLElement>('[data-open-day]');
   const action = t.closest<HTMLElement>('[data-act]');
   const run = t.closest<HTMLElement>('[data-run]');
+  const tour = t.closest<HTMLElement>('[data-tour]');
 
-  if (chip) {
+  if (tour) {
+    startTour(tour.dataset.tour as TourId, tour);
+  } else if (chip) {
     const date = parseKey(chip.dataset.d!);
     if (goToDate(date, isToday(date))) render();
   } else if (weekBtn) {

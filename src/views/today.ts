@@ -48,7 +48,7 @@ export function renderToday(): TemplateResult {
 
   const title = html`${fmtMD(sel)} 週${DAY_NAMES[day]}${today ? html`<span class="badge badge-today">今天</span>` : ''}`;
 
-  return html`${viewHead(title, DAY_THEME[day])}
+  return html`${viewHead(title, DAY_THEME[day], draft ? 'adjust' : 'today')}
     <div class="stack">
       ${weekNav()}
       ${dayChips(week, dk)}
@@ -68,7 +68,7 @@ export function renderToday(): TemplateResult {
       </section>
       <div class="stack">
         ${showRecover
-          ? html`<section class="sec">
+          ? html`<section class="sec" id="recover-box">
               <h2>恢復模式</h2>
               <div class="tool">
                 <label class="check-label" for="recover"><input type="checkbox" id="recover" aria-describedby="recover-note" .checked=${live(isRecovering(dk))}><span>啟用恢復模式</span></label>
@@ -76,13 +76,13 @@ export function renderToday(): TemplateResult {
               </div>
             </section>`
           : ''}
-        <section class="sec">
+        <section class="sec" id="goals">
           <h2>今日達標</h2>
           ${habitList(dk, now)}
         </section>
         <section class="sec field">
           <h2><label for="note">今日產出與進度</label></h2>
-          <p class="hint" id="note-hint">深度工作開始前寫下要產出什麼，結束時記錄進度與下一步。</p>
+          <p class="hint" id="note-hint">開始前寫要產出什麼，結束時記錄進度與下一步。</p>
           <textarea id="note" rows="4" aria-describedby="note-hint" .value=${live(data.notes[dk] ?? '')}></textarea>
         </section>
       </div>

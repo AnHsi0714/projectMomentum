@@ -43,7 +43,7 @@ export function habitList(dk: string, now: Date): TemplateResult {
   const doneIds = new Set(items.filter(it => it.done).map(it => it.id));
   const stamps = new Set(items.filter(it => isStamping(dk, it.id, doneIds, now)).map(it => it.id));
   lastDone.set(dk, doneIds);
-  if (!items.length) return html`<p class="hint">今天還沒開始任何任務。按「現在」區塊的開始後，這裡會列出完成了哪些。</p>`;
+  if (!items.length) return html`<p class="hint">今天還沒開始任何任務。</p>`;
   return html`<ul class="habits goals" role="list">${items.map(
     it => html`<li class="habit"><span class="goal-name">${it.name}</span>${it.status
         ? html`<span class="habit-count ${it.done ? 'is-done' : ''} ${stamps.has(it.id) ? 'is-stamped' : ''}">${it.status}</span>`

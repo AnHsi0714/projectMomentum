@@ -19,17 +19,17 @@ export function renderReview(): TemplateResult {
     </div>`,
   );
 
-  return html`${viewHead('每週回顧', `${weekTitle(state.selDate)}的回顧`)}
+  return html`${viewHead('每週回顧', `${weekTitle(state.selDate)}的回顧`, 'review')}
     <div class="stack">
       ${weekNav()}
-      <section class="sec">
+      <section class="sec" id="review-sec">
         <h2>這一週的回顧</h2>
         <div class="field-list">${questions}</div>
         <p class="hint hint-after">內容會自動儲存。</p>
       </section>
-      <section class="sec">
+      <section class="sec" id="backup-sec">
         <h2>備份</h2>
-        <p class="hint">資料在專案的 data 資料夾：紀錄在 momentum.json，設定（每週範本）在 settings.json。也可以另外匯出一份，或從備份檔還原，備份檔包含兩者。</p>
+        <p class="hint">包含紀錄與設定。匯入會換掉目前的紀錄。</p>
         <div class="actions">
           <button type="button" class="btn" id="btn-export">匯出 JSON</button>
           <button type="button" class="btn" id="btn-import">匯入 JSON</button>

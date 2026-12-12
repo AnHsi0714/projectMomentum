@@ -118,9 +118,8 @@ function lateForm(tasks: Block[]): TemplateResult | typeof nothing {
       : html`<label class="field-label" for="late-task">任務<select id="late-task">
           ${tasks.map(b => html`<option value=${b.id}>${b.label}</option>`)}
         </select></label>`}
-    <label class="field-label" for="late-start">${one ? html`「${one.label}」從幾點開始` : '從幾點開始'}（24 小時制）<input type="text" id="late-start" inputmode="numeric" autocomplete="off" placeholder="例如 1654" size="6" aria-describedby="late-note"></label>
+    <label class="field-label" for="late-start">${one ? html`「${one.label}」從幾點開始` : '從幾點開始'}（24 小時制）<input type="text" id="late-start" inputmode="numeric" autocomplete="off" placeholder="例如 1654" size="6"></label>
     <button type="button" class="btn" data-run="late">補記開始</button>
-    <p class="hint" id="late-note">從那時開始記，現在還在進行，做完照常按結束。</p>
   </div>`;
 }
 

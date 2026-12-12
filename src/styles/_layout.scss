@@ -148,6 +148,12 @@
 }
 
 .view-head {
+  display: flex;
+  // 文字放大到放不下時，導覽按鈕換到標題下面
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
   margin-bottom: 1.25rem;
 
   h1 {

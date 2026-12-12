@@ -33,15 +33,15 @@ export function renderWeek(): TemplateResult {
     </li>`;
   });
 
-  return html`${viewHead(weekTitle(state.selDate), '習慣進度與每日安排')}
+  return html`${viewHead(weekTitle(state.selDate), '習慣進度與每日安排', 'week')}
     <div class="stack">
       ${weekNav()}
-      <section class="sec">
+      <section class="sec" id="habits-sec">
         <h2>習慣進度</h2>
         <ul class="week-habits" role="list">${rows}</ul>
-        <p class="hint hint-after">不必每天全部完成，以每週目標為準。目標算的是天數，同一天做好幾次算一天；名稱下面是這週完成的次數與實際做了多久。</p>
+        <p class="hint hint-after">目標算天數，同一天做幾次都算一天。</p>
       </section>
-      <section class="sec" aria-labelledby="days-h">
+      <section class="sec" id="days-sec" aria-labelledby="days-h">
         <h2 id="days-h">每日安排</h2>
         <div class="daycards">${week.map(dayCard)}</div>
       </section>

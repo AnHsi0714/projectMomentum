@@ -1,5 +1,6 @@
 import { html, nothing, type TemplateResult } from 'lit-html';
 import { KIND_OF } from '../config/kinds';
+import { STRIP_KEYS } from '../config/tour';
 import { blanks, isClock, lanes, SLEEP_MIN, STEP_MIN, type Conflict } from '../lib/blocks';
 import { draftConflicts, draftMerges, stripStart, type Draft } from '../lib/draft';
 import { fmtDur, fmtTime, pad, toMin } from '../lib/time';
@@ -45,7 +46,7 @@ function conflictList(d: Draft): TemplateResult {
   return html`<div class="conflicts ${found.length ? 'has-conflict' : ''}" role="group" aria-labelledby="conflict-title">
     <h3 class="conflicts-title" id="conflict-title">衝突${found.length ? html`<span class="conflicts-count">${found.length} 個</span>` : ''}</h3>
     ${found.length
-      ? html`<p class="hint">把任務拖開、縮短或刪除，全部解開才能確認。按下面的項目會選到那個任務，可以直接用方向鍵移開。</p>
+      ? html`<p class="hint">全部解開才能確認，按項目可以找到那個任務。</p>
           <ul class="conflict-list" role="list">
             ${found.map(c => {
               const target = !isClock(d.blocks[c.b]) ? c.b : c.a;
@@ -67,7 +68,7 @@ function mergeList(d: Draft): TemplateResult | typeof nothing {
   const when = (b: Block) => `${b.start}–${b.end}`;
   return html`<div class="merges" role="group" aria-labelledby="merge-title">
     <h3 class="conflicts-title" id="merge-title">會合併<span class="conflicts-count">${pairs.length} 處</span></h3>
-    <p class="hint">同一件事接在一起或重疊，不算衝突，確認時合成一段。</p>
+    <p class="hint">同一件事，確認時合成一段。</p>
     <ul class="merge-list" role="list">
       ${pairs.map(([a, b]) => html`<li>「${nameOf(d.blocks[a].label)}」${when(d.blocks[a])} 和 ${when(d.blocks[b])}</li>`)}
     </ul>
@@ -90,12 +91,7 @@ export function dayStrip(d: Draft): TemplateResult | typeof nothing {
 
   return html`<div class="day-strip" role="group" aria-labelledby="strip-title" aria-describedby="strip-help">
     <p class="strip-title" id="strip-title">時間條</p>
-    <ul class="hint hint-list" id="strip-help">
-      <li>按住任務左右拖是移動，拖右邊緣是改長度，一格 5 分鐘。</li>
-      <li>任務可以拖過或蓋過別的任務，重疊時分成上下兩排，下面會列出衝突。</li>
-      <li>鍵盤：焦點移到任務上，左右鍵移動 5 分鐘，Page Up／Page Down 移動 30 分鐘，Shift 加左右鍵改長度。</li>
-      <li>沒有底色的是任務之間的空白，寫成休息；虛線框的固定時段不能動。</li>
-    </ul>
+    <p class="hint" id="strip-help">拖動改時間，拖右邊緣改長度。<span class="sr-only">${STRIP_KEYS}</span></p>
     <div class="strip-scroll">
       <div class="strip-track" data-lo=${lo} data-hi=${hi} style="--lanes: ${count}; width: max(100%, ${((hi - lo) / STEP_MIN) * REM_PER_STEP}rem)">
         ${blanks(blocks)

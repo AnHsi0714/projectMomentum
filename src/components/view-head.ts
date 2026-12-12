@@ -1,5 +1,10 @@
 import { html, type TemplateResult } from 'lit-html';
+import type { TourId } from '../config/tour';
 
-/** 每個畫面的頂端標題。h1 會在換頁後接收焦點，所以要能被程式聚焦 */
-export const viewHead = (title: string | TemplateResult, sub: string) =>
-  html`<div class="view-head"><h1 id="view-title" tabindex="-1">${title}</h1><p class="view-sub">${sub}</p></div>`;
+/** 開始導覽的按鈕，內容見 config/tour.ts。按下去由 main.ts 依 data-tour 處理 */
+export const tourButton = (tour: TourId) =>
+  html`<button type="button" class="btn tour-btn" data-tour=${tour} aria-haspopup="dialog">導覽<span class="sr-only">：這一頁怎麼用</span></button>`;
+
+/** 每個畫面的頂端標題，右邊是這一頁的導覽。h1 會在換頁後接收焦點，所以要能被程式聚焦 */
+export const viewHead = (title: string | TemplateResult, sub: string, tour: TourId) =>
+  html`<div class="view-head"><div><h1 id="view-title" tabindex="-1">${title}</h1><p class="view-sub">${sub}</p></div>${tourButton(tour)}</div>`;

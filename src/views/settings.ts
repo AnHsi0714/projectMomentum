@@ -2,6 +2,7 @@ import { html, type TemplateResult } from 'lit-html';
 import { ifDefined } from 'lit-html/directives/if-defined.js';
 import { live } from 'lit-html/directives/live.js';
 import { KIND_OF, TYPE_LABEL } from '../config/kinds';
+import { STRIP_KEYS } from '../config/tour';
 import { ANY_STAGE, DAY_NAMES } from '../config/schedule';
 import { blanks, lanes, SLEEP_RANGE } from '../lib/blocks';
 import { fmtDur, fmtTime, pad, currentTime, dkey } from '../lib/time';
@@ -225,29 +226,18 @@ export function renderSettings(): TemplateResult {
   const today = currentTime();
   // 今天沒調整過、而且改了今天那個星期：儲存後今天的時間表會跟著變，先寫出來
   const touchesToday = dirtyDays(sd).includes(today.getDay()) && !isAdjusted(dkey(today));
-  return html`${viewHead('設定', '每週範本：每天原定的活動')}
+  return html`${viewHead('設定', '每週範本：每天原定的活動', 'settings')}
     <div class="stack set-page">
       ${fold('sleep', '就寢時間', html`
-        <p class="hint" id="sleep-note">每天最晚到這個時間，任何任務都不能排到之後，到了就不再開始新的事。
-          24 小時制，${SLEEP_RANGE[0]} 到 ${SLEEP_RANGE[1]} 之間，打 2330 或 23:30 都可以。改了之後七天的活動都要在新的時間前結束。</p>
+        <p class="hint" id="sleep-note">任何任務都不能排到這之後。24 小時制，${SLEEP_RANGE[0]} 到 ${SLEEP_RANGE[1]}。</p>
         <div class="insert-fields set-sleep">
           <label class="field-label" for="set-sleep">就寢時間<input type="text" id="set-sleep" inputmode="numeric" autocomplete="off"
             placeholder="例如 2330" maxlength="5" .value=${live(sd.sleep)} aria-describedby="sleep-note"></label>
         </div>`)}
 
       ${fold('template', `每週範本：${dayName}`, html`
-        <ul class="hint hint-list" id="set-modes">
-          <li>沒調整過的日子（包括過去的日子）會照新的範本顯示；在「今天」調整過的日子有自己的時間表，不受影響。刪掉的活動如果已經有實際紀錄，紀錄還在。</li>
-          <li><strong>固定</strong>：照時鐘自動開始與結束，結束時間到了就算完成，例如上課、通勤。</li>
-          <li><strong>任務</strong>：按開始才開始，按結束才算完成，例如深度工作、英文。</li>
-          <li><strong>浮動事項</strong>：不排在時間表上，要做時按開始，例如吃飯、洗澡。填了目標時間的，晚 30 分鐘以內開始才算完成。</li>
-          <li>固定和任務都排在時間表上，彼此不能重疊，要在就寢時間 ${fmtTime(sleep)} 前結束。</li>
-        </ul>
-        <ul class="hint hint-list" id="set-strip-help">
-          <li>時間條：按住任務左右拖是移動，拖右邊緣是改長度，一格 5 分鐘，下面的清單跟著照時間排。點一下會跳到那一列，改名稱等其他欄位。</li>
-          <li>鍵盤：焦點移到任務上，左右鍵移動 5 分鐘，Page Up／Page Down 移動 30 分鐘，Shift 加左右鍵改長度，Enter 跳到那一列。</li>
-          <li>重疊的分成上下兩排、加紅框，那一列也會寫出和誰重疊。虛線框的是固定。往下捲時星期與時間條會貼在畫面頂端。</li>
-        </ul>
+        <p class="hint" id="set-modes"><strong>固定</strong>照時鐘走，<strong>任務</strong>按了才開始，<strong>浮動事項</strong>不排時間、要做時再按。</p>
+        <p class="hint" id="set-strip-help">拖動改時間，拖右邊緣改長度，點一下改內容。<span class="sr-only">${STRIP_KEYS}按 Enter 修改內容。</span></p>
         <div class="set-sticky">
           ${dayButtons(sd, d.day)}
           ${templateStrip(d, overlaps, sleep)}
@@ -263,7 +253,7 @@ export function renderSettings(): TemplateResult {
       ${fold('copy', '複製到其他天', html`
         <fieldset class="insert-form">
           <legend>從哪一天複製到哪幾天</legend>
-          <p class="hint" id="copy-note">複製的是畫面上的內容（包括還沒儲存的），勾選的日子原本的活動會被換掉。按儲存後才生效。</p>
+          <p class="hint" id="copy-note">勾選的日子，原本的活動會被換掉。</p>
           <div class="insert-fields">
             <label class="field-label" for="copy-from">從<select id="copy-from" .value=${live(String(from))} aria-describedby="copy-note">
               ${WEEK_ORDER.map(day => html`<option value=${day} ?selected=${day === from}>週${DAY_NAMES[day]}</option>`)}
@@ -280,23 +270,19 @@ export function renderSettings(): TemplateResult {
         </fieldset>`)}
 
       ${fold('stages', '浮動事項的先後階段', html`
-        <ul class="hint hint-list" id="stage-note">
-          <li>決定「現在」區塊的浮動事項按鈕什麼時候收起來：做了後面階段的事，前面階段的就不再列出，例如吃過晚餐就不會再出現早午餐。</li>
-          <li>第 1 階段在當天開始做任何事之後就不再列出，例如起床。</li>
-          <li>順序選 1 到 ${sd.stages.length}，或按住左邊的把手上下拖，其他階段會跟著順移。刪除還有活動在用的階段時，可以把那些活動改到別的階段。</li>
-        </ul>
+        <p class="hint" id="stage-note">做了後面階段的事，前面階段的按鈕就收起來。拖左邊的把手可以排順序。</p>
         <ol class="stage-list" role="list" aria-describedby="stage-note" data-drag-list>
           ${sd.stages.map((st, k) => stageRow(st, k, sd.stages.length, stageLabels(sd, settings.template, st.id)))}
         </ol>
         <div class="actions"><button type="button" class="btn" data-stage-act="add">新增階段</button></div>
         <div class="stage-any">
           <h3>不分先後</h3>
-          <p>什麼時候做都可以的事，例如洗澡、整理。做過之前按鈕一直都在，做了也不會讓別的收起來。</p>
-          <p class="hint">${usedBy(stageLabels(sd, settings.template, ANY_STAGE))}。要改哪些活動不分先後，在上面「每週範本」該活動的「先後階段」選單選「不分先後」。</p>
+          <p>什麼時候做都可以，按鈕留到做過為止。</p>
+          <p class="hint">${usedBy(stageLabels(sd, settings.template, ANY_STAGE))}</p>
         </div>
         <div class="stage-any">
           <h3>一天可以做好幾次</h3>
-          <p id="repeat-note">在「每週範本」的浮動事項勾選「一天可以做好幾次」，例如遛狗。做過之後按鈕照樣在，小字寫今天做過幾次。有階段的一樣照階段收起來：放在早午餐的階段，吃過晚餐就不再列出。</p>
+          <p id="repeat-note">做過之後按鈕還在，可以再按。在「每週範本」的浮動事項勾選。</p>
         </div>`)}
 
       <div class="adjust-bar set-bar" role="group" aria-label="儲存設定">
