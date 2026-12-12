@@ -4,7 +4,7 @@
 
 - 專案介紹：[README](../README.md)
 - 程式怎麼改：[development.md](development.md)
-- 時段名稱的意思、命名規則與時間不夠時的取捨順序：網頁的「名詞」頁，內容寫在 `src/config/terms.ts`
+- 時段的種類與時間不夠時的取捨順序：網頁的「名詞」頁，內容寫在 `src/config/terms.ts`
 
 **時間表不抄在這裡。**  
 每天的時段以「設定」頁的每週範本（存在 `data/settings.json`）為唯一來源，要改時間表就在那裡改，免得兩邊對不上。  

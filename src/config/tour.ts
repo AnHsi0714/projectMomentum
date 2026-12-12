@@ -48,7 +48,6 @@ export const TOURS: Record<TourId, TourStep[]> = {
   terms: [
     { at: ['#priority-sec'], title: '時間不夠時', text: '從最下面的開始縮短或取消，越上面越要保住。' },
     { at: ['#kinds-sec'], title: '要不要按開始', text: '看時段是哪一種：固定的不用按，任務和浮動事項要按。' },
-    { at: ['#terms-sec'], title: '查名稱的意思', text: '時間表上看不懂的名稱，在這裡查。' },
   ],
   settings: [
     { at: ['#fold-sleep-title'], title: '就寢時間', text: '點標題展開。任何任務都不能排到這個時間之後。' },

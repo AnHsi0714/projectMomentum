@@ -122,7 +122,7 @@ src/
   config/
     schedule.ts          預設的每週範本、就寢時間、每天的主題
     habits.ts            習慣目標、調整與恢復的說明、回顧問題
-    terms.ts             「名詞」頁：命名規則、名詞解釋、取捨順序
+    terms.ts             「名詞」頁：時段的種類、取捨順序
     tour.ts              每頁導覽的內容
     kinds.ts             時段類型對應到的視覺分類、圖例與類型選單名稱
   lib/
