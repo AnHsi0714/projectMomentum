@@ -121,11 +121,15 @@ export const TARGET_GRACE = 30;
 /**
  * 今天某個習慣的一項：一個任務、固定時段或有目標時間的浮動事項。note 是沒完成時的說明。
  * parts 是做了幾個內容：任務暫停後選「下一個內容」繼續，每次多一個；其他都是 1。
+ * anyDone 是其中有一段完成過：和固定時段算同一個內容時，後面那段還在進行，done 是 false，但當天已經達標。
+ * clocks 是算在這一項裡、已經結束的固定時段 id，用來加總時數。
  */
 export interface HabitItem {
   ref: string;
   done: boolean;
+  anyDone: boolean;
   parts: number;
+  clocks: string[];
   note?: string;
 }
 
@@ -142,12 +146,15 @@ export const doneParts = (i: HabitItem): number => (i.done ? i.parts : i.parts -
  * 今天每個習慣有哪些項目，依習慣分組。只列已經開始或已經能判斷的：
  *   任務：按過開始的。
  *   固定時段：開始時間到了的，結束時間到了就完成。
+ *     名稱、類型都和當天做過的任務相同時，算同一個內容，併進那個任務（例如做到一半出門，到了不方便按繼續，先排成固定）。
+ *     有好幾個同名的任務時併進最後一個。任務之間、固定時段之間同名不併。
  *   有目標時間的浮動事項：按過開始的，或已經超過目標加寬限還沒開始的（沒完成）。
  */
 export function habitItems(dk: string, now: Date): Map<string, HabitItem[]> {
   const out = new Map<string, HabitItem[]>();
-  const add = (habit: string | null, item: HabitItem) => {
+  const add = (habit: string | null, part: Omit<HabitItem, 'anyDone' | 'clocks'>, clocks: string[] = []) => {
     if (!habit) return;
+    const item: HabitItem = { ...part, anyDone: part.done, clocks };
     const list = out.get(habit) ?? [];
     if (!list.some(i => i.ref === item.ref)) list.push(item);
     out.set(habit, list);
@@ -164,7 +171,23 @@ export function habitItems(dk: string, now: Date): Map<string, HabitItem[]> {
     add(habitOf(e), { ref: e.ref, done, parts: partsOf(dk, e.ref) });
   }
   for (const b of blocks) {
-    if (isClock(b) && toMin(b.start) <= elapsed && !isCanceled(dk, b)) add(habitOf(b), { ref: b.id, done: toMin(b.end) <= elapsed, parts: 1 });
+    if (!isClock(b) || toMin(b.start) > elapsed || isCanceled(dk, b)) continue;
+    const over = toMin(b.end) <= elapsed;
+    const task = logFor(dk).filter(e => {
+      const label = blocks.find(x => x.id === e.ref)?.label ?? e.label;
+      return !e.float && e.ref !== b.id && e.type === b.type && label.trim() === b.label.trim();
+    }).at(-1);
+    const same = task && out.get(habitOf(b) ?? '')?.find(i => i.ref === task.ref);
+    if (!same) {
+      add(habitOf(b), { ref: b.id, done: over, parts: 1 }, over ? [b.id] : []);
+      continue;
+    }
+    // 固定時段結束了，這個內容就算完成，除非任務之後又繼續、還在進行
+    same.done = over && refStatus(dk, same.ref, now) !== 'running';
+    if (over) {
+      same.anyDone = true;
+      same.clocks.push(b.id);
+    }
   }
   for (const f of floatsFor(day)) {
     if (!f.start) continue;
