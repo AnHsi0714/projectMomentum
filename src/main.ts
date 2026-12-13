@@ -33,7 +33,7 @@ const VIEWS: Record<ViewId, { title: string; render: () => TemplateResult }> = {
   today: { title: '今天', render: renderToday },
   week: { title: '本週', render: renderWeek },
   review: { title: '回顧', render: renderReview },
-  terms: { title: '名詞', render: renderTerms },
+  terms: { title: '規則', render: renderTerms },
   settings: { title: '設定', render: renderSettings },
 };
 

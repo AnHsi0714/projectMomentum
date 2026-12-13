@@ -122,7 +122,7 @@ src/
   config/
     schedule.ts          預設的每週範本、就寢時間、每天的主題
     habits.ts            習慣目標、調整與恢復的說明、回顧問題
-    terms.ts             「名詞」頁：時段的種類、取捨順序
+    terms.ts             「規則」頁：時段的種類、取捨順序、開始與結束、完成與次數的判斷規則
     tour.ts              每頁導覽的內容
     kinds.ts             時段類型對應到的視覺分類、圖例與類型選單名稱
   lib/
@@ -152,7 +152,7 @@ src/
     today.ts             今天
     week.ts              本週
     review.ts            回顧與備份
-    terms.ts             名詞
+    terms.ts             規則
   styles/
     _tokens.scss         顏色 token 與深色模式
     _base.scss           重設、字型、焦點框、動態與高對比設定
@@ -182,14 +182,14 @@ src/
 - **改習慣或每週目標**：編輯 `src/config/habits.ts` 的 `HABITS`。  
   `detail` 欄位是習慣的細項說明，目前畫面還沒有顯示。
 - **改回顧問題**：編輯 `REVIEW_QUESTIONS`。
-- **改名詞或取捨順序**：編輯 `src/config/terms.ts`。
+- **改名詞、取捨順序或規則頁的說明**：編輯 `src/config/terms.ts`。判斷規則改了，`docs/rules.md` 也要一起改。
 - **改說明文字**：畫面上只留當下要用到的一兩句，操作方法寫在 `src/config/tour.ts` 的導覽。  
   每一步用選擇器指向一個區塊，區塊不在畫面上就自動跳過。改了區塊的 id 或 class 要一起改。
 - **改顏色**：編輯 `src/styles/_tokens.scss`，改完跑 `npm run check:contrast`。
 - **改規則**：編輯 `docs/rules.md`。規則若影響程式要同步改：
   - 每週目標、調整與恢復的說明、回顧問題：`habits.ts`
   - 就寢時間：`schedule.ts` 的 `SLEEP_TIME`
-  - 名詞與取捨順序：`terms.ts`
+  - 名詞、取捨順序與規則頁：`terms.ts`
 - **記待辦**：還沒完成的工作寫在根目錄的 `plan.md`，這份不提交（列在 `.gitignore`）。  
   每個項目底下用 checkbox 列細項，做完一項就打勾，整個區塊完成後刪掉。
 

@@ -48,6 +48,8 @@ export const TOURS: Record<TourId, TourStep[]> = {
   terms: [
     { at: ['#priority-sec'], title: '時間不夠時', text: '從最下面的開始縮短或取消，越上面越要保住。' },
     { at: ['#kinds-sec'], title: '要不要按開始', text: '看時段是哪一種：固定的不用按，任務和浮動事項要按。' },
+    { at: ['#run-sec'], title: '開始與結束', text: '按鈕怎麼用：開始、結束、暫停、繼續，以及下一個內容。' },
+    { at: ['#count-sec'], title: '怎麼算', text: '達標算天數，次數算內容；同名同類型的算一次。' },
   ],
   settings: [
     { at: ['#fold-sleep-title'], title: '就寢時間', text: '點標題展開。任何任務都不能排到這個時間之後。' },

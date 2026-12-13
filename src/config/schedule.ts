@@ -1,7 +1,7 @@
 import type { Activity, BlockType, Mode, Stage, WeekTemplate } from "../types";
 
 // 星期：0=日 1=一 ... 6=六
-// 時段名稱的用詞與先後順序見 src/config/terms.ts（網頁的「名詞」頁）
+// 時段名稱的用詞與先後順序見 src/config/terms.ts（網頁的「規則」頁）
 // 每天的活動存在設定檔 data/settings.json 的 template（每週範本），在「設定」頁修改。
 // 這裡只是設定檔還沒有範本時的預設值，也是「還原成預設」用的內容。
 // 活動依 mode 分三種（見 types.ts 的 Mode）：

@@ -1742,7 +1742,7 @@ select {
   }
 }
 
-// 名詞頁
+// 規則頁
 
 .priority-list {
   display: grid;
@@ -1753,6 +1753,23 @@ select {
 
 .term-list {
   margin-top: 0.5rem;
+}
+
+// 判斷規則：一般的項目符號清單，底下的例子縮排一層
+.rule-list {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+  padding-left: 1.5rem;
+  list-style: disc;
+}
+
+.rule-sub {
+  display: grid;
+  gap: 0.25rem;
+  margin-top: 0.25rem;
+  padding-left: 1.25rem;
+  list-style: circle;
 }
 
 .term {
