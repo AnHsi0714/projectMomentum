@@ -119,9 +119,11 @@ export const wokeAt = (dk: string, floats: Float[]): string | undefined => {
 export const TARGET_GRACE = 30;
 
 /**
- * 今天某個習慣的一項：一個任務、固定時段或有目標時間的浮動事項。note 是沒完成時的說明。
- * parts 是做了幾個內容：任務暫停後選「下一個內容」繼續，每次多一個；其他都是 1。
- * anyDone 是其中有一段完成過：和固定時段算同一個內容時，後面那段還在進行，done 是 false，但當天已經達標。
+ * 今天某個習慣的一項：一個內容，可能由好幾個任務與固定時段組成（同名、同類型的併成一項），
+ * 或一個有目標時間的浮動事項。note 是沒完成時的說明。
+ * parts 是做了幾個內容：任務暫停後選「下一個內容」繼續，每次多一個；同名的另一個任務或固定時段接著算同一個內容，不多算。
+ * done 是這一項做完了：其中有一段完成過，而且沒有哪一段還在進行。
+ * anyDone 是其中有一段完成過：後面那段還在進行時 done 是 false，但當天已經達標。
  * clocks 是算在這一項裡、已經結束的固定時段 id，用來加總時數。
  */
 export interface HabitItem {
@@ -146,61 +148,65 @@ export const doneParts = (i: HabitItem): number => (i.done ? i.parts : i.parts -
  * 今天每個習慣有哪些項目，依習慣分組。只列已經開始或已經能判斷的：
  *   任務：按過開始的。
  *   固定時段：開始時間到了的，結束時間到了就完成。
- *     名稱、類型都和當天做過的任務相同時，算同一個內容，併進那個任務（例如做到一半出門，到了不方便按繼續，先排成固定）。
- *     有好幾個同名的任務時併進最後一個。任務之間、固定時段之間同名不併。
  *   有目標時間的浮動事項：按過開始的，或已經超過目標加寬限還沒開始的（沒完成）。
+ * 名稱、類型都相同的任務與固定時段算同一個內容，併成一項，不管是任務和任務、固定和固定，還是任務和固定。
+ * 例如早上和晚上各排一段「閱讀」，算一次；報告做到一半出門，到了不方便按繼續，先排成同名的固定時段，也算一次。
  */
 export function habitItems(dk: string, now: Date): Map<string, HabitItem[]> {
   const out = new Map<string, HabitItem[]>();
-  const add = (habit: string | null, part: Omit<HabitItem, 'anyDone' | 'clocks'>, clocks: string[] = []) => {
+  /** 同一個習慣裡同名同類型的那一項，key 是習慣、類型與名稱 */
+  const byName = new Map<string, HabitItem>();
+  /** 有一段還在進行的項目：任務還沒結束，或固定時段還沒到結束時間 */
+  const busy = new Set<HabitItem>();
+  const add = (habit: string | null, key: string, piece: { ref: string; done: boolean; running: boolean; parts: number; clock?: string; note?: string }) => {
     if (!habit) return;
-    const item: HabitItem = { ...part, anyDone: part.done, clocks };
-    const list = out.get(habit) ?? [];
-    if (!list.some(i => i.ref === item.ref)) list.push(item);
-    out.set(habit, list);
+    const k = `${habit}\n${key}`;
+    let item = byName.get(k);
+    if (!item) {
+      item = { ref: piece.ref, done: false, anyDone: false, parts: piece.parts, clocks: [], note: piece.note };
+      byName.set(k, item);
+      out.set(habit, [...(out.get(habit) ?? []), item]);
+    } else {
+      // 接著做同一個內容：這一段的第一個內容和前面的是同一個
+      item.parts += piece.parts - 1;
+    }
+    if (piece.done) item.anyDone = true;
+    if (piece.running) busy.add(item);
+    if (piece.clock) item.clocks.push(piece.clock);
   };
+  const nameKey = (type: string, label: string) => `${type}\n${label.trim()}`;
   const day = parseKey(dk).getDay();
   const elapsed = elapsedMinutes(dk, now);
 
   const blocks = blocksFor(dk, day);
+  const seen = new Set<string>();
   for (const e of logFor(dk)) {
-    if (e.float) continue;
+    if (e.float || seen.has(e.ref)) continue;
+    seen.add(e.ref);
     // 還在時間表上的照 statusOf（被打斷但做滿了也算完成），已經刪掉的只看紀錄
     const b = blocks.find(x => x.id === e.ref);
-    const done = (b ? statusOf(dk, b, now) : refStatus(dk, e.ref, now)) === 'done';
-    add(habitOf(e), { ref: e.ref, done, parts: partsOf(dk, e.ref) });
+    const st = b ? statusOf(dk, b, now) : refStatus(dk, e.ref, now);
+    add(habitOf(e), nameKey(e.type, b?.label ?? e.label), { ref: e.ref, done: st === 'done', running: st === 'running', parts: partsOf(dk, e.ref) });
   }
   for (const b of blocks) {
     if (!isClock(b) || toMin(b.start) > elapsed || isCanceled(dk, b)) continue;
     const over = toMin(b.end) <= elapsed;
-    const task = logFor(dk).filter(e => {
-      const label = blocks.find(x => x.id === e.ref)?.label ?? e.label;
-      return !e.float && e.ref !== b.id && e.type === b.type && label.trim() === b.label.trim();
-    }).at(-1);
-    const same = task && out.get(habitOf(b) ?? '')?.find(i => i.ref === task.ref);
-    if (!same) {
-      add(habitOf(b), { ref: b.id, done: over, parts: 1 }, over ? [b.id] : []);
-      continue;
-    }
-    // 固定時段結束了，這個內容就算完成，除非任務之後又繼續、還在進行
-    same.done = over && refStatus(dk, same.ref, now) !== 'running';
-    if (over) {
-      same.anyDone = true;
-      same.clocks.push(b.id);
-    }
+    add(habitOf(b), nameKey(b.type, b.label), { ref: b.id, done: over, running: !over, parts: 1, clock: over ? b.id : undefined });
   }
   for (const f of floatsFor(day)) {
     if (!f.start) continue;
     const verb = isWake(f) ? '起床' : '開始';
     const limit = toMin(f.start) + TARGET_GRACE;
     const at = isWake(f) ? wokeAt(dk, [f]) : entriesOf(dk, f.id)[0]?.start;
+    // 浮動事項各自一項，不和同名的任務併
     if (at) {
       const done = toMin(at) <= limit;
-      add(habitOf(f), { ref: f.id, done, parts: 1, note: done ? undefined : `${at} ${verb}，目標 ${f.start}` });
+      add(habitOf(f), `float\n${f.id}`, { ref: f.id, done, running: false, parts: 1, note: done ? undefined : `${at} ${verb}，目標 ${f.start}` });
     } else if (elapsed > limit) {
-      add(habitOf(f), { ref: f.id, done: false, parts: 1, note: `還沒${verb}，目標 ${f.start}` });
+      add(habitOf(f), `float\n${f.id}`, { ref: f.id, done: false, running: false, parts: 1, note: `還沒${verb}，目標 ${f.start}` });
     }
   }
+  for (const list of out.values()) for (const i of list) i.done = i.anyDone && !busy.has(i);
   return out;
 }
 
