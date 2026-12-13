@@ -5,8 +5,8 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 
 // 紀錄存成專案裡的 data/momentum.json，設定（每週範本等）存成 data/settings.json（dev 與 preview 都可用）
 const FILES: Record<string, string> = {
-  '/api/data': path.resolve(__dirname, 'data', 'momentum.json'),
-  '/api/settings': path.resolve(__dirname, 'data', 'settings.json'),
+  '/api/data': path.resolve(import.meta.dirname, 'data', 'momentum.json'),
+  '/api/settings': path.resolve(import.meta.dirname, 'data', 'settings.json'),
 };
 
 type Next = () => void;
