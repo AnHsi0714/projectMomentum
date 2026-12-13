@@ -2,7 +2,9 @@ import { html, nothing, type TemplateResult } from 'lit-html';
 import { KIND_OF } from '../config/kinds';
 import { SLEEP_TIME } from '../config/schedule';
 import { isClock, SLEEP_MIN } from '../lib/blocks';
-import { cutTasks, entriesOf, floatsLeft, logFor, nextTask, plannedEnd, previousTask, remainingOf, running } from '../lib/log';
+import {
+  currentContent, cutTasks, entriesOf, entryName, floatsLeft, logFor, nextContent, nextTask, plannedEnd, previousTask, remainingOf, running,
+} from '../lib/log';
 import { isCanceled } from '../lib/schedule';
 import { state } from '../state';
 import { fmtDur, fmtTime, toMin } from '../lib/time';
@@ -15,7 +17,8 @@ import { timeRange } from './time-range';
 //   任務多一個暫停，以及「繼續」別的任務（前一個任務與被打斷、暫停的任務）：這個先暫停，切回去做那一個，之後再按繼續回來。
 //   固定時段（上課、通勤）照時鐘：名稱、還剩多久、進度尺，不用按。
 //   都沒有：休息，下面是下一個任務的開始按鈕、被打斷的任務與剛結束的任務的繼續按鈕。
-//     每個繼續旁邊有「開始『X』的下一個內容」：做完單元一休息，回來做單元二時按這個，本週的次數多算一次。
+//     每個繼續旁邊有「開始『X II』」（下一個內容）：做完單元一休息，回來做單元二時按這個，本週的次數多算一次。
+//     同名算同一個內容，所以下一個內容的名稱加上羅馬數字（見 log.ts 的 contentLabel）。
 // 浮動事項（吃飯、洗澡、假日起床）的開始按鈕一直列在最下面，按下去會暫停正在做的任務。
 // 按鈕用 data-run 標示動作、data-ref 標示對象，由 main.ts 處理。
 
@@ -49,25 +52,26 @@ const nextLine = (nxt: Block | undefined) =>
   html`<p class="hero-next">${nxt ? html`接著 <b>${nxt.start}</b> ${nxt.label}` : html`接著 <b>${SLEEP_TIME}</b> 就寢`}</p>`;
 
 /** 正在進行的任務或浮動事項：名稱、開始時間、已進行、進度尺、結束按鈕 */
-function runningBody(m: number, r: Entry, planEnd: number, nxt: Block | undefined, backs: Block[]): TemplateResult {
+function runningBody(m: number, dk: string, r: Entry, planEnd: number, nxt: Block | undefined, backs: Block[]): TemplateResult {
+  const name = entryName(dk, r);
   const s = toMin(r.start);
   const planned = planEnd - s;
   const over = m - planEnd;
   const ask = !r.long && m - s > planned * OVER_RATIO;
   const actions = ask
-    ? html`<div class="hero-actions" role="group" aria-label="還在做「${r.label}」嗎？">
-        <span class="hero-actions-label">已經超過預定時間 ${fmtDur(over)}，還在做「${r.label}」嗎？</span>
+    ? html`<div class="hero-actions" role="group" aria-label="還在做「${name}」嗎？">
+        <span class="hero-actions-label">已經超過預定時間 ${fmtDur(over)}，還在做「${name}」嗎？</span>
         <button type="button" class="btn" data-run="keep">還在做</button>
         <button type="button" class="btn" data-run="planned" data-at=${planEnd}>在預定時間 ${fmtTime(planEnd)} 結束</button>
         <button type="button" class="btn" data-run="end">結束於現在</button>
       </div>`
     : html`<div class="hero-actions">
-        <button type="button" class="btn btn-solid" data-run="end">結束<span class="sr-only">「${r.label}」</span></button>
-        ${r.float ? nothing : html`<button type="button" class="btn" data-run="pause">暫停<span class="sr-only">「${r.label}」</span></button>`}
-        ${backs.map(b => html`<button type="button" class="btn" data-run="switch" data-ref=${b.id}>繼續「${b.label}」<span class="hero-btn-note">這個先暫停</span></button>`)}
+        <button type="button" class="btn btn-solid" data-run="end">結束<span class="sr-only">「${name}」</span></button>
+        ${r.float ? nothing : html`<button type="button" class="btn" data-run="pause">暫停<span class="sr-only">「${name}」</span></button>`}
+        ${backs.map(b => html`<button type="button" class="btn" data-run="switch" data-ref=${b.id}>繼續「${currentContent(dk, b)}」<span class="hero-btn-note">這個先暫停</span></button>`)}
       </div>`;
   return html`<p class="hero-eyebrow">${r.float ? '進行中・浮動' : '進行中'}</p>
-    <h2 class="hero-title kind-${KIND_OF[r.type]}">${r.label}</h2>
+    <h2 class="hero-title kind-${KIND_OF[r.type]}">${name}</h2>
     <p class="hero-time">${r.start} 開始</p>
     <p class="hero-count"><span class="hero-count-label">已進行</span> <span class="hero-count-value">${fmtDur(m - s)}</span></p>
     ${meter(m, s, planEnd)}
@@ -135,11 +139,11 @@ function restBody(
   const late = next ? m - toMin(next.start) : 0;
   const when = next ? (late > 0 ? `預定 ${next.start}，晚了 ${fmtDur(late)}` : late < 0 ? `預定 ${next.start}，還有 ${fmtDur(-late)}` : `預定 ${next.start}`) : '';
   const nextPart = (act: string, b: Block) =>
-    html`<button type="button" class="btn" data-run=${act} data-ref=${b.id} data-part="1">開始「${b.label}」的下一個內容<span class="hero-btn-note">多算一次</span></button>`;
+    html`<button type="button" class="btn" data-run=${act} data-ref=${b.id} data-part="1">開始「${nextContent(dk, b)}」<span class="hero-btn-note">下一個內容，多算一次</span></button>`;
   const buttons = [
     ...cut.flatMap(
       (c, k) => [
-        html`<button type="button" class="btn ${k === 0 ? 'btn-solid' : ''}" data-run="start" data-ref=${c.id}>繼續「${c.label}」<span class="hero-btn-note">還剩 ${fmtDur(remainingOf(dk, c))}</span></button>`,
+        html`<button type="button" class="btn ${k === 0 ? 'btn-solid' : ''}" data-run="start" data-ref=${c.id}>繼續「${currentContent(dk, c)}」<span class="hero-btn-note">還剩 ${fmtDur(remainingOf(dk, c))}</span></button>`,
         nextPart('start', c),
       ],
     ),
@@ -148,7 +152,7 @@ function restBody(
       : nothing,
     again
       ? [
-        html`<button type="button" class="btn ${cut.length || next ? '' : 'btn-solid'}" data-run="again" data-ref=${again.id}>繼續「${again.label}」<span class="hero-btn-note">${remainingOf(dk, again) ? `還剩 ${fmtDur(remainingOf(dk, again))}` : '已做滿'}</span></button>`,
+        html`<button type="button" class="btn ${cut.length || next ? '' : 'btn-solid'}" data-run="again" data-ref=${again.id}>繼續「${currentContent(dk, again)}」<span class="hero-btn-note">${remainingOf(dk, again) ? `還剩 ${fmtDur(remainingOf(dk, again))}` : '已做滿'}</span></button>`,
         nextPart('again', again),
       ]
       : nothing,
@@ -202,7 +206,7 @@ export function hero(now: Date, dk: string, blocks: Block[], floats: Float[], ad
     const backs = [...(prev ? [prev] : []), ...cutTasks(dk, blocks, now)].filter(
       (b, k, all) => b.id !== r.ref && all.findIndex(x => x.id === b.id) === k,
     );
-    body = runningBody(m, r, plannedEnd(dk, r, blocks, floats), next, r.float ? [] : backs);
+    body = runningBody(m, dk, r, plannedEnd(dk, r, blocks, floats), next, r.float ? [] : backs);
   }
   else if (fixed) body = fixedBody(m, dk, fixed, upcoming);
   else body = restBody(m, dk, blocks, next, cutTasks(dk, blocks, now), lastEnded(dk, blocks), logFor(dk).length > 0);

@@ -3,7 +3,7 @@ import {
   blanks, conflicts, copyBlock, dayProblems, durOf, isBlockType, isClock, LIFE_TYPES, mergeTouching, moveBlock, newId,
   resizeBlock, sameTask, SLEEP_MIN, sortBlocks, STEP_MIN, touches, withClock, type Conflict, type Problem,
 } from './blocks';
-import { logFor, plannedEnd, replaceLog } from './log';
+import { contentLabel, logFor, plannedEnd, replaceLog } from './log';
 import { applyDay, baseBlocks, blocksFor, floatsFor, pendingFor, wakeFor } from './schedule';
 import { currentTime, dkey, elapsedMinutes, fmtTime, parseKey, toMin } from './time';
 
@@ -107,6 +107,17 @@ export function sameItem(a: DraftRow, b: DraftRow): boolean {
   const later = toMin(a.start) <= toMin(b.start) ? b : a;
   return a.rec.ref === b.rec.ref && !later.rec!.part;
 }
+
+/** 做過的任務那一列是第幾個內容：同一個任務的各段照開始時間排，第一段是 1，之後標了 part 的再多一個。計畫與浮動事項是 1 */
+export function rowContent(d: Draft, i: number): number {
+  const b = d.blocks[i];
+  if (!b.rec || b.rec.float) return 1;
+  const segs = d.blocks.filter(x => x.rec?.ref === b.rec!.ref).sort((x, y) => toMin(x.start) - toMin(y.start));
+  return 1 + segs.slice(1, segs.indexOf(b) + 1).filter(x => x.rec!.part).length;
+}
+
+/** 一列要顯示的名稱：換過內容的加上羅馬數字，例如「閱讀 II」 */
+export const rowName = (d: Draft, i: number): string => contentLabel(d.blocks[i].label, rowContent(d, i));
 
 /** 確認時會合併的兩列（在草稿裡的位置，a < b），拖動時就列出來，不用等確認後才知道 */
 export function draftMerges(d: Draft): [number, number][] {

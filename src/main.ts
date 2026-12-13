@@ -8,8 +8,8 @@ import {
   setField, sortDraft, startDraft, toggleDone, toggleLock, type Draft, type Result,
 } from './lib/draft';
 import {
-  endRunning, keepRunning, lateStartProblem, logFor, pauseRunning, remainingOf, restoreDay, running, snapshotDay, startFloat, startTask,
-  startTaskAt,
+  currentContent, endRunning, entryName, keepRunning, lateStartProblem, logFor, nextContent, pauseRunning, remainingOf, restoreDay, running,
+  snapshotDay, startFloat, startTask, startTaskAt,
 } from './lib/log';
 import { reducedMotion, shake } from './lib/motion';
 import { blocksFor, floatsFor, setRecover } from './lib/schedule';
@@ -215,6 +215,8 @@ function handleRun(act: string, ref: string | undefined, at: number | undefined,
   const blocks = blocksFor(dk, sel.getDay());
   const floats = floatsFor(sel.getDay());
   const r = running(dk);
+  // 正在做的那一段的名稱：換過內容的任務加上羅馬數字，例如「閱讀 II」
+  const rName = r ? entryName(dk, r) : '';
   if (act === 'undo') {
     const u = state.undo;
     if (!u || u.dk !== dk) return;
@@ -244,61 +246,65 @@ function handleRun(act: string, ref: string | undefined, at: number | undefined,
       shake(timeField);
       return;
     }
+    const name = currentContent(dk, b);
     startTaskAt(dk, b, toMin(start!));
     // 預定長度已經用完的（繼續剛結束的任務）不再問還在不在做
     if (remainingOf(dk, b) === 0) keepRunning(dk);
-    what = `補記「${b.label}」`;
-    message = `補記「${b.label}」${start} 開始，現在還在進行，做完再按結束。`;
+    what = `補記「${name}」`;
+    message = `補記「${name}」${start} 開始，現在還在進行，做完再按結束。`;
   } else if (act === 'start') {
     const b = blocks.find(x => x.id === ref);
     if (!b) return;
     // 被打斷或暫停過的任務，按鈕上寫的是「繼續」
     const resumed = logFor(dk).some(e => e.ref === b.id);
+    const name = part ? nextContent(dk, b) : currentContent(dk, b);
     startTask(dk, b, now, part);
-    what = part ? `開始「${b.label}」的下一個內容` : `${resumed ? '繼續' : '開始'}「${b.label}」`;
+    what = `${resumed && !part ? '繼續' : '開始'}「${name}」`;
     message = part
-      ? `開始「${b.label}」的下一個內容，從現在開始記，本週多算一次。`
-      : `${r && r.ref !== b.id ? `「${r.label}」已結束。` : ''}開始「${b.label}」。`;
+      ? `開始「${name}」，是下一個內容，從現在開始記，本週多算一次。`
+      : `${r && r.ref !== b.id ? `「${rName}」已結束。` : ''}${resumed ? '繼續' : '開始'}「${name}」。`;
   } else if (act === 'again') {
     // 繼續剛結束的任務：從現在記新的一段。預定長度已經用完，不再問還在不在做
     const b = blocks.find(x => x.id === ref);
     if (!b) return;
+    const name = part ? nextContent(dk, b) : currentContent(dk, b);
     startTask(dk, b, now, part);
     keepRunning(dk);
-    what = part ? `開始「${b.label}」的下一個內容` : `繼續「${b.label}」`;
+    what = `${part ? '開始' : '繼續'}「${name}」`;
     message = part
-      ? `開始「${b.label}」的下一個內容，從現在開始記，本週多算一次，做完再按結束。`
-      : `繼續「${b.label}」，從現在開始記，做完再按結束。`;
+      ? `開始「${name}」，是下一個內容，從現在開始記，本週多算一次，做完再按結束。`
+      : `繼續「${name}」，從現在開始記，做完再按結束。`;
   } else if (act === 'float') {
     const f = floats.find(x => x.id === ref);
     if (!f) return;
     startFloat(dk, f, now);
     what = `開始「${f.label}」`;
-    message = `${r ? `「${r.label}」先暫停，結束後可以繼續。` : ''}開始「${f.label}」。`;
+    message = `${r ? `「${rName}」先暫停，結束後可以繼續。` : ''}開始「${f.label}」。`;
   } else if (act === 'end' || act === 'planned') {
     if (!r) return;
     endRunning(dk, now, act === 'planned' ? at : undefined);
-    what = `結束「${r.label}」`;
-    message = `「${r.label}」已結束，接下來是休息，要開始下一個時再按開始。`;
+    what = `結束「${rName}」`;
+    message = `「${rName}」已結束，接下來是休息，要開始下一個時再按開始。`;
   } else if (act === 'pause') {
     if (!r || r.float) return;
     pauseRunning(dk, now);
-    what = `暫停「${r.label}」`;
+    what = `暫停「${rName}」`;
     const b = blocks.find(x => x.id === r.ref);
     const left = b ? `，還剩 ${fmtDur(remainingOf(dk, b))}` : '';
-    message = `「${r.label}」已暫停${left}。要繼續時按「繼續」。`;
+    message = `「${rName}」已暫停${left}。要繼續時按「繼續」。`;
   } else if (act === 'switch') {
     // 繼續別的任務（前一個或被打斷的）：現在這個先暫停（之後可以繼續），那一個從現在接著做。它的預定長度用完了就不再問還在不在做
     const b = blocks.find(x => x.id === ref);
     if (!r || r.float || !b) return;
+    const name = currentContent(dk, b);
     pauseRunning(dk, now);
     startTask(dk, b, now);
     if (remainingOf(dk, b) === 0) keepRunning(dk);
-    what = `改做「${b.label}」`;
-    message = `「${r.label}」先暫停，繼續「${b.label}」。做完按結束，再按「繼續『${r.label}』」回來。`;
+    what = `改做「${name}」`;
+    message = `「${rName}」先暫停，繼續「${name}」。做完按結束，再按「繼續『${rName}』」回來。`;
   } else if (act === 'keep') {
     keepRunning(dk);
-    message = `好，「${r?.label ?? ''}」繼續進行，不再提醒。`;
+    message = `好，「${rName}」繼續進行，不再提醒。`;
   }
   // 「還在做」不改紀錄，不需要復原，也不蓋掉前一個操作的復原
   if (what) state.undo = { dk, snap, what };

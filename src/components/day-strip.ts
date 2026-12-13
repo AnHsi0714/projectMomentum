@@ -1,7 +1,7 @@
 import { html, nothing, type TemplateResult } from 'lit-html';
 import { STRIP_KEYS } from '../config/tour';
 import { isClock, SLEEP_MIN, type Conflict } from '../lib/blocks';
-import { draftConflicts, draftMerges, stripStart, type Draft } from '../lib/draft';
+import { draftConflicts, draftMerges, rowName, stripStart, type Draft } from '../lib/draft';
 import { fmtDur, fmtTime, toMin } from '../lib/time';
 import type { Block } from '../types';
 import { timeStrip, type StripSeg } from './time-strip';
@@ -14,8 +14,8 @@ import { timeStrip, type StripSeg } from './time-strip';
 const nameOf = (label: string) => label.trim() || '未命名的任務';
 
 /** 一個衝突的說明：「英文」和「晚餐」重疊 21:30–21:45（15 分） */
-export const conflictText = (blocks: Block[], c: Conflict): string =>
-  `「${nameOf(blocks[c.a].label)}」和「${nameOf(blocks[c.b].label)}」重疊 ${fmtTime(c.start)}–${fmtTime(c.end)}（${fmtDur(c.end - c.start)}）`;
+const conflictText = (d: Draft, c: Conflict): string =>
+  `「${nameOf(rowName(d, c.a))}」和「${nameOf(rowName(d, c.b))}」重疊 ${fmtTime(c.start)}–${fmtTime(c.end)}（${fmtDur(c.end - c.start)}）`;
 
 /**
  * 衝突清單：每一項是按鈕，按下去把焦點帶到可以拖動的那個任務。
@@ -30,7 +30,7 @@ function conflictList(d: Draft): TemplateResult {
           <ul class="conflict-list" role="list">
             ${found.map(c => {
               const target = !isClock(d.blocks[c.b]) ? c.b : c.a;
-              return html`<li><button type="button" class="btn conflict-item" data-act="goto" data-i=${target}>${conflictText(d.blocks, c)}</button></li>`;
+              return html`<li><button type="button" class="btn conflict-item" data-act="goto" data-i=${target}>${conflictText(d, c)}</button></li>`;
             })}
           </ul>`
       : html`<p class="hint">沒有衝突，可以確認。</p>`}
@@ -67,7 +67,7 @@ export function dayStrip(d: Draft): TemplateResult | typeof nothing {
     const e = toMin(b.end);
     const locked = isClock(b);
     return {
-      block: b, start: s, end: e, clash: clash.has(i), fixed: locked, row: i,
+      block: { ...b, label: rowName(d, i) }, start: s, end: e, clash: clash.has(i), fixed: locked, row: i,
       drag: locked ? undefined : { seg: i, id: `r${i}-time`, max: hi - (e - s) },
     };
   });

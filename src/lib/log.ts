@@ -135,6 +135,35 @@ export interface HabitItem {
   note?: string;
 }
 
+/** 羅馬數字，例如 2 是 II、4 是 IV */
+export function roman(n: number): string {
+  const marks: [number, string][] = [[1000, 'M'], [900, 'CM'], [500, 'D'], [400, 'CD'], [100, 'C'], [90, 'XC'], [50, 'L'], [40, 'XL'], [10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']];
+  let out = '';
+  for (const [v, m] of marks) for (; n >= v; n -= v) out += m;
+  return out;
+}
+
+/**
+ * 第 nth 個內容的名稱：第一個就是任務名稱，之後加上羅馬數字，例如「閱讀 II」。
+ * 同名同類型算同一個內容（見 habitItems），所以換成下一個內容時名稱也要不同，兩個概念才不衝突
+ */
+export const contentLabel = (label: string, nth: number): string => (nth > 1 ? `${label} ${roman(nth)}` : label);
+
+/** 一段任務紀錄是這個任務的第幾個內容：第一段是 1，之後每一段標了 part 的再多一個 */
+export function contentOf(dk: string, e: Entry): number {
+  const segs = entriesOf(dk, e.ref);
+  return 1 + segs.slice(1, segs.indexOf(e) + 1).filter(x => x.part).length;
+}
+
+/** 一段紀錄要顯示的名稱：任務照第幾個內容加上羅馬數字，浮動事項照原名 */
+export const entryName = (dk: string, e: Entry): string => (e.float ? e.label : contentLabel(e.label, contentOf(dk, e)));
+
+/** 繼續一個任務時接著做的那個內容的名稱：目前做到的最後一個 */
+export const currentContent = (dk: string, b: Block): string => contentLabel(b.label, partsOf(dk, b.id));
+
+/** 換成下一個內容時的名稱 */
+export const nextContent = (dk: string, b: Block): string => contentLabel(b.label, partsOf(dk, b.id) + 1);
+
 /** 一個任務今天做了幾個內容：第一段算一個，之後每一段標了 part 的再多一個（第一段的標記不算，例如前面的段落被刪掉了） */
 export const partsOf = (dk: string, ref: string): number => 1 + entriesOf(dk, ref).slice(1).filter(e => e.part).length;
 

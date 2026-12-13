@@ -3,8 +3,8 @@ import { live } from 'lit-html/directives/live.js';
 import { habitOf } from '../config/habits';
 import { KIND_OF, KINDS, TYPE_LABEL } from '../config/kinds';
 import { LIFE_TYPES, isClock, SLEEP_MIN } from '../lib/blocks';
-import { draftConflicts, isRunningRow, type Draft } from '../lib/draft';
-import { entriesOf, logFor, partsOf, plannedEnd, statusOf, type Status } from '../lib/log';
+import { draftConflicts, isRunningRow, rowContent, type Draft } from '../lib/draft';
+import { contentLabel, contentOf, logFor, plannedEnd, roman, statusOf, type Status } from '../lib/log';
 import { floatsFor, isCanceled } from '../lib/schedule';
 import { dkey, elapsedMinutes, fmtDur, fmtTime, isDone, parseKey, toMin } from '../lib/time';
 import type { Block, BlockType, Entry } from '../types';
@@ -27,13 +27,15 @@ export const legend = () =>
  * 固定也是切換按鈕，固定時段照時鐘走，不能拖動；做過的不能設成固定，也不能移到暫待區。
  * 標記：做過而且結束在現在之後的是「進行中」，浮動事項標「浮動」；計畫過了時間沒做的標「沒做」，
  * 固定時段過了標「已過」。做過與過了的底色下沉，並有文字標記，不只靠顏色區分。
+ * 換過內容的任務，第二個內容起標「內容 II」，名稱欄仍是任務名稱。
  * clash 表示和別的任務重疊，加上「重疊」文字。類型選單不列生活類型，起床、吃飯是浮動事項，休息是空白，都不是任務。
  * 欄位的值用 live()，比對畫面上的實際值。
  */
 function editRow(d: Draft, i: number, now: Date, clash: boolean): TemplateResult {
   const b = d.blocks[i];
   const mine = d.problems.filter(p => p.index === i);
-  const name = b.label.trim() || '未命名的任務';
+  const nth = rowContent(d, i);
+  const name = contentLabel(b.label.trim() || '未命名的任務', nth);
   const bad = (f: 'label' | 'time') => mine.some(p => p.field === f);
   const locked = isClock(b);
   const elapsed = elapsedMinutes(d.date, now);
@@ -46,7 +48,7 @@ function editRow(d: Draft, i: number, now: Date, clash: boolean): TemplateResult
   return html`<li class="slot slot-edit ${past ? 'is-past' : ''} ${mine.length ? 'has-error' : ''} ${locked ? 'is-locked' : ''} ${clash ? 'is-clash' : ''}" data-i=${i}>
     <span class="edit-time"><span class="edit-when">${timeRange(b.start, b.end)}</span><span class="edit-dur">${dur}</span>${badge
         ? html`<span class="badge ${running ? 'badge-now' : ''}">${badge}</span>`
-        : ''}${clash ? html`<span class="badge badge-clash">重疊</span>` : ''}${bad('time') ? html`<span class="sr-only">（時間有問題）</span>` : ''}</span>
+        : ''}${nth > 1 ? html`<span class="badge">內容 ${roman(nth)}</span>` : ''}${clash ? html`<span class="badge badge-clash">重疊</span>` : ''}${bad('time') ? html`<span class="sr-only">（時間有問題）</span>` : ''}</span>
     <span class="edit-label"><label class="sr-only" for="r${i}-label">名稱</label><input type="text" id="r${i}-label" data-f="label" data-i=${i}
       aria-invalid=${bad('label') ? 'true' : nothing} aria-describedby=${bad('label') ? `r${i}-err` : nothing}
       maxlength="40" autocomplete="off" placeholder="任務名稱" .value=${live(b.label)}></span>
@@ -94,25 +96,22 @@ interface ViewItem {
 /**
  * 實際紀錄的一段：左邊是實際開始與結束，右邊是計畫的時間。
  * 浮動事項沒有計畫，右邊寫「浮動」。一個任務被浮動事項打斷再繼續，會分成兩段，各自一列。
- * 換過內容的任務，右邊再寫第幾個內容。
+ * 換過內容的任務，第二個內容起名稱加上羅馬數字，例如「閱讀 II」（見 contentLabel）。
  */
 function entryItem(dk: string, e: Entry, plan: Block | undefined, elapsed: number, expectedEnd: number, now: Date): ViewItem {
   // 任務的最後一段照整個任務的狀態（做滿了沒、過了就寢沒）；前面被打斷、後來又接著做的段落標中斷
   const last = plan && logFor(dk).filter(x => x.ref === e.ref).at(-1) === e;
   const st: Status = !e.end ? 'running' : last ? statusOf(dk, plan, now) : e.cut ? 'cut' : 'done';
   const start = toMin(e.start);
-  // 做了不只一個內容的任務，每一段寫是第幾個內容
-  const segs = e.float ? [] : entriesOf(dk, e.ref);
-  const nth = 1 + segs.slice(1, segs.indexOf(e) + 1).filter(x => x.part).length;
-  const part = partsOf(dk, e.ref) > 1 ? `・第 ${nth} 個內容` : '';
+  const label = plan?.label ?? e.label;
   return {
     start,
     // 進行中的照實際開始加上預定長度往後推，例如晚 2 分鐘開始就晚 2 分鐘結束，後面的休息跟著從那時算起
     end: e.end ? toMin(e.end) : Math.max(expectedEnd, elapsed),
     type: e.type,
-    label: plan?.label ?? e.label,
+    label: e.float ? label : contentLabel(label, contentOf(dk, e)),
     time: e.end ? timeRange(e.start, e.end) : html`${e.start} 起`,
-    plan: plan ? html`計畫 ${timeRange(plan.start, plan.end)}${part}` : e.float ? '浮動' : part.slice(1) || undefined,
+    plan: plan ? html`計畫 ${timeRange(plan.start, plan.end)}` : e.float ? '浮動' : undefined,
     badge: e.float && st !== 'running' ? '' : STATUS_BADGE[st],
     current: st === 'running',
     past: st !== 'running',
