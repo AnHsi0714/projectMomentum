@@ -825,11 +825,11 @@
     z-index: 1;
   }
 
-  // 固定時段：虛線框，游標不提示可拖
+  // 固定時段：虛線框，不能拖，點一下仍可跳到那一列，所以游標用手指
   &.is-locked {
     border-style: dashed;
     border-color: var(--text);
-    cursor: default;
+    cursor: pointer;
   }
 
   // 和別的任務重疊：錯誤色粗框。重疊的任務本身也分成上下兩排，衝突清單另有文字，不只靠顏色

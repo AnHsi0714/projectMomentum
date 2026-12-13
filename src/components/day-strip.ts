@@ -10,7 +10,8 @@ import type { Block } from '../types';
 // 一律寫成休息。任務可以拖到任何地方，蓋到別的任務時兩個分成上下兩排，
 // 都看得到也抓得到；重疊的地方列在時間條下面的衝突清單，全部解開才能確認。
 // 每一塊可調整的任務是 role="slider"，值是開始時間：焦點在上面時左右鍵移動 5 分鐘，
-// Page Up／Page Down 移動 30 分鐘，Shift 加左右鍵改長度。拖動與按鍵都由 main.ts 處理。
+// Page Up／Page Down 移動 30 分鐘，Shift 加左右鍵改長度，Enter 跳到下方那一列。
+// 每一塊（包含固定的）點一下（沒拖）也跳到那一列，和設定頁的時間條一樣。拖動、點擊與按鍵都由 main.ts 處理。
 
 /**
  * 每 5 分鐘至少佔多寬（rem）。時間條平常撐滿整個版面寬度；畫面窄到放不下時才用這個寬度，
@@ -91,7 +92,7 @@ export function dayStrip(d: Draft): TemplateResult | typeof nothing {
 
   return html`<div class="day-strip" role="group" aria-labelledby="strip-title" aria-describedby="strip-help">
     <p class="strip-title" id="strip-title">時間條</p>
-    <p class="hint" id="strip-help">拖動改時間，拖右邊緣改長度。<span class="sr-only">${STRIP_KEYS}</span></p>
+    <p class="hint" id="strip-help">拖動改時間，拖右邊緣改長度，點一下改內容。<span class="sr-only">${STRIP_KEYS}按 Enter 修改內容。</span></p>
     <div class="strip-scroll">
       <div class="strip-track" data-lo=${lo} data-hi=${hi} style="--lanes: ${count}; width: max(100%, ${((hi - lo) / STEP_MIN) * REM_PER_STEP}rem)">
         ${blanks(blocks)
@@ -110,10 +111,10 @@ export function dayStrip(d: Draft): TemplateResult | typeof nothing {
           const pos = `${segSpan(s, e)}; --lane: ${lane[i]}`;
           if (isClock(b)) {
             // 固定的時段不能操作，閱讀器從下面的清單就知道它的時間，這裡只給看的
-            return html`<span class=${`${cls} is-locked`} style=${pos} aria-hidden="true">${label}<span class="seg-lock">固定</span></span>`;
+            return html`<span class=${`${cls} is-locked`} style=${pos} data-row=${i} aria-hidden="true">${label}<span class="seg-lock">固定</span></span>`;
           }
           const clashText = clash.has(i) ? '，有衝突' : '';
-          return html`<span class=${cls} style=${pos} data-seg=${i} id="r${i}-time" role="slider" tabindex="0"
+          return html`<span class=${cls} style=${pos} data-seg=${i} data-row=${i} id="r${i}-time" role="slider" tabindex="0"
             aria-label=${nameOf(b.label)} aria-valuemin=${lo} aria-valuemax=${hi - (e - s)} aria-valuenow=${s}
             aria-valuetext="${b.start} 到 ${b.end}，${fmtDur(e - s)}${clashText}">${label}<span class="seg-grip" data-grip=${i} aria-hidden="true"></span></span>`;
         })}

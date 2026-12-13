@@ -187,6 +187,14 @@ function openDraft(): Draft {
   return d;
 }
 
+/** 從時間條點過來：捲到下方第 index 列並把焦點放在它的名稱欄，捲動有動畫 */
+function gotoRow(index: number): void {
+  const el = main.querySelector<HTMLElement>(`#r${index}-label`);
+  if (!el) return;
+  el.closest('.slot')?.scrollIntoView({ block: 'center', behavior: reducedMotion() ? 'auto' : 'smooth' });
+  el.focus({ preventScroll: true });
+}
+
 /** 把焦點放到時間條上第 index 個任務；固定的任務不能選，改放到它的名稱欄 */
 function focusSeg(index: number, scroll = false): boolean {
   const seg = main.querySelector<HTMLElement>(`#r${index}-time`);
@@ -480,7 +488,12 @@ main.addEventListener('click', e => {
   const run = t.closest<HTMLElement>('[data-run]');
   const tour = t.closest<HTMLElement>('[data-tour]');
 
-  if (tour) {
+  // 調整時間表的時間條：點一下（拖動過的 click 已在 strip-drag.ts 擋掉）跳到下方那一列
+  const stripRow = t.closest<HTMLElement>('[data-row]');
+
+  if (stripRow && state.draft && currentRoute() === 'today') {
+    gotoRow(Number(stripRow.dataset.row));
+  } else if (tour) {
     startTour(tour.dataset.tour as TourId, tour);
   } else if (chip) {
     const date = parseKey(chip.dataset.d!);
@@ -577,7 +590,7 @@ initStripDrag(
   },
 );
 
-// 時間條的鍵盤操作：焦點在任務上時左右鍵移動 5 分鐘，Page Up／Page Down 移動 30 分鐘，Shift 加左右鍵改長度。
+// 時間條的鍵盤操作：焦點在任務上時左右鍵移動 5 分鐘，Page Up／Page Down 移動 30 分鐘，Shift 加左右鍵改長度，Enter 跳到下方那一列。
 // 移動後依時間重排，焦點跟著這個任務走
 const KEY_STEP: Record<string, number> = { ArrowLeft: -STEP_MIN, ArrowRight: STEP_MIN, PageUp: -30, PageDown: 30 };
 main.addEventListener('keydown', e => {
@@ -589,8 +602,14 @@ main.addEventListener('keydown', e => {
     return;
   }
   const d = state.draft;
+  if (!d || currentRoute() !== 'today' || t.dataset.seg === undefined) return;
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    gotoRow(Number(t.dataset.seg));
+    return;
+  }
   const step = KEY_STEP[e.key];
-  if (!d || currentRoute() !== 'today' || t.dataset.seg === undefined || step === undefined) return;
+  if (step === undefined) return;
   e.preventDefault();
   const i = Number(t.dataset.seg);
   const b = d.blocks[i];
