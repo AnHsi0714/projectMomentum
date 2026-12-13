@@ -1,4 +1,4 @@
-import { pxPerMinute } from './components/day-strip';
+import { pxPerMinute } from './components/time-strip';
 import { STEP_MIN } from './lib/blocks';
 import { toMin } from './lib/time';
 

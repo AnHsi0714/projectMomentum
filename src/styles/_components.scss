@@ -825,10 +825,14 @@
     z-index: 1;
   }
 
-  // 固定時段：虛線框，不能拖，點一下仍可跳到那一列，所以游標用手指
-  &.is-locked {
+  // 固定時段：虛線框。範本裡的固定時段能拖，調整時間表裡的不能
+  &.is-fixed {
     border-style: dashed;
     border-color: var(--text);
+  }
+
+  // 不能拖的塊：點一下仍可跳到那一列，所以游標用手指
+  &.is-locked {
     cursor: pointer;
   }
 
@@ -1931,14 +1935,9 @@ select {
   background: var(--bg);
 }
 
-// 設定頁的時間條：可以拖，固定時段也能拖（範本就是在決定它的時間），只用虛線框標出是固定
+// 設定頁的時間條
 .set-strip {
   margin-top: 0.5rem;
-
-  .seg.is-fixed:not(.is-clash) {
-    border-style: dashed;
-    border-color: var(--text);
-  }
 }
 
 .copy-to-label {

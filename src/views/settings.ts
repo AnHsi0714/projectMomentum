@@ -1,11 +1,12 @@
 import { html, type TemplateResult } from 'lit-html';
 import { ifDefined } from 'lit-html/directives/if-defined.js';
 import { live } from 'lit-html/directives/live.js';
-import { KIND_OF, TYPE_LABEL } from '../config/kinds';
+import { TYPE_LABEL } from '../config/kinds';
 import { STRIP_KEYS } from '../config/tour';
 import { ANY_STAGE, DAY_NAMES } from '../config/schedule';
-import { blanks, lanes, SLEEP_RANGE } from '../lib/blocks';
-import { fmtDur, fmtTime, pad, currentTime, dkey } from '../lib/time';
+import { SLEEP_RANGE } from '../lib/blocks';
+import { fmtTime, currentTime, dkey } from '../lib/time';
+import { timeStrip, type StripSeg } from '../components/time-strip';
 import { viewHead } from '../components/view-head';
 import { isAdjusted } from '../lib/schedule';
 import {
@@ -78,48 +79,25 @@ export const stripFrom = (d: TemplateDraft): number => {
 };
 
 /**
- * 設定頁的時間條：固定與任務從左排到右，重疊的分成上下兩排並加紅框。樣式與拖動沿用調整時間表的時間條。
+ * 設定頁的時間條（畫法見 time-strip.ts）：固定與任務從左排到右，重疊的分成上下兩排並加紅框。
  * 按住任務左右拖是移動，拖右邊緣是改長度；點一下（沒拖）跳到那一列改名稱等其他欄位。
  * 每塊是 role="slider"：左右鍵移動 5 分鐘，Page Up／Page Down 移動 30 分鐘，Shift 加左右鍵改長度，Enter 跳到那一列。
  * 拖動與按鍵由 settings-page.ts 處理。範本裡的固定時段也能拖，虛線框只是標出它是固定。
  * 每一塊的位置編號（data-seg）照 stripRows 的順序，清單重排時不變；id 用活動的 id。
  */
 function templateStrip(d: TemplateDraft, overlaps: RowProblem[], sleep: number): TemplateResult {
-  const items = stripRows(d.rows).map(({ row: r, index: i }) => {
-    const sp = spanOf(r)!;
-    const b: Block = {
-      id: r.id, start: fmtTime(sp.start), end: fmtTime(Math.min(sp.end, 24 * 60 - 1)), label: nameOf(r),
+  const clash = new Set(overlaps.map(p => p.index));
+  const segs: StripSeg[] = stripRows(d.rows).map(({ row: r, index: i }, k) => {
+    const { start: s, end: e } = spanOf(r)!;
+    const block: Block = {
+      id: r.id, start: fmtTime(s), end: fmtTime(Math.min(e, 24 * 60 - 1)), label: nameOf(r),
       type: r.type || 'event', mode: r.mode === 'clock' ? 'clock' : 'press',
     };
-    return { b, i, s: sp.start, e: sp.end };
+    return { block, start: s, end: e, clash: clash.has(i), fixed: r.mode === 'clock', drag: { seg: k, id: `seg-${r.id}`, max: sleep - (e - s) } };
   });
-  const lo = stripStart(items.map(x => x.s), sleep);
-  const hi = Math.max(sleep, ...items.map(x => x.e));
-  const at = (m: number) => `${((m - lo) / (hi - lo)) * 100}%`;
-  const span = (s: number, e: number) => `left: ${at(s)}; width: calc(${at(e)} - ${at(s)})`;
-  const segSpan = (s: number, e: number) => `left: calc(${at(s)} + 1px); width: calc(${at(e)} - ${at(s)} - 2px)`;
-  const hours = Array.from({ length: Math.floor(hi / 60) - Math.ceil(lo / 60) + 1 }, (_, k) => Math.ceil(lo / 60) + k);
-  const { lane, count } = lanes(items.map(x => x.b));
-  const clash = new Set(overlaps.map(p => p.index));
-  return html`<div class="day-strip set-strip" id="set-strip" role="group" aria-label="時間條" aria-describedby="set-strip-help">
-    <div class="strip-scroll">
-      <div class="strip-track" data-lo=${lo} data-hi=${hi} style="--lanes: ${count}; width: max(100%, ${((hi - lo) / 5) * 0.38}rem)">
-        ${blanks(items.map(x => x.b)).map(([s, e]) => html`<span class="blank" style=${span(s, e)} aria-hidden="true">${e - s >= 30 ? html`<span class="seg-label">休息</span>` : ''}</span>`)}
-        ${items.map(({ b, i, s, e }, k) => html`<span class="seg kind-${KIND_OF[b.type]} ${b.mode === 'clock' ? 'is-fixed' : ''} ${clash.has(i) ? 'is-clash' : ''}"
-            style="${segSpan(s, e)}; --lane: ${lane[k]}" data-seg=${k} id="seg-${b.id}" role="slider" tabindex="0"
-            aria-label=${b.label} aria-valuemin=${lo} aria-valuemax=${sleep - (e - s)} aria-valuenow=${s}
-            aria-valuetext="${b.start} 到 ${fmtTime(e)}，${fmtDur(e - s)}${b.mode === 'clock' ? '，固定' : ''}${clash.has(i) ? '，有重疊' : ''}">
-            ${e - s >= 30 ? html`<span class="seg-label ${e - s < 60 ? 'is-short' : ''}">${b.label}</span>` : ''}
-            <span class="seg-pop ${s - lo > (hi - lo) / 2 ? 'is-end' : ''}" aria-hidden="true">${b.label}<span class="seg-pop-time">${b.start}–${fmtTime(e)}・${fmtDur(e - s)}</span></span>
-            ${b.mode === 'clock' ? html`<span class="seg-lock" aria-hidden="true">固定</span>` : ''}
-            <span class="seg-grip" data-grip=${k} aria-hidden="true"></span>
-          </span>`)}
-        <div class="strip-hours" aria-hidden="true">
-          ${hours.map(h => html`<span class="strip-hour" style="left: ${at(h * 60)}">${pad(h)}:00</span>`)}
-        </div>
-      </div>
-    </div>
-  </div>`;
+  const lo = stripStart(segs.map(x => x.start), sleep);
+  const hi = Math.max(sleep, ...segs.map(x => x.end));
+  return timeStrip({ lo, hi, segs, clashText: '有重疊', id: 'set-strip', className: 'set-strip', label: '時間條', describedby: 'set-strip-help' });
 }
 
 /** 一個活動：所有欄位都能直接改，錯誤寫在這一列的最後，欄位用 aria-describedby 指到它 */
