@@ -15,7 +15,7 @@ import { isKnownType, syncMarkStyles } from './lib/kinds';
 import { reducedMotion, shake } from './lib/motion';
 import { blocksFor, floatsFor, setRecover } from './lib/schedule';
 import { data, exportJson, importJson, load, save, settings, setStatusListener, type SaveStatus } from './lib/store';
-import { addDays, currentTime, dkey, elapsedMinutes, fmtDur, fmtMD, fmtTime, isDone, isToday, mondayOf, pad, parseKey, toMin } from './lib/time';
+import { addDays, currentTime, dkey, elapsedMinutes, fmtDur, fmtMD, fmtTime, isDone, isToday, logicalDay, mondayOf, pad, parseKey, todayKey, toMin } from './lib/time';
 import { currentRoute, isRouteHash, state, type ViewId } from './state';
 import { calMonth } from './components/month-cal';
 import { entryKey } from './components/timeline';
@@ -495,9 +495,9 @@ function handleAction(act: string, index?: number, k?: number) {
 function tick() {
   const now = currentTime();
   updateClock(now);
-  if (state.followToday && dkey(state.selDate) !== dkey(now)) {
-    state.selDate = now;
-    state.draft = null; // 過了午夜，昨天的調整已經沒有意義
+  if (state.followToday && dkey(state.selDate) !== todayKey(now)) {
+    state.selDate = logicalDay(now);
+    state.draft = null; // 過了分界點，昨天的調整已經沒有意義
     render();
     return;
   }
@@ -538,7 +538,7 @@ main.addEventListener('click', e => {
     state.calMonth = new Date(m.getFullYear(), m.getMonth() + Number(calMonthBtn.dataset.calMonth), 1);
     render();
   } else if (t.closest('[data-today]')) {
-    if (goToDate(currentTime(), true)) render();
+    if (goToDate(logicalDay(currentTime()), true)) render();
   } else if (openDay) {
     const date = parseKey(openDay.dataset.openDay!);
     if (goToDate(date, isToday(date))) location.hash = '#/today';
@@ -746,6 +746,8 @@ document.addEventListener('visibilitychange', () => {
 });
 
 load().then(() => {
+  // 一天的分界點讀進來之後才知道今天是哪一天（例如分界點 04:00，凌晨 01:00 還算昨天）
+  if (state.followToday) state.selDate = logicalDay(currentTime());
   render();
   window.setInterval(tick, 20_000);
 });

@@ -5,6 +5,7 @@ import { draftConflicts, draftMerges, rowName, stripStart, type Draft } from '..
 import { fmtDur, fmtTime, toMin } from '../lib/time';
 import type { Block } from '../types';
 import { timeStrip, type StripSeg } from './time-strip';
+import { clockText } from './time-range';
 
 // 調整時間表時，時間表上方的時間條（畫法見 time-strip.ts），下面接著衝突清單與會合併的清單。
 // 任務可以拖到任何地方，蓋到別的任務時分成上下兩排；重疊的地方列在衝突清單，全部解開才能確認。
@@ -45,7 +46,7 @@ function conflictList(d: Draft): TemplateResult {
 function mergeList(d: Draft): TemplateResult | typeof nothing {
   const pairs = draftMerges(d);
   if (!pairs.length) return nothing;
-  const when = (b: Block) => `${b.start}–${b.end}`;
+  const when = (b: Block) => `${clockText(b.start)}–${clockText(b.end)}`;
   return html`<div class="merges" role="group" aria-labelledby="merge-title">
     <h3 class="conflicts-title" id="merge-title">會合併<span class="conflicts-count">${pairs.length} 處</span></h3>
     <p class="hint">同一件事，確認時合成一段。</p>

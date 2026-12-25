@@ -2,7 +2,7 @@ import { html, svg, type TemplateResult } from 'lit-html';
 import { DAY_NAMES } from '../config/schedule';
 import { habits } from '../lib/kinds';
 import { achievedCount } from '../lib/habits';
-import { addDays, currentTime, dkey, fmtMD, isToday, mondayOf } from '../lib/time';
+import { addDays, currentTime, dkey, fmtMD, isToday, mondayOf, todayKey } from '../lib/time';
 import { state } from '../state';
 
 // 月曆：週導覽下面展開，一個月一頁，週一開頭，和週導覽一致。
@@ -38,7 +38,7 @@ function dayCell(d: Date, selected: string, focusKey: string, now: Date): Templa
   const k = dkey(d);
   const today = isToday(d);
   // 還沒到的日子不算達標，只寫日期
-  const n = k <= dkey(now) ? achievedCount(k, now) : null;
+  const n = k <= todayKey(now) ? achievedCount(k, now) : null;
   const cls = ['cal-day', today && 'is-today', n && 'has-done'].filter(Boolean).join(' ');
   return html`<td role="gridcell" aria-selected=${k === selected ? 'true' : 'false'}>
     <button type="button" class=${cls} data-d=${k} tabindex=${k === focusKey ? '0' : '-1'} aria-current=${today ? 'date' : 'false'}>

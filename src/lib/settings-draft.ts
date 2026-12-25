@@ -1,5 +1,6 @@
 import { DAY_NAMES } from '../config/schedule';
-import { newId, sleepTimeOf } from './blocks';
+import { isDayStart, newId, parseTimeInput, sleepTimeOf } from './blocks';
+import { clockMin, dayStartMin, setDayStart } from './time';
 import { MARK_COLORS } from '../config/kinds';
 import type { Activity, CustomColor, Habit, ReviewQuestion, Settings, Stage, TypeDef, WeekTemplate } from '../types';
 import { fitMark } from './color';
@@ -17,6 +18,9 @@ export interface SettingsDraft {
   days: Partial<Record<number, TemplateDraft>>;
   stages: Stage[];
   origStages: string;
+  /** 一天的分界點欄位的文字，儲存時才檢查 */
+  dayStart: string;
+  origDayStart: string;
   /** 回顧問題，只有還在用的（刪掉的不列），依畫面上的順序 */
   questions: ReviewQuestion[];
   origQuestions: string;
@@ -50,7 +54,7 @@ export function startSettingsDraft(saved: Settings): SettingsDraft {
   const colors = saved.colors.map(c => ({ ...c }));
   return {
     colors, origColors: colorsText(colors),
-    days: {}, stages, origStages: stagesText(stages),
+    days: {}, stages, origStages: stagesText(stages), dayStart: saved.dayStart, origDayStart: saved.dayStart,
     questions, origQuestions: questionsText(questions), types, origTypes: typesText(types), habits, origHabits: habitsText(habits), undo: [],
   };
 }
@@ -73,11 +77,15 @@ export const dirtyDays = (sd: SettingsDraft): number[] =>
     return d ? isTemplateDirty(d) : false;
   });
 
+/** 一天的分界點改了沒（0400 和 04:00 算一樣） */
+export const dayStartDirty = (sd: SettingsDraft): boolean => (parseTimeInput(sd.dayStart) ?? sd.dayStart) !== sd.origDayStart;
+
 export const isSettingsDirty = (sd: SettingsDraft): boolean =>
-  stagesDirty(sd) || questionsDirty(sd) || typesDirty(sd) || habitsDirty(sd) || colorsDirty(sd) || dirtyDays(sd).length > 0;
+  dayStartDirty(sd) || stagesDirty(sd) || questionsDirty(sd) || typesDirty(sd) || habitsDirty(sd) || colorsDirty(sd) || dirtyDays(sd).length > 0;
 
 /** 還沒儲存的有哪些，給畫面寫成一句話，例如「週一、週三、先後階段」 */
 export const dirtyNames = (sd: SettingsDraft): string[] => [
+  ...(dayStartDirty(sd) ? ['一天的開始'] : []),
   ...dirtyDays(sd).map(day => `週${DAY_NAMES[day]}`),
   ...(stagesDirty(sd) ? ['先後階段'] : []),
   ...(typesDirty(sd) || colorsDirty(sd) ? ['類型'] : []),
@@ -91,6 +99,7 @@ interface Snapshot {
   days: Record<number, ActRow[]>;
   /** 每一天就寢時間欄位的文字 */
   sleeps: Record<number, string>;
+  dayStart: string;
   stages: Stage[];
   questions: ReviewQuestion[];
   types: TypeDef[];
@@ -106,7 +115,7 @@ const snapshotOf = (sd: SettingsDraft): string => {
     days[Number(day)] = d.rows;
     sleeps[Number(day)] = d.sleep;
   }
-  return JSON.stringify({ days, sleeps, stages: sd.stages, questions: sd.questions, types: sd.types, habits: sd.habits, colors: sd.colors } satisfies Snapshot);
+  return JSON.stringify({ days, sleeps, dayStart: sd.dayStart, stages: sd.stages, questions: sd.questions, types: sd.types, habits: sd.habits, colors: sd.colors } satisfies Snapshot);
 };
 
 /** 改動前呼叫：記下現在的樣子。和上一份一樣就不記（例如點了欄位但沒改） */
@@ -135,6 +144,7 @@ export function undo(sd: SettingsDraft): boolean {
     d.problems = [];
   }
   sd.stages = snap.stages;
+  sd.dayStart = snap.dayStart;
   sd.questions = snap.questions;
   sd.types = snap.types;
   sd.habits = snap.habits;
@@ -261,28 +271,41 @@ export const habitUsers = (sd: SettingsDraft, id: string): string[] => sd.types.
  * 儲存前檢查的結果：第一個有問題的星期，sleep 是那天就寢時間的問題（訊息），
  * 沒有 sleep 的話問題記在那天的草稿上；都沒問題是 null
  */
-export type SettingsCheck = { day: number; sleep?: string } | null;
+export type SettingsCheck = { day: number; sleep?: string } | { dayStart: string } | null;
 
-/** 檢查改過的日子：就寢時間的格式，以及活動都在那天的就寢時間前結束 */
+/**
+ * 檢查改過的日子：就寢時間的格式，以及活動都在那天的就寢時間前結束。
+ * 改了一天的分界點的話，先照新的分界點把七天都檢查一遍（例如凌晨 03:00 的活動，分界點改成 04:00 就變成隔天、排到就寢之後），
+ * 檢查完換回原本的分界點，儲存時才真的換
+ */
 export function checkSettingsDraft(sd: SettingsDraft, saved: WeekTemplate): SettingsCheck {
-  const days = dirtyDays(sd);
-  const ids = sd.stages.map(s => s.id);
-  const typeIds = sd.types.map(t => t.id);
-  for (const day of days) {
-    const sleep = sleepProblem(dayDraft(sd, day, saved));
-    if (sleep) return { day, sleep };
+  const moved = dayStartDirty(sd);
+  const start = parseTimeInput(sd.dayStart);
+  if (moved && (!start || !isDayStart(start))) return { dayStart: '一天的開始請用 24 小時制、5 分鐘一格，例如 0400 或 04:00。' };
+  const prev = dayStartMin();
+  if (moved) setDayStart(clockMin(start!));
+  try {
+    const days = moved ? [1, 2, 3, 4, 5, 6, 0] : dirtyDays(sd);
+    const ids = sd.stages.map(s => s.id);
+    const typeIds = sd.types.map(t => t.id);
+    for (const day of days) {
+      const sleep = sleepProblem(dayDraft(sd, day, saved));
+      if (sleep) return { day, sleep };
+    }
+    let first: number | null = null;
+    for (const day of days) {
+      const d = dayDraft(sd, day, saved);
+      if (!checkTemplateDraft(d, ids, draftSleepMin(d), typeIds) && first === null) first = day;
+    }
+    return first === null ? null : { day: first };
+  } finally {
+    setDayStart(prev);
   }
-  let first: number | null = null;
-  for (const day of days) {
-    const d = dayDraft(sd, day, saved);
-    if (!checkTemplateDraft(d, ids, draftSleepMin(d), typeIds) && first === null) first = day;
-  }
-  return first === null ? null : { day: first };
 }
 
 /** 檢查通過後呼叫：回傳要寫進設定檔的內容（改過的那幾天、七天的就寢時間與先後階段），草稿換成存好的樣子 */
 export function commitSettingsDraft(sd: SettingsDraft): {
-  days: Record<number, Activity[]>; stages: Stage[]; sleep: Record<number, string>; habits: Habit[]; colors: CustomColor[];
+  days: Record<number, Activity[]>; stages: Stage[]; sleep: Record<number, string>; habits: Habit[]; colors: CustomColor[]; dayStart: string;
 } {
   sd.origQuestions = questionsText(sd.questions);
   sd.origTypes = typesText(sd.types);
@@ -297,5 +320,7 @@ export function commitSettingsDraft(sd: SettingsDraft): {
   const stages = sd.stages.map(s => ({ ...s }));
   sd.origStages = stagesText(sd.stages);
   sd.undo = [];
-  return { days, stages, sleep, habits, colors: sd.colors.map(c => ({ ...c })) };
+  const dayStart = parseTimeInput(sd.dayStart) ?? sd.origDayStart;
+  sd.dayStart = sd.origDayStart = dayStart;
+  return { days, stages, sleep, habits, colors: sd.colors.map(c => ({ ...c })), dayStart };
 }

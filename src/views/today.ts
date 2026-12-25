@@ -15,7 +15,7 @@ import { settle } from '../lib/log';
 import { blocksFor, floatsFor, isConfirmed, isRecovering, pendingFor } from '../lib/schedule';
 import { data } from '../lib/store';
 import { sleepOn } from '../lib/blocks';
-import { currentTime, dkey, elapsedMinutes, fmtMD, fmtTime, isToday, toMin, weekDates } from '../lib/time';
+import { currentTime, dkey, elapsedMinutes, fmtMD, fmtTime, isToday, todayKey, toMin, weekDates } from '../lib/time';
 import { state } from '../state';
 
 // 「今天」頁：把元件組起來。每次都整頁重畫，lit-html 只會改動有變化的部分，
@@ -60,7 +60,7 @@ export function renderToday(): TemplateResult {
     <div class="today-grid ${draft ? 'is-adjusting' : ''}">
       <section class="sec">
         <div class="sec-head"><h2>時間表</h2>${legend()}</div>
-        ${draft ? adjustHint() : adjustEntry(lockedNote, dk < dkey(now))}
+        ${draft ? adjustHint() : adjustEntry(lockedNote, dk < todayKey(now))}
         ${draft ? dayStrip(draft) : ''}
         ${draft ? insertForm(defaultStart, floats) : ''}
         ${timeline(dk, blocks, now, draft)}

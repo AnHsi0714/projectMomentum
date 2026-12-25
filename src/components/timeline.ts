@@ -7,10 +7,10 @@ import { activeTypes, habitOf, markClass, typeLabel } from '../lib/kinds';
 import { settings } from '../lib/store';
 import { contentLabel, contentOf, logFor, plannedEnd, roman, statusOf, type Status } from '../lib/log';
 import { floatsFor, isCanceled } from '../lib/schedule';
-import { dkey, elapsedMinutes, fmtDur, fmtTime, isDone, parseKey, toMin } from '../lib/time';
+import { elapsedMinutes, todayKey, fmtDur, fmtTime, isDone, parseKey, toMin } from '../lib/time';
 import type { Block, BlockType, Entry } from '../types';
 import { checkMark } from './check';
-import { timeRange } from './time-range';
+import { clock, timeRange } from './time-range';
 
 // 時間表：平常是唯讀的清單，左邊實際的時間、右邊計畫的時間；調整中（有草稿）每一列換成可編輯的欄位。
 
@@ -123,7 +123,7 @@ function entryItem(dk: string, e: Entry, plan: Block | undefined, elapsed: numbe
     end: e.end ? toMin(e.end) : Math.max(expectedEnd, elapsed),
     type: e.type,
     label: e.float ? label : contentLabel(label, contentOf(dk, e)),
-    time: e.end ? timeRange(e.start, e.end) : html`${e.start} 起`,
+    time: e.end ? timeRange(e.start, e.end) : html`${clock(e.start)} 起`,
     plan: plan ? html`計畫 ${timeRange(plan.start, plan.end)}` : e.float ? '浮動' : undefined,
     badge: e.float && st !== 'running' ? '' : STATUS_BADGE[st],
     current: st === 'running',
@@ -180,7 +180,7 @@ function viewRow(it: ViewItem): TemplateResult {
  * 計畫本身不改，晚開始也不用調整；這裡只是把實際的情形擺在原本的位置上。
  */
 function viewItems(dk: string, blocks: Block[], now: Date): ViewItem[] {
-  const today = dk === dkey(now);
+  const today = dk === todayKey(now);
   const elapsed = elapsedMinutes(dk, now);
   const log = logFor(dk);
   const floats = floatsFor(parseKey(dk).getDay());

@@ -53,6 +53,7 @@ export const TOURS: Record<TourId, TourStep[]> = {
     { at: ['#count-sec'], title: '怎麼算', text: '達標算天數，次數算內容；同名同類型的算一次。' },
   ],
   settings: [
+    { at: ['#fold-day-title'], title: '一天的開始', text: '凌晨還沒到這個時間，都算前一天。晚睡的人可以設 04:00，日夜顛倒的話設成起床前。' },
     { at: ['#fold-template-title'], title: '每週範本', text: '設定每個星期幾原定做什麼。沒調整過的日子都會跟著變，包括過去的日子；調整過的日子不受影響。' },
     { at: ['#set-strip'], title: '拖動改時間', text: `拖動改時間，拖右邊緣改長度，點一下可以改名稱。紅框表示重疊。用鍵盤時先移到任務上：${STRIP_KEYS}按 Enter 修改內容。` },
     { at: ['#set-sleep'], title: '這一天的就寢時間', text: '每天可以不一樣，例如平日 23:30、週五 23:55。這一天的任務都不能排到這之後。平日一樣的話，設好一天再複製到其他天。' },

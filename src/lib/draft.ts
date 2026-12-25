@@ -5,8 +5,8 @@ import {
 } from './blocks';
 import { isKnownType } from './kinds';
 import { contentLabel, logFor, plannedEnd, replaceLog } from './log';
-import { applyDay, baseBlocks, blocksFor, floatsFor, pendingFor, wakeFor } from './schedule';
-import { currentTime, dkey, elapsedMinutes, fmtTime, parseKey, toMin } from './time';
+import { applyDay, baseBlocks, blocksFor, floatsFor, pendingFor } from './schedule';
+import { currentTime, dayStartMin, elapsedMinutes, fmtTime, parseKey, todayKey, toMin } from './time';
 
 /**
  * 「調整時間表」的草稿：開始調整時把這一天整理成一份清單，之後所有編輯、拖動、插入、刪除
@@ -56,7 +56,7 @@ const nameOf = (b: Block) => b.label.trim() || '未命名的任務';
 
 /** 這一天是今天，而且這一列做過、結束時間在現在之後：還在進行 */
 export const isRunningRow = (date: string, b: DraftRow, now: Date): boolean =>
-  !!b.rec && date === dkey(now) && toMin(b.end) > elapsedMinutes(date, now);
+  !!b.rec && date === todayKey(now) && toMin(b.end) > elapsedMinutes(date, now);
 
 /**
  * 把一天整理成草稿的列：每一段實際紀錄一列，沒有紀錄的計畫各一列。
@@ -158,19 +158,8 @@ export function sortDraft(d: Draft, keep?: DraftRow): number {
   return keep ? d.blocks.indexOf(keep) : -1;
 }
 
-/**
- * 時間條的左端（分鐘數）：開始調整時第一個任務所在整點的前一小時，第一個任務最早只能拉到這裡。
- * 只看開始調整時的樣子與目前最早的任務的整點，拖動第一個任務時刻度不會跟著跑。
- */
-export function stripStart(d: Draft): number {
-  const sleep = sleepOn(d.date);
-  const hour = (b: Block | undefined) => (b ? Math.floor(toMin(b.start) / 60) * 60 : sleep);
-  const first = d.blocks.reduce<Block | undefined>((a, b) => (!a || toMin(b.start) < toMin(a.start) ? b : a), undefined);
-  // 浮動的起床不在時間表上：從起床準備完的整點開始，早上的任務才拖得到更早
-  const wake = wakeFor(parseKey(d.date).getDay());
-  const afterWake = wake?.start ? Math.floor((toMin(wake.start) + wake.minutes) / 60) * 60 : sleep;
-  return Math.max(0, Math.min(hour(d.original[0]), hour(first), afterWake));
-}
+/** 時間條的左端（分鐘數）：一天的開始（設定裡的分界點），整天的任務都拖得到。右端是那天的就寢 */
+export const stripStart = (_d: Draft): number => dayStartMin();
 
 /**
  * 使用者在某一列改了名稱或類型。不重畫、不排序，邊打字邊更新草稿。改類型時保留原本是不是固定。

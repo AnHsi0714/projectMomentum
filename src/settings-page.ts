@@ -1,7 +1,7 @@
 import { DAY_NAMES, DEFAULT_SLEEP_TIME, DEFAULT_TEMPLATE } from './config/schedule';
 import { applySleepTimes, parseTimeInput } from './lib/blocks';
 import {
-  addDraftColor, addDraftHabit, addDraftQuestion, addDraftStage, addDraftType, checkSettingsDraft, commitSettingsDraft, dayDraft, habitUsers,
+  addDraftColor, addDraftHabit, dayStartDirty, addDraftQuestion, addDraftStage, addDraftType, checkSettingsDraft, commitSettingsDraft, dayDraft, habitUsers,
   isSettingsDirty, moveDraftHabit, moveDraftQuestion, moveDraftStage, pushUndo, questionsToSave, reassignStage, stageUsers, typesToSave,
   typeUsers, undo,
 } from './lib/settings-draft';
@@ -11,7 +11,7 @@ import {
 } from './lib/template-draft';
 import { initListDrag } from './list-drag';
 import { reducedMotion, shake } from './lib/motion';
-import { fmtTime } from './lib/time';
+import { clockMin, currentTime, dayEndMin, dayStartMin, fmtTime, logicalDay, setDayStart, toMin } from './lib/time';
 import { currentRoute, state, type FoldKey } from './state';
 import { currentSettingsDraft, currentTemplateDraft, stripFrom } from './views/settings';
 
@@ -49,6 +49,32 @@ const usedTypeIds = (): Set<string> =>
     ...Object.values(data.pending).flat().map(b => b.type),
     ...Object.values(data.log).flat().map(e => e.type),
   ]);
+
+/**
+ * 換成新的分界點後會跨過分界點的紀錄（例如分界點改成 04:00 時 03:00–05:00 的一段）：結束會變成比開始早，讀進來時會被丟掉。
+ * 回傳第一筆的說明與總筆數，沒有就是 null。檢查完換回原本的分界點
+ */
+function crossingRecords(start: string): { first: string; count: number } | null {
+  const prev = dayStartMin();
+  setDayStart(clockMin(start));
+  try {
+    let first = '';
+    let count = 0;
+    const check = (dk: string, items: { label: string; start: string; end?: string }[]) => {
+      for (const x of items) {
+        if (!x.end || toMin(x.end) >= toMin(x.start)) continue;
+        count++;
+        first ||= `${dk} 的「${x.label}」${x.start}–${x.end}`;
+      }
+    };
+    for (const [dk, list] of Object.entries(data.log)) check(dk, list);
+    for (const [dk, list] of Object.entries(data.schedules)) check(dk, list);
+    for (const [dk, list] of Object.entries(data.pending)) check(dk, list);
+    return count ? { first, count } : null;
+  } finally {
+    setDayStart(prev);
+  }
+}
 
 /** 回答過這一題的有幾週 */
 const answeredWeeks = (id: string): number => Object.values(data.reviews).filter(week => week[id]?.trim()).length;
@@ -192,11 +218,28 @@ export function initSettingsPage(main: HTMLElement, { render, setMessage, focusS
     const sd = currentSettingsDraft();
     if (!isSettingsDirty(sd)) return say('沒有要儲存的變更。');
     const bad = checkSettingsDraft(sd, settings.template);
+    // 改了一天的開始時，問題可能出在沒改過的日子，訊息說明是照新的分界點檢查的
+    const because = dayStartDirty(sd) ? '照新的一天開始時間，' : '';
+    if (bad && 'dayStart' in bad) {
+      state.setOpen.day = true;
+      render();
+      fail(bad.dayStart);
+      focusBad('set-day-start');
+      return;
+    }
+    const crossing = !bad && dayStartDirty(sd) ? crossingRecords(parseTimeInput(sd.dayStart)!) : null;
+    if (crossing) {
+      state.setOpen.day = true;
+      render();
+      fail(`有 ${crossing.count} 筆紀錄跨過 ${parseTimeInput(sd.dayStart)}（例如 ${crossing.first}），換成這個時間會讀不到。請換一個時間。`);
+      focusBad('set-day-start');
+      return;
+    }
     if (bad?.sleep) {
       state.setOpen.template = true;
       state.setDay = bad.day;
       render();
-      fail(`${dayName(bad.day)}的${bad.sleep}`);
+      fail(`${because}${dayName(bad.day)}的${bad.sleep}`);
       focusBad('set-sleep');
       return;
     }
@@ -206,14 +249,18 @@ export function initSettingsPage(main: HTMLElement, { render, setMessage, focusS
       render();
       const d = currentTemplateDraft();
       const rows = new Set(d.problems.map(p => p.index)).size;
-      fail(`${dayName(bad.day)}有 ${rows} 個活動需要修正，原因已標在欄位下面。`);
+      fail(`${because}${dayName(bad.day)}有 ${rows} 個活動需要修正，原因已標在欄位下面。`);
       const p = d.problems[0];
       focusBad(`s${p.index}-${p.field}`);
       return;
     }
     // 類型要在 commit 前算：commit 之後草稿就當成存好的樣子
     const types = typesToSave(sd, settings.types, usedTypeIds());
-    const { days, stages, sleep, habits, colors } = commitSettingsDraft(sd);
+    const { days, stages, sleep, habits, colors, dayStart } = commitSettingsDraft(sd);
+    // 分界點先換：之後的就寢時間與今天是哪一天都照它算
+    settings.dayStart = dayStart;
+    setDayStart(clockMin(dayStart));
+    if (state.followToday) state.selDate = logicalDay(currentTime());
     for (const [day, acts] of Object.entries(days)) settings.template[Number(day)] = acts;
     settings.stages = stages;
     settings.sleep = sleep;
@@ -227,6 +274,17 @@ export function initSettingsPage(main: HTMLElement, { render, setMessage, focusS
     render();
     say('已儲存設定。');
   }
+
+  // 一天的開始：打字時只記文字，離開欄位才統一寫成 04:00 的樣子並重畫。按儲存才生效
+  const onDayStart = (e: Event) => {
+    const t = e.target as HTMLInputElement;
+    if (t.id !== 'set-day-start' || currentRoute() !== 'settings') return;
+    const sd = currentSettingsDraft();
+    sd.dayStart = e.type === 'change' ? (parseTimeInput(t.value) ?? t.value) : t.value;
+    if (e.type === 'change') render();
+  };
+  main.addEventListener('input', onDayStart);
+  main.addEventListener('change', onDayStart);
 
   // 就寢時間：打字時只記文字，離開欄位才統一寫成 23:30 的樣子並重畫（時間條的右端跟著變）
   const onSleep = (e: Event) => {
@@ -273,7 +331,7 @@ export function initSettingsPage(main: HTMLElement, { render, setMessage, focusS
     if (currentRoute() !== 'settings') return;
     const d = t.dataset;
     const keys = ['sf', 'stageLabel', 'stageOrder', 'quesText', 'quesOrder', 'typeLabel', 'typeColor', 'typeHabit', 'typePick', 'habitName', 'habitTarget', 'habitOrder'];
-    if (keys.some(k => d[k] !== undefined) || t.id === 'set-sleep') {
+    if (keys.some(k => d[k] !== undefined) || t.id === 'set-sleep' || t.id === 'set-day-start') {
       remember();
     }
   });
@@ -645,7 +703,7 @@ export const settingsStrip = {
     const r = i === undefined ? undefined : currentTemplateDraft().rows[i];
     const sp = r && spanOf(r);
     if (sp) remember();
-    return sp ? [fmtTime(sp.start), fmtTime(Math.min(sp.end, 24 * 60 - 1))] : undefined;
+    return sp ? [fmtTime(sp.start), fmtTime(Math.min(sp.end, dayEndMin() - 1))] : undefined;
   },
   move(k: number, start: number): void {
     const i = rowAt(k);

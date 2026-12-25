@@ -2,7 +2,7 @@ import { MARK_COLORS } from '../config/kinds';
 import { ANY_STAGE, DEFAULT_SLEEP_TIME, DEFAULT_STAGES } from '../config/schedule';
 import type { Activity, Block, BlockType, CustomColor, Float, Habit, ReviewQuestion, Stage, TypeDef, WeekTemplate } from '../types';
 import { fitMark, isHex } from './color';
-import { fmtTime, parseKey, toMin } from './time';
+import { dayEndMin, dayStartMin, fmtTime, parseKey, toMin } from './time';
 
 // 這個檔案只放時段的純運算（驗證、分類、拖動、衝突），不碰儲存，方便單獨測試。
 // 每週範本的活動轉成一天的時段時分成三種（見 types.ts 的 Mode）：
@@ -15,12 +15,15 @@ import { fmtTime, parseKey, toMin } from './time';
 /** 每天的就寢時間：星期（0=日）對應 HH:MM，任何任務都不能排到那天的就寢時間之後。讀設定檔或儲存設定時由 applySleepTimes 更新 */
 let sleepTimes: Record<number, string> = {};
 
-/** 就寢時間可以設的範圍：18:00 到 23:55（一天在午夜結束，還不支援過午夜才睡） */
-export const sleepRange = (): [string, string] => ['18:00', '23:55'];
+/**
+ * 就寢時間可以設的範圍：一天開始後 12 小時，到一天結束前 5 分鐘（分界點 00:00 時是 12:00 到 23:55）。
+ * 最晚留 5 分鐘，結束時間才不會剛好等於隔天的分界點、被當成一天的開始
+ */
+export const sleepRange = (): [string, string] => [fmtTime(dayStartMin() + 12 * 60), fmtTime(dayEndMin() - STEP_MIN)];
 
 /** 就寢時間格式正確、在範圍內 */
 export const isSleepTime = (v: unknown): v is string =>
-  isTime(v) && toMin(v) >= toMin(sleepRange()[0]) && toMin(v) <= toMin(sleepRange()[1]);
+  isTime(v) && toMin(v) >= dayStartMin() + 12 * 60 && toMin(v) <= dayEndMin() - STEP_MIN;
 
 /** 換就寢時間（讀設定檔或儲存設定時） */
 export function applySleepTimes(t: Record<number, string>): void {
@@ -38,6 +41,12 @@ export const sleepOn = (dk: string): number => sleepMinOf(parseKey(dk).getDay())
 
 /** 某一天（日期 key）的就寢時間 HH:MM */
 export const sleepTimeOn = (dk: string): string => sleepTimeOf(parseKey(dk).getDay());
+
+/** 一天的分界點的格式：HH:MM，5 分鐘一格 */
+export const isDayStart = (v: unknown): v is string => isTime(v) && Number(v.slice(3)) % STEP_MIN === 0;
+
+/** 讀取一天的分界點，格式不對用 00:00 */
+export const parseDayStart = (raw: unknown): string => (isDayStart(raw) ? raw : '00:00');
 
 /**
  * 讀取就寢時間。舊版只有一個時間（文字），七天都用它；新版是星期對應時間，缺的或格式不對的那天用預設

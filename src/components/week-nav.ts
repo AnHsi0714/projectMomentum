@@ -1,5 +1,5 @@
 import { html, svg, type TemplateResult } from 'lit-html';
-import { dkey, fmtMD, isSameWeek, mondayOf, weekDates } from '../lib/time';
+import { currentTime, dkey, fmtMD, isSameWeek, logicalDay, mondayOf, weekDates } from '../lib/time';
 import { state } from '../state';
 import { monthCal } from './month-cal';
 
@@ -11,7 +11,7 @@ function weekRangeText(ref: Date): string {
 
 /** 本週、上週、下週，再遠的用「N 週前、N 週後」 */
 export function weekTitle(ref: Date): string {
-  const diff = Math.round((mondayOf(ref).getTime() - mondayOf(new Date()).getTime()) / (7 * 24 * 60 * 60 * 1000));
+  const diff = Math.round((mondayOf(ref).getTime() - mondayOf(logicalDay(currentTime())).getTime()) / (7 * 24 * 60 * 60 * 1000));
   if (diff === 0) return '本週';
   if (diff === -1) return '上週';
   if (diff === 1) return '下週';
@@ -29,7 +29,7 @@ const chevron = (dir: 'prev' | 'next') =>
  * 日期欄用 .value 綁定：只有看的日期變了才改寫，每分鐘重畫不會清掉打到一半的日期。
  */
 export function weekNav(): TemplateResult {
-  const current = isSameWeek(state.selDate, new Date());
+  const current = isSameWeek(state.selDate, logicalDay(currentTime()));
   return html`<div class="weeknav">
     <button type="button" class="btn icon-btn" data-week="-1" aria-label="上一週">${chevron('prev')}</button>
     <span class="weeknav-range">${weekRangeText(state.selDate)}</span>

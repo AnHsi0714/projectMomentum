@@ -1,7 +1,7 @@
 import { html, nothing, type TemplateResult } from 'lit-html';
 import { habits } from '../lib/kinds';
 import { doneParts, habitItems } from '../lib/log';
-import { dkey } from '../lib/time';
+import { todayKey } from '../lib/time';
 import { checkMark } from './check';
 
 /**
@@ -17,7 +17,7 @@ const STAMP_MS = 1500;
 function isStamping(dk: string, habitId: string, doneIds: Set<string>, now: Date): boolean {
   const key = `${dk}:${habitId}`;
   const prev = lastDone.get(dk);
-  if (dk === dkey(now) && prev && !prev.has(habitId) && doneIds.has(habitId)) stampedAt.set(key, Date.now());
+  if (dk === todayKey(now) && prev && !prev.has(habitId) && doneIds.has(habitId)) stampedAt.set(key, Date.now());
   const at = stampedAt.get(key);
   return at !== undefined && Date.now() - at < STAMP_MS;
 }

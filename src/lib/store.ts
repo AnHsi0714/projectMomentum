@@ -3,10 +3,10 @@ import { DEFAULT_TYPES } from '../config/kinds';
 import { DEFAULT_STAGES, DEFAULT_TEMPLATE } from '../config/schedule';
 import type { AppData, Block, Entry, Settings } from '../types';
 import {
-  applySleepTimes, blocksOf, isBlockType, isTime, legacyType, parseBlocks, parseColors, parseHabits, parsePending, parseQuestions, parseSleepTimes, parseStages,
+  applySleepTimes, blocksOf, isBlockType, isTime, legacyType, parseBlocks, parseColors, parseDayStart, parseHabits, parsePending, parseQuestions, parseSleepTimes, parseStages,
   parseTemplate, parseTypes,
 } from './blocks';
-import { parseKey, toMin } from './time';
+import { clockMin, parseKey, setDayStart, toMin } from './time';
 
 // 紀錄（AppData）存在 data/momentum.json，設定（Settings）存在 data/settings.json，
 // 分別由開發伺服器的 /api/data 與 /api/settings 讀寫；瀏覽器也各留一份暫存。
@@ -20,6 +20,7 @@ const emptyData = (): AppData => ({
 export const data: AppData = emptyData();
 
 export const settings: Settings = {
+  dayStart: '00:00',
   template: parseTemplate(DEFAULT_TEMPLATE, DEFAULT_TEMPLATE),
   stages: parseStages(DEFAULT_STAGES, DEFAULT_STAGES),
   sleep: parseSleepTimes(undefined),
@@ -47,7 +48,7 @@ const setStatus = (s: SaveStatus) => { status = s; onStatus(s); };
  * 更早的版本把每週範本（template）也放在紀錄裡，讀進來時搬到設定。
  */
 type StoredData = Partial<AppData> & {
-  modes?: unknown; template?: unknown; stages?: unknown; sleep?: unknown; questions?: unknown; types?: unknown; habits?: unknown; colors?: unknown;
+  modes?: unknown; template?: unknown; stages?: unknown; sleep?: unknown; questions?: unknown; types?: unknown; habits?: unknown; colors?: unknown; dayStart?: unknown;
 };
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -87,7 +88,9 @@ function parseEntry(raw: unknown): Entry | null {
  * 先後階段沒有或格式不對，用預設的階段
  */
 function mergeSettings(src: Partial<Record<keyof Settings, unknown>>) {
-  // 就寢時間要先讀：範本裡的活動要在就寢前結束
+  // 一天的分界點最先讀：之後的時間都照它換算。再來是就寢時間：範本裡的活動要在就寢前結束
+  settings.dayStart = parseDayStart(src.dayStart);
+  setDayStart(clockMin(settings.dayStart));
   settings.sleep = parseSleepTimes(src.sleep);
   applySleepTimes(settings.sleep);
   settings.template = parseTemplate(src.template, DEFAULT_TEMPLATE);
@@ -131,6 +134,7 @@ function merge(src: StoredData) {
   delete rest.types;
   delete rest.habits;
   delete rest.colors;
+  delete rest.dayStart;
   Object.assign(data, emptyData(), rest);
   data.reviews = parseReviews(data.reviews);
 
@@ -182,7 +186,7 @@ function merge(src: StoredData) {
   const recover: AppData['recover'] = {};
   if (isRecord(data.recover)) {
     for (const [day, since] of Object.entries(data.recover)) {
-      if (typeof since === 'number' && since >= 0 && since <= 24 * 60) recover[day] = since;
+      if (typeof since === 'number' && since >= 0 && since <= 2 * 24 * 60) recover[day] = since;
     }
   }
   // 舊版選過恢復模式的日子：當時整天的運動都算取消，所以從 0 分鐘算起
@@ -279,7 +283,7 @@ export const saveSettings = (): void => save('settings');
 
 /**
  * 備份檔是一個 JSON：紀錄加上設定（每週範本 template、先後階段 stages、就寢時間 sleep、回顧問題 questions、
- * 類型 types、習慣 habits、自訂顏色 colors），匯入時設定搬回設定檔
+ * 類型 types、習慣 habits、自訂顏色 colors、一天的分界點 dayStart），匯入時設定搬回設定檔
  */
 export function exportJson(): void {
   const blob = new Blob([JSON.stringify({ ...data, ...settings }, null, 2)], { type: 'application/json' });
@@ -295,7 +299,7 @@ export async function importJson(file: File): Promise<void> {
   if (!isRecord(parsed)) throw new Error('備份檔格式不正確');
   const src = parsed as StoredData;
   // 舊備份沒有的設定項目不動目前的設定
-  const keys = ['template', 'stages', 'sleep', 'questions', 'types', 'habits', 'colors'] as const;
+  const keys = ['dayStart', 'template', 'stages', 'sleep', 'questions', 'types', 'habits', 'colors'] as const;
   if (keys.some(k => src[k] !== undefined)) {
     mergeSettings(Object.fromEntries(keys.map(k => [k, src[k] ?? settings[k]])));
     save('settings');

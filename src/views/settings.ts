@@ -6,7 +6,7 @@ import { STRIP_KEYS } from '../config/tour';
 import { ANY_STAGE, DAY_NAMES } from '../config/schedule';
 import { sleepRange, TARGET_RANGE } from '../lib/blocks';
 import { colorName, markClass, typeLabel } from '../lib/kinds';
-import { fmtTime, currentTime, dkey } from '../lib/time';
+import { dayEndMin, dayStartMin, fmtTime, currentTime, dkey, isNextDay, logicalDay } from '../lib/time';
 import { timeStrip, type StripSeg } from '../components/time-strip';
 import { viewHead } from '../components/view-head';
 import { isAdjusted } from '../lib/schedule';
@@ -16,7 +16,6 @@ import {
 import { settings } from '../lib/store';
 import { draftSleepMin, isSleepDirty, liveOverlaps, spanOf, stripRows, type ActRow, type RowField, type RowProblem, type TemplateDraft } from '../lib/template-draft';
 import { state, type FoldKey } from '../state';
-import { isStripDragging } from '../strip-drag';
 import type { Block, BlockType, CustomColor, Habit, Mode, ReviewQuestion, Stage, TypeDef } from '../types';
 
 // 設定頁：編輯就寢時間、每週範本、先後階段、類型、習慣與回顧問題。所有改動都在 state.sdraft（整份設定的草稿），按一次儲存全部寫進設定檔，
@@ -63,28 +62,10 @@ function rowProblems(d: TemplateDraft, overlaps: RowProblem[], i: number): RowPr
   return all.filter((p, k) => all.findIndex(q => q.message === p.message) === k);
 }
 
-/** 時間條至少涵蓋幾分鐘：第一個活動很晚時，左端往前多留，時間條不會只剩短短一段 */
-const MIN_SPAN = 10 * 60;
-
-/** 上一次畫的左端。拖動途中沿用，刻度才不會跟著被拖的那一塊變 */
-let lastLo: number | null = null;
-
-/**
- * 時間條的左端（分鐘）：第一個活動那個整點再往前一小時；離就寢不到 MIN_SPAN 的話再往前，取整點。
- * 沒有活動時從 6 點開始。拖動中不變，放開後才重算
- */
-function stripStart(starts: number[], sleep: number): number {
-  if (isStripDragging() && lastLo !== null) return Math.min(lastLo, ...starts);
-  const first = starts.length ? Math.min(...starts) : 7 * 60;
-  const lo = Math.max(0, Math.min(Math.floor(first / 60) * 60 - 60, Math.floor((sleep - MIN_SPAN) / 60) * 60));
-  lastLo = lo;
-  return lo;
-}
-
-/** 新增活動時從哪裡開始找空白：第一個活動的開始（起床之前不排事），這一天還沒有活動就從 9 點 */
+/** 新增活動時從哪裡開始找空白：第一個活動的開始（起床之前不排事），這一天還沒有活動就從一天的開始 */
 export const stripFrom = (d: TemplateDraft): number => {
   const starts = stripRows(d.rows).map(x => spanOf(x.row)!.start);
-  return starts.length ? Math.min(...starts) : 9 * 60;
+  return starts.length ? Math.min(...starts) : dayStartMin();
 };
 
 /**
@@ -99,12 +80,13 @@ function templateStrip(d: TemplateDraft, overlaps: RowProblem[], sleep: number, 
   const segs: StripSeg[] = stripRows(d.rows).map(({ row: r, index: i }, k) => {
     const { start: s, end: e } = spanOf(r)!;
     const block: Block = {
-      id: r.id, start: fmtTime(s), end: fmtTime(Math.min(e, 24 * 60 - 1)), label: nameOf(r),
+      id: r.id, start: fmtTime(s), end: fmtTime(Math.min(e, dayEndMin() - 1)), label: nameOf(r),
       type: r.type, mode: r.mode === 'clock' ? 'clock' : 'press',
     };
     return { block, start: s, end: e, clash: clash.has(i), fixed: r.mode === 'clock', drag: { seg: k, id: `seg-${r.id}`, max: sleep - (e - s) } };
   });
-  const lo = stripStart(segs.map(x => x.start), sleep);
+  // 時間條從一天的開始畫到就寢，整天都看得到、拖得到
+  const lo = dayStartMin();
   const hi = Math.max(sleep, ...segs.map(x => x.end));
   return timeStrip({
     lo, hi, segs, sleep, clashText: '有重疊', id: 'set-strip', className: 'set-strip', label: '時間條', describedby: 'set-strip-help',
@@ -293,11 +275,19 @@ export function renderSettings(): TemplateResult {
   const from = state.copyFrom ?? d.day;
   const dayName = `週${DAY_NAMES[d.day]}`;
   const unsaved = dirtyNames(sd);
-  const today = currentTime();
+  const today = logicalDay(currentTime());
   // 今天沒調整過、而且改了今天那個星期：儲存後今天的時間表會跟著變，先寫出來
   const touchesToday = dirtyDays(sd).includes(today.getDay()) && !isAdjusted(dkey(today));
   return html`${viewHead('設定', '每週範本：每天原定的活動', 'settings')}
     <div class="stack set-page">
+      ${fold('day', '一天的開始', html`
+        <p class="hint" id="day-start-note">還沒到這個時間的凌晨算前一天，就寢時間可以排過午夜。例如設 04:00，凌晨 01:30 就寢還算同一天；
+          日夜顛倒的話，設成起床之前，例如 16:00。改了之後，以前的紀錄不會搬到別天。</p>
+        <div class="set-sleep">
+          <label class="field-label" for="set-day-start">一天從幾點開始<input type="text" id="set-day-start" inputmode="numeric" autocomplete="off"
+            placeholder="例如 0400" maxlength="5" .value=${live(sd.dayStart)} aria-describedby="day-start-note"></label>
+        </div>`)}
+
       ${fold('template', `每週範本：${dayName}`, html`
         <p class="hint" id="set-modes"><strong>固定</strong>照時鐘走，<strong>任務</strong>按了才開始，<strong>浮動事項</strong>不排時間、要做時再按。</p>
         <p class="hint" id="set-strip-help">拖動改時間，拖右邊緣改長度，點一下改內容。<span class="sr-only">${STRIP_KEYS}按 Enter 修改內容。</span></p>
@@ -308,7 +298,7 @@ export function renderSettings(): TemplateResult {
         <div class="set-sleep">
           <label class="field-label" for="set-sleep">${dayName}的就寢時間<input type="text" id="set-sleep" inputmode="numeric" autocomplete="off"
             placeholder="例如 2330" maxlength="5" .value=${live(d.sleep)} aria-describedby="sleep-note"></label>
-          <p class="hint" id="sleep-note">這一天的任務都不能排到這之後。24 小時制，${sleepRange()[0]} 到 ${sleepRange()[1]}。複製到其他天時一起複製。${isSleepDirty(d) ? html`<span class="sr-only">（未儲存）</span>` : ''}</p>
+          <p class="hint" id="sleep-note">這一天的任務都不能排到這之後。24 小時制，${sleepRange()[0]} 到 ${sleepRange()[1]}${isNextDay(sleepRange()[1]) ? '（隔天）' : ''}。複製到其他天時一起複製。${isSleepDirty(d) ? html`<span class="sr-only">（未儲存）</span>` : ''}</p>
         </div>
         <div class="add-bar"><button type="button" class="btn btn-add" data-set-act="add">${PLUS}新增活動</button></div>
         ${d.rows.length

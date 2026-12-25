@@ -2,6 +2,7 @@ import { html, type TemplateResult } from 'lit-html';
 import { ifDefined } from 'lit-html/directives/if-defined.js';
 import { blanks, lanes, STEP_MIN } from '../lib/blocks';
 import { markClass } from '../lib/kinds';
+import { clockText } from './time-range';
 import { fmtDur, fmtTime, pad } from '../lib/time';
 import type { Block } from '../types';
 
@@ -75,7 +76,7 @@ function segment(
 ): TemplateResult {
   const { block: b, start: s, end: e, drag } = seg;
   const name = nameOf(b.label);
-  const time = `${fmtTime(s)}–${fmtTime(e)}`;
+  const time = `${clockText(fmtTime(s))}–${clockText(fmtTime(e))}`;
   // 任務左右各內縮 1px，相鄰的兩塊之間留一條縫，看得出是兩個任務
   const pos = `left: calc(${at(s)} + 1px); width: calc(${at(e)} - ${at(s)} - 2px); --lane: ${lane}`;
   const cls = ['seg', markOf(b.type), seg.fixed && 'is-fixed', !drag && 'is-locked', seg.clash && 'is-clash']
@@ -90,7 +91,7 @@ function segment(
     // 不能拖的塊只給看，閱讀器從下面的清單就知道它的時間
     return html`<span class=${cls} style=${pos} data-row=${ifDefined(seg.row)} aria-hidden="true">${inner}</span>`;
   }
-  const text = `${fmtTime(s)} 到 ${fmtTime(e)}，${fmtDur(e - s)}${seg.fixed ? '，固定' : ''}${seg.clash ? `，${clashText}` : ''}`;
+  const text = `${clockText(fmtTime(s))} 到 ${clockText(fmtTime(e))}，${fmtDur(e - s)}${seg.fixed ? '，固定' : ''}${seg.clash ? `，${clashText}` : ''}`;
   return html`<span class=${cls} style=${pos} data-seg=${drag.seg} data-row=${ifDefined(seg.row)} id=${drag.id} role="slider" tabindex="0"
     aria-label=${name} aria-valuemin=${lo} aria-valuemax=${drag.max} aria-valuenow=${s} aria-valuetext=${text}
     >${inner}<span class="seg-grip" data-grip=${drag.seg} aria-hidden="true"></span></span>`;
@@ -116,7 +117,7 @@ export function timeStrip(o: StripOptions): TemplateResult {
           })}
         ${segs.map((seg, k) => segment(seg, lane[k], lo, hi, at, o.clashText, o.markOf ?? markClass))}
         <div class="strip-hours" aria-hidden="true">
-          ${hours.map(h => html`<span class="strip-hour" style="left: ${at(h * 60)}">${pad(h)}:00</span>`)}
+          ${hours.map(h => html`<span class="strip-hour" style="left: ${at(h * 60)}">${pad(h % 24)}:00</span>`)}
           ${hours.filter(h => h * 60 + 30 < hi).map(h => html`<span class="strip-half" style="left: ${at(h * 60 + 30)}"></span>`)}
         </div>
       </div>

@@ -146,6 +146,11 @@ export interface ReviewQuestion {
  * 設定，存在 data/settings.json，和紀錄（AppData）分開。在「設定」頁修改。
  */
 export interface Settings {
+  /**
+   * 一天的分界點 HH:MM：還沒到這個時間的凌晨算前一天，就寢時間可以排過午夜。預設 00:00。
+   * 日夜顛倒的人可以設成起床前，例如 16:00
+   */
+  dayStart: string;
   /** 每週範本：每天原定的活動。設定檔裡沒有時用 config/schedule.ts 的 DEFAULT_TEMPLATE */
   template: WeekTemplate;
   /** 浮動事項的先後階段，依先後排好。設定檔裡沒有時用 config/schedule.ts 的 DEFAULT_STAGES */

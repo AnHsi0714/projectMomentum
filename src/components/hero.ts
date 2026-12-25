@@ -6,9 +6,9 @@ import {
 } from '../lib/log';
 import { isCanceled } from '../lib/schedule';
 import { state } from '../state';
-import { fmtDur, fmtTime, toMin } from '../lib/time';
+import { fmtDur, fmtTime, nowMin, toMin } from '../lib/time';
 import type { Block, Entry, Float } from '../types';
-import { timeRange } from './time-range';
+import { clock, clockText, timeRange } from './time-range';
 
 // 「現在」區塊：依實際紀錄顯示現在在做什麼。
 //   有任務或浮動事項在進行：名稱、已進行多久、進度尺、結束按鈕；超過預定長度太多時問還在不在做。
@@ -49,7 +49,7 @@ const OVER_RATIO = 1.5;
 
 /** 「接著」：下一個任務或就寢 */
 const nextLine = (dk: string, nxt: Block | undefined) =>
-  html`<p class="hero-next">${nxt ? html`接著 <b>${nxt.start}</b> ${nxt.label}` : html`接著 <b>${sleepTimeOn(dk)}</b> 就寢`}</p>`;
+  html`<p class="hero-next">${nxt ? html`接著 <b>${clock(nxt.start)}</b> ${nxt.label}` : html`接著 <b>${clock(sleepTimeOn(dk))}</b> 就寢`}</p>`;
 
 /** 正在進行的任務或浮動事項：名稱、開始時間、已進行、進度尺、結束按鈕 */
 function runningBody(m: number, dk: string, r: Entry, planEnd: number, nxt: Block | undefined, backs: Block[]): TemplateResult {
@@ -72,7 +72,7 @@ function runningBody(m: number, dk: string, r: Entry, planEnd: number, nxt: Bloc
       </div>`;
   return html`<p class="hero-eyebrow">${r.float ? '進行中・浮動' : '進行中'}</p>
     <h2 class="hero-title ${markClass(r.type)}">${name}</h2>
-    <p class="hero-time">${r.start} 開始</p>
+    <p class="hero-time">${clock(r.start)} 開始</p>
     <p class="hero-count"><span class="hero-count-label">已進行</span> <span class="hero-count-value">${fmtDur(m - s)}</span></p>
     ${meter(m, s, planEnd)}
     <div class="hero-foot">
@@ -144,7 +144,7 @@ function restBody(
   const first = blocks[0];
   const beforeDay = !started && first && m < toMin(first.start);
   const late = next ? m - toMin(next.start) : 0;
-  const when = next ? (late > 0 ? `預定 ${next.start}，晚了 ${fmtDur(late)}` : late < 0 ? `預定 ${next.start}，還有 ${fmtDur(-late)}` : `預定 ${next.start}`) : '';
+  const when = next ? (late > 0 ? `預定 ${clockText(next.start)}，晚了 ${fmtDur(late)}` : late < 0 ? `預定 ${clockText(next.start)}，還有 ${fmtDur(-late)}` : `預定 ${clockText(next.start)}`) : '';
   const nextPart = (act: string, b: Block) =>
     html`<button type="button" class="btn" data-run=${act} data-ref=${b.id} data-part="1">開始「${nextContent(dk, b)}」<span class="hero-btn-note">下一個內容，多算一次</span></button>`;
   const buttons = [
@@ -169,13 +169,13 @@ function restBody(
     return html`<p class="hero-eyebrow">現在</p>
       <h2 class="hero-title">就寢</h2>
       <div class="hero-foot">
-        <p class="hero-next">已經過了就寢時間 ${sleepTimeOn(dk)}，今天到這裡。沒做完的不延後睡眠來補。</p>
+        <p class="hero-next">已經過了就寢時間 ${clockText(sleepTimeOn(dk))}，今天到這裡。沒做完的不延後睡眠來補。</p>
       </div>`;
   }
   return html`<p class="hero-eyebrow">現在</p>
     <h2 class="hero-title">${beforeDay ? '起床前' : '休息'}</h2>
     <div class="hero-foot">
-      <p class="hero-next">${next ? html`下一個：<b>${next.label}</b>，${when}` : html`今天的任務都結束了，${sleepTimeOn(dk)} 就寢。不延後睡眠來補進度。`}</p>
+      <p class="hero-next">${next ? html`下一個：<b>${next.label}</b>，${when}` : html`今天的任務都結束了，${clockText(sleepTimeOn(dk))} 就寢。不延後睡眠來補進度。`}</p>
     </div>
     ${next || cut.length || again ? html`<div class="hero-actions">${buttons}</div>` : nothing}`;
 }
@@ -200,7 +200,7 @@ function floatNote(dk: string, f: Float): string {
  * 訊息區一直都在，閱讀器才播報得到按下按鈕後的結果。
  */
 export function hero(now: Date, dk: string, blocks: Block[], floats: Float[], adjusting = false): TemplateResult {
-  const m = now.getHours() * 60 + now.getMinutes();
+  const m = nowMin(now);
   const r = running(dk);
   const next = nextTask(dk, blocks, now);
   const fixed = blocks.find(b => isClock(b) && toMin(b.start) <= m && m < toMin(b.end));

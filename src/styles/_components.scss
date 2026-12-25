@@ -2320,3 +2320,11 @@ select {
   font-size: 0.875rem;
   font-variant-numeric: tabular-nums;
 }
+
+// 過了午夜的時間後面的「隔天」：小一號的次要文字，和時間連在一起
+.next-day {
+  margin-left: 0.25rem;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
