@@ -101,6 +101,16 @@ export interface Habit {
 }
 
 /**
+ * 每週回顧的一個問題。id 建立後不變，回答（AppData 的 reviews）照 id 存，改字、排順序都不會對錯題目。
+ * removed 是已經刪掉、但舊的週回顧還有回答的問題：設定頁不列，舊的那幾週照樣顯示當時的題目與回答。
+ */
+export interface ReviewQuestion {
+  id: string;
+  text: string;
+  removed?: true;
+}
+
+/**
  * 設定，存在 data/settings.json，和紀錄（AppData）分開。在「設定」頁修改。
  * 之後就寢時間、習慣這些寫在程式裡的設定也會搬到這裡。
  */
@@ -111,6 +121,8 @@ export interface Settings {
   stages: Stage[];
   /** 就寢時間 HH:MM，任何任務都不能排到這之後。設定檔裡沒有時用 DEFAULT_SLEEP_TIME */
   sleep: string;
+  /** 每週回顧的問題，依畫面上的順序。設定檔裡沒有時用 config/habits.ts 的 DEFAULT_QUESTIONS */
+  questions: ReviewQuestion[];
 }
 
 /** 紀錄，存在 data/momentum.json */
@@ -131,6 +143,6 @@ export interface AppData {
    */
   recover: Record<string, number>;
   notes: Record<string, string>;
-  /** reviews[該週週一日期][問題序號] = 回答 */
+  /** reviews[該週週一日期][問題 id] = 回答。舊版用問題序號（0 起），讀進來時換成預設問題的 id（見 store.ts） */
   reviews: Record<string, Record<string, string>>;
 }

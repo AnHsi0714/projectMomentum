@@ -16,9 +16,9 @@ import { settings } from '../lib/store';
 import { liveOverlaps, spanOf, stripRows, type ActRow, type RowField, type RowProblem, type TemplateDraft } from '../lib/template-draft';
 import { state, type FoldKey } from '../state';
 import { isStripDragging } from '../strip-drag';
-import type { Block, BlockType, Mode, Stage } from '../types';
+import type { Block, BlockType, Mode, ReviewQuestion, Stage } from '../types';
 
-// 設定頁：編輯每週範本與先後階段。所有改動都在 state.sdraft（整份設定的草稿），按一次儲存全部寫進設定檔，
+// 設定頁：編輯就寢時間、每週範本、先後階段與回顧問題。所有改動都在 state.sdraft（整份設定的草稿），按一次儲存全部寫進設定檔，
 // 切換星期不會丟掉改到一半的內容。
 // 輸入時改草稿並重畫（時間條、卡片標題與重疊跟著變），欄位用 live() 綁定，重畫不會打斷打字。
 // 按鈕與欄位的事件由 settings-page.ts 依 data-set-* 處理。訊息區（.form-msg）由那裡直接寫入文字，
@@ -168,6 +168,22 @@ function stageRow(s: Stage, k: number, n: number, labels: string[]): TemplateRes
   </li>`;
 }
 
+/**
+ * 一個回顧問題：拖曳把手、題目、順序（1 到 n）與刪除。和階段一樣，把手只給指標用，鍵盤與閱讀器用順序選單。
+ * 題目打完離開欄位才改（見 settings-page.ts），空白會退回原本的題目。
+ */
+function questionRow(q: ReviewQuestion, k: number, n: number): TemplateResult {
+  return html`<li class="stage-row">
+    <span class="drag-grip" data-drag-grip aria-hidden="true" title="拖動來排順序"></span>
+    <label class="field-label" for="qu-${q.id}-text">第 ${k + 1} 題<input type="text" id="qu-${q.id}-text" data-ques-text=${k}
+      maxlength="100" autocomplete="off" .value=${live(q.text)}></label>
+    <label class="field-label" for="qu-${q.id}-order">順序<select id="qu-${q.id}-order" data-ques-order=${k} .value=${live(String(k))}>
+      ${Array.from({ length: n }, (_, j) => html`<option value=${j} ?selected=${j === k}>${j + 1}</option>`)}
+    </select></label>
+    <button type="button" class="btn" data-ques-act="delete" data-k=${k}>刪除<span class="sr-only">第 ${k + 1} 題「${q.text}」</span></button>
+  </li>`;
+}
+
 /** 星期按鈕：有沒儲存變更的那天加一個點，閱讀器唸「未儲存」 */
 function dayButtons(sd: SettingsDraft, cur: number): TemplateResult {
   const dirty = new Set(dirtyDays(sd));
@@ -249,7 +265,7 @@ export function renderSettings(): TemplateResult {
 
       ${fold('stages', '浮動事項的先後階段', html`
         <p class="hint" id="stage-note">做了後面階段的事，前面階段的按鈕就收起來。拖左邊的把手可以排順序。</p>
-        <ol class="stage-list" role="list" aria-describedby="stage-note" data-drag-list>
+        <ol class="stage-list" role="list" aria-describedby="stage-note" data-drag-list="stages">
           ${sd.stages.map((st, k) => stageRow(st, k, sd.stages.length, stageLabels(sd, settings.template, st.id)))}
         </ol>
         <div class="actions"><button type="button" class="btn" data-stage-act="add">新增階段</button></div>
@@ -262,6 +278,15 @@ export function renderSettings(): TemplateResult {
           <h3>一天可以做好幾次</h3>
           <p id="repeat-note">做過之後按鈕還在，可以再按。在「每週範本」的浮動事項勾選。</p>
         </div>`)}
+
+      ${fold('questions', '每週回顧的問題', html`
+        <p class="hint" id="ques-note">「回顧」頁每週回答的問題。刪掉的問題，回答過的那幾週照樣看得到。拖左邊的把手可以排順序。</p>
+        ${sd.questions.length
+          ? html`<ol class="stage-list" role="list" aria-describedby="ques-note" data-drag-list="questions">
+              ${sd.questions.map((q, k) => questionRow(q, k, sd.questions.length))}
+            </ol>`
+          : html`<p class="hint">還沒有回顧問題。</p>`}
+        <div class="actions"><button type="button" class="btn" data-ques-act="add">新增問題</button></div>`)}
 
       <div class="adjust-bar set-bar" role="group" aria-label="儲存設定">
         <p class="set-status ${unsaved.length ? 'is-dirty' : ''}">${unsaved.length

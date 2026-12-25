@@ -1469,6 +1469,30 @@
   gap: 0 0.75rem;
 }
 
+// 回顧頁：刪掉但這一週回答過的問題，放在問題下面隔開，只能看。回答保留原本的換行
+.review-old {
+  margin-top: 1.5rem;
+  padding-top: 0.75rem;
+  border-top: 2px solid var(--line);
+
+  > .hint {
+    margin-top: 0.25rem;
+  }
+}
+
+.review-old-list {
+  margin: 0.75rem 0 0;
+
+  dt {
+    font-weight: 700;
+  }
+
+  dd {
+    margin: 0.25rem 0 1rem;
+    white-space: pre-wrap;
+  }
+}
+
 .q-num {
   color: var(--accent);
   font-family: var(--font-display);

@@ -1,6 +1,6 @@
 import { TYPE_LABEL } from '../config/kinds';
 import { ANY_STAGE, DEFAULT_STAGES, setSleepTime, SLEEP_TIME } from '../config/schedule';
-import type { Activity, Block, BlockType, Float, Stage, WeekTemplate } from '../types';
+import type { Activity, Block, BlockType, Float, ReviewQuestion, Stage, WeekTemplate } from '../types';
 import { fmtTime, toMin } from './time';
 
 // 這個檔案只放時段的純運算（驗證、分類、拖動、衝突），不碰儲存，方便單獨測試。
@@ -127,6 +127,23 @@ export function parseStages(raw: unknown, fallback: Stage[]): Stage[] {
     : [];
   const ok = list.length > 0 && list.every(s => s !== null) && new Set(list.map(s => s!.id)).size === list.length;
   return ok ? (list as Stage[]) : fallback.map(s => ({ ...s }));
+}
+
+/**
+ * 讀取回顧問題。不是陣列（設定檔裡沒有）時用 fallback；有一題格式不對或 id 重複，也整份用 fallback。
+ * 空陣列是刪光了，照樣是空的。
+ */
+export function parseQuestions(raw: unknown, fallback: ReviewQuestion[]): ReviewQuestion[] {
+  const copy = () => fallback.map(q => ({ ...q }));
+  if (!Array.isArray(raw)) return copy();
+  const list = raw.map(q => {
+    if (!isRecord(q) || typeof q.id !== 'string' || !q.id || typeof q.text !== 'string' || !q.text.trim()) return null;
+    const out: ReviewQuestion = { id: q.id, text: q.text.trim() };
+    if (q.removed === true) out.removed = true;
+    return out;
+  });
+  const ok = list.every(q => q !== null) && new Set(list.map(q => q!.id)).size === list.length;
+  return ok ? (list as ReviewQuestion[]) : copy();
 }
 
 /**

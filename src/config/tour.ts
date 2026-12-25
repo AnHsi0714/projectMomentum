@@ -43,7 +43,7 @@ export const TOURS: Record<TourId, TourStep[]> = {
     { at: ['#days-sec'], title: '每日安排', text: '看每天排了什麼，也可以從這裡前往那一天。' },
   ],
   review: [
-    { at: ['#review-sec'], title: '每週回顧', text: '每週回答一次，寫了就自動儲存。' },
+    { at: ['#review-sec'], title: '每週回顧', text: '每週回答一次，寫了就自動儲存。問題可以在「設定」頁修改。' },
     { at: ['#backup-sec'], title: '備份', text: '匯出會存成一個檔案，包含紀錄與設定。匯入會換掉目前的紀錄，匯入前先匯出一份。' },
   ],
   terms: [
@@ -58,6 +58,7 @@ export const TOURS: Record<TourId, TourStep[]> = {
     { at: ['#set-strip'], title: '拖動改時間', text: `拖動改時間，拖右邊緣改長度，點一下可以改名稱。紅框表示重疊。用鍵盤時先移到任務上：${STRIP_KEYS}按 Enter 修改內容。` },
     { at: ['#fold-copy-title'], title: '複製到其他天', text: '好幾天的安排一樣時，排好一天再複製過去。' },
     { at: ['#fold-stages-title'], title: '浮動事項的先後階段', text: '決定浮動事項的按鈕什麼時候收起來：做了後面階段的事，前面階段的就不再出現。' },
+    { at: ['#fold-questions-title'], title: '每週回顧的問題', text: '點標題展開。可以新增、改字、刪除，拖把手排順序。刪掉的問題，回答過的那幾週照樣看得到。' },
     { at: ['.set-bar'], title: '按儲存才會生效', text: '改錯了可以復原上一步，或取消所有變更。' },
   ],
 };

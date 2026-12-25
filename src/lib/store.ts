@@ -1,7 +1,8 @@
+import { DEFAULT_QUESTIONS } from '../config/habits';
 import { DEFAULT_SLEEP_TIME, DEFAULT_STAGES, DEFAULT_TEMPLATE } from '../config/schedule';
 import type { AppData, Block, Entry, Settings } from '../types';
 import {
-  applySleepTime, blocksOf, isBlockType, isSleepTime, isTime, legacyType, parseBlocks, parsePending, parseStages, parseTemplate,
+  applySleepTime, blocksOf, isBlockType, isSleepTime, isTime, legacyType, parseBlocks, parsePending, parseQuestions, parseStages, parseTemplate,
 } from './blocks';
 import { parseKey, toMin } from './time';
 
@@ -20,6 +21,7 @@ export const settings: Settings = {
   template: parseTemplate(DEFAULT_TEMPLATE, DEFAULT_TEMPLATE),
   stages: parseStages(DEFAULT_STAGES, DEFAULT_STAGES),
   sleep: DEFAULT_SLEEP_TIME,
+  questions: parseQuestions(DEFAULT_QUESTIONS, DEFAULT_QUESTIONS),
 };
 
 /** 兩個檔案：存檔時只寫有變動的那個 */
@@ -39,7 +41,7 @@ const setStatus = (s: SaveStatus) => { status = s; onStatus(s); };
  * 舊版的資料多一個 modes（每天選正常、調整、恢復），讀進來時轉成新格式。
  * 更早的版本把每週範本（template）也放在紀錄裡，讀進來時搬到設定。
  */
-type StoredData = Partial<AppData> & { modes?: unknown; template?: unknown; stages?: unknown; sleep?: unknown };
+type StoredData = Partial<AppData> & { modes?: unknown; template?: unknown; stages?: unknown; sleep?: unknown; questions?: unknown };
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
@@ -83,6 +85,28 @@ function mergeSettings(src: Partial<Record<keyof Settings, unknown>>) {
   applySleepTime(settings.sleep);
   settings.template = parseTemplate(src.template, DEFAULT_TEMPLATE);
   settings.stages = parseStages(src.stages, DEFAULT_STAGES);
+  settings.questions = parseQuestions(src.questions, DEFAULT_QUESTIONS);
+}
+
+/**
+ * 每週回顧的回答。舊版照問題序號（0 起）存，換成預設問題的 id（0 是 q1，見 DEFAULT_QUESTIONS）；
+ * 已經是 id 的照舊。不是文字或空白的回答丟掉，整週都沒有回答的那一週也拿掉。
+ */
+function parseReviews(raw: unknown): AppData['reviews'] {
+  const out: AppData['reviews'] = {};
+  if (!isRecord(raw)) return out;
+  for (const [week, answers] of Object.entries(raw)) {
+    if (!isRecord(answers)) continue;
+    const kept: Record<string, string> = {};
+    for (const [key, text] of Object.entries(answers)) {
+      if (typeof text !== 'string' || !text.trim()) continue;
+      const id = /^\d+$/.test(key) ? `q${Number(key) + 1}` : key;
+      // 同一題新舊兩種寫法都有時，留 id 的那一份
+      if (!(id in kept) || id === key) kept[id] = text;
+    }
+    if (Object.keys(kept).length) out[week] = kept;
+  }
+  return out;
 }
 
 /** 讀取紀錄。要先讀設定：調整過的時間表要和每週範本比對 */
@@ -92,7 +116,9 @@ function merge(src: StoredData) {
   delete rest.template;
   delete rest.stages;
   delete rest.sleep;
+  delete rest.questions;
   Object.assign(data, emptyData(), rest);
+  data.reviews = parseReviews(data.reviews);
 
   // 舊版手動勾的起床（sleep）拿掉：起床改依起床時間判斷，不看勾選
   if (isRecord(data.checks)) {
@@ -237,7 +263,7 @@ export function save(which: Store = 'data'): void {
 /** 設定變更後呼叫 */
 export const saveSettings = (): void => save('settings');
 
-/** 備份檔是一個 JSON：紀錄加上設定（每週範本 template、先後階段 stages），匯入時設定搬回設定檔 */
+/** 備份檔是一個 JSON：紀錄加上設定（每週範本 template、先後階段 stages、就寢時間 sleep、回顧問題 questions），匯入時設定搬回設定檔 */
 export function exportJson(): void {
   const blob = new Blob([JSON.stringify({ ...data, ...settings }, null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
@@ -252,8 +278,13 @@ export async function importJson(file: File): Promise<void> {
   if (!isRecord(parsed)) throw new Error('備份檔格式不正確');
   const src = parsed as StoredData;
   // 舊備份沒有的設定項目不動目前的設定
-  if (src.template !== undefined || src.stages !== undefined || src.sleep !== undefined) {
-    mergeSettings({ template: src.template ?? settings.template, stages: src.stages ?? settings.stages, sleep: src.sleep ?? settings.sleep });
+  if (src.template !== undefined || src.stages !== undefined || src.sleep !== undefined || src.questions !== undefined) {
+    mergeSettings({
+      template: src.template ?? settings.template,
+      stages: src.stages ?? settings.stages,
+      sleep: src.sleep ?? settings.sleep,
+      questions: src.questions ?? settings.questions,
+    });
     save('settings');
   }
   merge(src);

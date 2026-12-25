@@ -1,7 +1,7 @@
 import { DAY_NAMES } from '../config/schedule';
 import { isSleepTime, parseTimeInput, SLEEP_MIN } from './blocks';
-import type { Activity, Settings, Stage, WeekTemplate } from '../types';
-import { addStage, moveStage } from './stages';
+import type { Activity, ReviewQuestion, Settings, Stage, WeekTemplate } from '../types';
+import { addQuestion, addStage, moveStage } from './stages';
 import { toMin } from './time';
 import {
   checkTemplateDraft, commitTemplateDraft, isTemplateDirty, startTemplateDraft, type ActRow, type TemplateDraft,
@@ -19,6 +19,9 @@ export interface SettingsDraft {
   /** 就寢時間欄位的文字，儲存時才檢查 */
   sleep: string;
   origSleep: string;
+  /** 回顧問題，只有還在用的（刪掉的不列），依畫面上的順序 */
+  questions: ReviewQuestion[];
+  origQuestions: string;
   /** 復原用的快照，最新的在最後 */
   undo: string[];
 }
@@ -27,10 +30,15 @@ export interface SettingsDraft {
 const UNDO_MAX = 50;
 
 const stagesText = (stages: Stage[]) => JSON.stringify(stages);
+const questionsText = (questions: ReviewQuestion[]) => JSON.stringify(questions);
 
 export function startSettingsDraft(saved: Settings): SettingsDraft {
   const stages = saved.stages.map(s => ({ ...s }));
-  return { days: {}, stages, origStages: stagesText(stages), sleep: saved.sleep, origSleep: saved.sleep, undo: [] };
+  const questions = saved.questions.filter(q => !q.removed).map(q => ({ ...q }));
+  return {
+    days: {}, stages, origStages: stagesText(stages), sleep: saved.sleep, origSleep: saved.sleep,
+    questions, origQuestions: questionsText(questions), undo: [],
+  };
 }
 
 /** 某一天的草稿，還沒有就從設定檔裡存的開始 */
@@ -39,6 +47,7 @@ export function dayDraft(sd: SettingsDraft, day: number, saved: WeekTemplate): T
 }
 
 export const stagesDirty = (sd: SettingsDraft): boolean => stagesText(sd.stages) !== sd.origStages;
+export const questionsDirty = (sd: SettingsDraft): boolean => questionsText(sd.questions) !== sd.origQuestions;
 
 /** 有沒儲存變更的星期，照週一到週日排 */
 export const dirtyDays = (sd: SettingsDraft): number[] =>
@@ -56,13 +65,15 @@ export function draftSleep(sd: SettingsDraft): number {
   return t && isSleepTime(t) ? toMin(t) : SLEEP_MIN;
 }
 
-export const isSettingsDirty = (sd: SettingsDraft): boolean => stagesDirty(sd) || sleepDirty(sd) || dirtyDays(sd).length > 0;
+export const isSettingsDirty = (sd: SettingsDraft): boolean =>
+  stagesDirty(sd) || sleepDirty(sd) || questionsDirty(sd) || dirtyDays(sd).length > 0;
 
 /** 還沒儲存的有哪些，給畫面寫成一句話，例如「週一、週三、先後階段」 */
 export const dirtyNames = (sd: SettingsDraft): string[] => [
   ...(sleepDirty(sd) ? ['就寢時間'] : []),
   ...dirtyDays(sd).map(day => `週${DAY_NAMES[day]}`),
   ...(stagesDirty(sd) ? ['先後階段'] : []),
+  ...(questionsDirty(sd) ? ['回顧問題'] : []),
 ];
 
 // 復原
@@ -71,12 +82,13 @@ interface Snapshot {
   days: Record<number, ActRow[]>;
   stages: Stage[];
   sleep: string;
+  questions: ReviewQuestion[];
 }
 
 const snapshotOf = (sd: SettingsDraft): string => {
   const days: Record<number, ActRow[]> = {};
   for (const [day, d] of Object.entries(sd.days)) if (d) days[Number(day)] = d.rows;
-  return JSON.stringify({ days, stages: sd.stages, sleep: sd.sleep } satisfies Snapshot);
+  return JSON.stringify({ days, stages: sd.stages, sleep: sd.sleep, questions: sd.questions } satisfies Snapshot);
 };
 
 /** 改動前呼叫：記下現在的樣子。和上一份一樣就不記（例如點了欄位但沒改） */
@@ -105,6 +117,7 @@ export function undo(sd: SettingsDraft): boolean {
   }
   sd.stages = snap.stages;
   sd.sleep = snap.sleep;
+  sd.questions = snap.questions;
   return true;
 }
 
@@ -141,6 +154,21 @@ export function reassignStage(sd: SettingsDraft, saved: WeekTemplate, from: stri
 export const addDraftStage = (sd: SettingsDraft): Stage => addStage(sd.stages);
 export const moveDraftStage = (sd: SettingsDraft, from: number, to: number): void => moveStage(sd.stages, from, to);
 
+// 回顧問題
+
+export const addDraftQuestion = (sd: SettingsDraft): ReviewQuestion => addQuestion(sd.questions);
+export const moveDraftQuestion = (sd: SettingsDraft, from: number, to: number): void => moveStage(sd.questions, from, to);
+
+/**
+ * 要寫進設定檔的回顧問題：草稿裡的問題照順序，後面接著刪掉、但還有回答的問題（標 removed，題目用存過的那一版）。
+ * answered 是有回答的問題 id。沒有任何回答的刪掉就真的拿掉。
+ */
+export function questionsToSave(sd: SettingsDraft, saved: ReviewQuestion[], answered: Set<string>): ReviewQuestion[] {
+  const keep = new Set(sd.questions.map(q => q.id));
+  const removed = saved.filter(q => !keep.has(q.id) && answered.has(q.id)).map(q => ({ ...q, removed: true as const }));
+  return [...sd.questions.map(q => ({ id: q.id, text: q.text })), ...removed];
+}
+
 // 儲存
 
 /** 儲存前檢查的結果：就寢時間有問題（訊息），或第一個有問題的星期（問題記在那天的草稿上），或都沒問題 */
@@ -164,6 +192,7 @@ export function checkSettingsDraft(sd: SettingsDraft, saved: WeekTemplate): Sett
 
 /** 檢查通過後呼叫：回傳要寫進設定檔的內容（改過的那幾天與先後階段），草稿換成存好的樣子 */
 export function commitSettingsDraft(sd: SettingsDraft): { days: Record<number, Activity[]>; stages: Stage[]; sleep: string } {
+  sd.origQuestions = questionsText(sd.questions);
   const days: Record<number, Activity[]> = {};
   for (const day of dirtyDays(sd)) days[day] = commitTemplateDraft(sd.days[day]!);
   const stages = sd.stages.map(s => ({ ...s }));

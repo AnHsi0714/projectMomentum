@@ -338,6 +338,9 @@ Momentum 只負責追蹤閱讀，不安排讀什麼。
 
 ## 異動紀錄
 
+- 2026-12-25：每週回顧的問題可以在「設定」頁新增、改字、刪除與排順序。
+  - 回答改成照問題的 id 存，排順序或刪掉前面的題目，舊的回答不會對到錯的題目。
+  - 刪掉的問題，回答過的那幾週照樣顯示當時的題目與回答。
 - 2026-12-25：週導覽多了「跳到日期」與「月曆」。月曆每天寫出完成了幾個習慣，點了就跳到那天。
 - 2026-12-25：「忘了按開始？」也能補記浮動事項，正在做任務時也能補。已經開始做別的事之後，也能補記起床時間。
 - 2026-12-13：「名詞」頁改名為「規則」，加上開始與結束、怎樣算完成、達標與次數的規則，在網頁上就查得到。
@@ -462,8 +465,9 @@ Momentum 只負責追蹤閱讀，不安排讀什麼。
 ## 對應到程式
 
 - 時間表：「設定」頁，存在 `data/settings.json` 的 `template`，預設值在 `src/config/schedule.ts` 的 `DEFAULT_TEMPLATE`。
-- 習慣與每週目標、調整與恢復的說明、回顧問題：`src/config/habits.ts`。  
-  分別是 `HABITS`、`ADJUST_NOTE`、`RECOVER_NOTE`、`REVIEW_QUESTIONS`。
+- 習慣與每週目標、調整與恢復的說明：`src/config/habits.ts`。  
+  分別是 `HABITS`、`ADJUST_NOTE`、`RECOVER_NOTE`。
+- 回顧問題：「設定」頁，存在 `data/settings.json` 的 `questions`，預設值在 `src/config/habits.ts` 的 `DEFAULT_QUESTIONS`。
 - 任務對應哪個習慣：`src/config/habits.ts` 的 `TYPE_HABIT`，依類型對應。
 - 調整時間表與恢復模式的邏輯：`src/lib/schedule.ts`、`src/lib/blocks.ts` 與 `src/lib/draft.ts`。
 - 哪些活動是浮動事項：每週範本裡 `mode` 是 `float` 的活動。

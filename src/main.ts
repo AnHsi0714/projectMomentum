@@ -626,8 +626,12 @@ main.addEventListener('input', e => {
     data.notes[dkey(state.selDate)] = t.value;
     save();
   } else if (t.dataset.q !== undefined) {
+    // 回答照問題 id 存；清空的回答拿掉，問題刪掉時才知道哪些題目還有回答要留著（見 settings-page.ts）
     const key = dkey(mondayOf(state.selDate));
-    (data.reviews[key] ??= {})[t.dataset.q] = t.value;
+    const week = (data.reviews[key] ??= {});
+    if (t.value.trim()) week[t.dataset.q] = t.value;
+    else delete week[t.dataset.q];
+    if (!Object.keys(week).length) delete data.reviews[key];
     save();
   } else if (state.draft && (t.dataset.f === 'label' || t.dataset.f === 'type')) {
     // 調整時間表的名稱與類型：只更新草稿，不存檔、不重畫，打字不會被打斷

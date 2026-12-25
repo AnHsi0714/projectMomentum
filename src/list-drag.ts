@@ -4,6 +4,8 @@
 
 interface ListDrag {
   pointerId: number;
+  /** 拖的是哪一份清單：[data-drag-list] 的值，例如 stages */
+  list: string;
   row: HTMLElement;
   rows: HTMLElement[];
   from: number;
@@ -38,7 +40,7 @@ function layout(d: ListDrag, dy: number): void {
   d.row.style.transform = `translateY(${dy}px)`;
 }
 
-function finish(drop: boolean, onDrop: (from: number, to: number) => void): void {
+function finish(drop: boolean, onDrop: OnDrop): void {
   const d = drag;
   if (!d) return;
   drag = null;
@@ -46,14 +48,17 @@ function finish(drop: boolean, onDrop: (from: number, to: number) => void): void
   d.row.parentElement?.classList.remove('is-sorting');
   d.row.classList.remove('is-dragging');
   d.rows.forEach(r => (r.style.transform = ''));
-  if (drop && d.to !== d.from) onDrop(d.from, d.to);
+  if (drop && d.to !== d.from) onDrop(d.from, d.to, d.list);
 }
+
+/** 放開時呼叫：原本第幾列、新的第幾列、哪一份清單（[data-drag-list] 的值） */
+type OnDrop = (from: number, to: number, list: string) => void;
 
 /**
  * root 裡按住 [data-drag-grip] 開始拖它所在的列（清單的直接子元素）。
- * 放開時 onDrop(原本第幾列, 新的第幾列)，兩者相同（沒移動）就不呼叫。
+ * 放開時 onDrop(原本第幾列, 新的第幾列, 清單)，前兩者相同（沒移動）就不呼叫。
  */
-export function initListDrag(root: HTMLElement, onDrop: (from: number, to: number) => void): void {
+export function initListDrag(root: HTMLElement, onDrop: OnDrop): void {
   root.addEventListener('pointerdown', e => {
     if (drag || (e.pointerType === 'mouse' && e.button !== 0)) return;
     const grip = (e.target as HTMLElement).closest<HTMLElement>('[data-drag-grip]');
@@ -73,6 +78,7 @@ export function initListDrag(root: HTMLElement, onDrop: (from: number, to: numbe
     const gap = parseFloat(getComputedStyle(list).rowGap) || 0;
     drag = {
       pointerId: e.pointerId,
+      list: list.dataset.dragList ?? '',
       row,
       rows,
       from,

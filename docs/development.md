@@ -39,7 +39,8 @@
 {
   "template": { "1": [{ "id": "wake", "label": "起床、盥洗、準備", "type": "wake", "mode": "clock", "start": "07:20", "minutes": 40 }, { "id": "dinner", "label": "晚餐", "type": "meal", "mode": "float", "minutes": 70, "stage": "evening" }] },
   "stages": [{ "id": "wake", "label": "起床" }, { "id": "brunch", "label": "早午餐" }, { "id": "evening", "label": "洗澡與晚餐" }],
-  "sleep": "23:30"
+  "sleep": "23:30",
+  "questions": [{ "id": "q1", "text": "本週完成了什麼？有沒有達成原定的目標？" }, { "id": "t5x2k9ab", "text": "舊的問題", "removed": true }]
 }
 ```
 
@@ -54,7 +55,7 @@
   "confirmed": { "2026-11-13": true },
   "recover": { "2026-11-13": 1080 },
   "notes": { "2026-11-13": "..." },
-  "reviews": { "2026-11-09": { "0": "..." } }
+  "reviews": { "2026-11-09": { "q1": "..." } }
 }
 ```
 
@@ -70,7 +71,11 @@
   - `id` 寫進資料後不再變，實際紀錄的 `ref` 靠它對應，同一天裡不能重複。
   - 某一天格式不對（缺欄位、id 重複、排到就寢之後），那一天整天改用預設範本。
   - 起床是類型 `wake` 的活動，固定的到了結束時間就算達標，浮動的按「起床」和 `start` 比。
-- `reviews` 的 key 是該週週一的日期。
+- `questions` 是每週回顧的問題，依畫面上的順序。沒有時用 `src/config/habits.ts` 的 `DEFAULT_QUESTIONS`（id 是 `q1` 到 `q6`）。
+  - `id` 建立後不變，回答照 id 存，所以改字、排順序不會對錯題目。
+  - `removed` 是刪掉、但還有回答的問題：設定頁不列，舊的週回顧照樣顯示當時的題目與回答。沒有回答的刪掉就直接拿掉。
+- `reviews` 的 key 是該週週一的日期，值是問題 id 對應的回答，空白的回答不存。
+  - 舊資料用問題序號（`"0"` 起），讀進來時換成預設問題的 id（`0` 是 `q1`）。
 - `schedules` 只存調整過的日子，內容是那一天完整的時間表，只有固定與任務。
   - 沒有紀錄的日子用 `template` 產生的原定時間表。
   - 任務之間可以有空白（自由時間、彈性時間）。
@@ -117,11 +122,11 @@ src/
   state.ts               目前檢視的日期與路由
   tour.ts                導覽：一步一步框出區塊並說明，按「導覽」從第一步開始
   strip-drag.ts          時間條上拖動任務：整塊移動與改長度，放開時重排
-  list-drag.ts           清單的拖曳排序：按住把手上下拖，放開才改順序（設定頁的先後階段）
+  list-drag.ts           清單的拖曳排序：按住把手上下拖，放開才改順序（設定頁的先後階段與回顧問題）
   types.ts               型別定義
   config/
     schedule.ts          預設的每週範本、就寢時間、每天的主題
-    habits.ts            習慣目標、調整與恢復的說明、回顧問題
+    habits.ts            習慣目標、調整與恢復的說明、預設的回顧問題
     terms.ts             「規則」頁：時段的種類、取捨順序、開始與結束、完成與次數的判斷規則
     tour.ts              每頁導覽的內容
     kinds.ts             時段類型對應到的視覺分類、圖例與類型選單名稱
@@ -182,13 +187,13 @@ src/
 - **改任務對應的習慣**：編輯 `src/config/habits.ts` 的 `TYPE_HABIT`，依類型對應。
 - **改習慣或每週目標**：編輯 `src/config/habits.ts` 的 `HABITS`。  
   `detail` 欄位是習慣的細項說明，目前畫面還沒有顯示。
-- **改回顧問題**：編輯 `REVIEW_QUESTIONS`。
+- **改回顧問題**：在「設定」頁改，存在 `data/settings.json` 的 `questions`。`habits.ts` 的 `DEFAULT_QUESTIONS` 只是第一次執行時的預設值。
 - **改名詞、取捨順序或規則頁的說明**：編輯 `src/config/terms.ts`。判斷規則改了，`docs/rules.md` 也要一起改。
 - **改說明文字**：畫面上只留當下要用到的一兩句，操作方法寫在 `src/config/tour.ts` 的導覽。  
   每一步用選擇器指向一個區塊，區塊不在畫面上就自動跳過。改了區塊的 id 或 class 要一起改。
 - **改顏色**：編輯 `src/styles/_tokens.scss`，改完跑 `npm run check:contrast`。
 - **改規則**：編輯 `docs/rules.md`。規則若影響程式要同步改：
-  - 每週目標、調整與恢復的說明、回顧問題：`habits.ts`
+  - 每週目標、調整與恢復的說明：`habits.ts`
   - 就寢時間：`schedule.ts` 的 `SLEEP_TIME`
   - 名詞、取捨順序與規則頁：`terms.ts`
 - **記待辦**：還沒完成的工作寫在根目錄的 `plan.md`，這份不提交（列在 `.gitignore`）。  

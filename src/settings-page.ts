@@ -1,10 +1,10 @@
 import { DAY_NAMES, DEFAULT_TEMPLATE } from './config/schedule';
 import { applySleepTime, parseTimeInput } from './lib/blocks';
 import {
-  addDraftStage, checkSettingsDraft, commitSettingsDraft, dayDraft, draftSleep, isSettingsDirty, moveDraftStage, pushUndo,
-  reassignStage, stageUsers, undo,
+  addDraftQuestion, addDraftStage, checkSettingsDraft, commitSettingsDraft, dayDraft, draftSleep, isSettingsDirty, moveDraftQuestion,
+  moveDraftStage, pushUndo, questionsToSave, reassignStage, stageUsers, undo,
 } from './lib/settings-draft';
-import { saveSettings, settings } from './lib/store';
+import { data, saveSettings, settings } from './lib/store';
 import {
   addRow, copyRowsFrom, moveTemplateRow, removeRow, replaceRows, resizeTemplateRow, setRepeat, setRow, sortRows, spanOf, stripRows, type ActRow,
 } from './lib/template-draft';
@@ -14,7 +14,7 @@ import { fmtTime } from './lib/time';
 import { currentRoute, state, type FoldKey } from './state';
 import { currentSettingsDraft, currentTemplateDraft, stripFrom } from './views/settings';
 
-// 設定頁的事件：選星期、改欄位、新增、刪除、還原、複製、先後階段、儲存與復原。main.ts 只負責呼叫 initSettingsPage。
+// 設定頁的事件：選星期、改欄位、新增、刪除、還原、複製、先後階段、回顧問題、儲存與復原。main.ts 只負責呼叫 initSettingsPage。
 // 所有改動先進整份設定的草稿（state.sdraft），按一次儲存全部寫進設定檔。每一步改動前記一份快照，可以復原。
 // 訊息都寫在貼在視窗底部的儲存列（#set-msg、#set-error），捲到哪裡都看得到。
 
@@ -36,6 +36,13 @@ export function leaveTemplateDraft(): boolean {
 }
 
 export const hasTemplateChanges = (): boolean => !!state.sdraft && isSettingsDirty(state.sdraft);
+
+/** 有回答的回顧問題 id（任何一週）。刪掉的問題有回答才留著，見 questionsToSave */
+const answeredIds = (): Set<string> =>
+  new Set(Object.values(data.reviews).flatMap(week => Object.keys(week).filter(id => week[id]?.trim())));
+
+/** 回答過這一題的有幾週 */
+const answeredWeeks = (id: string): number => Object.values(data.reviews).filter(week => week[id]?.trim()).length;
 
 /** 改動前呼叫：記下現在的樣子，之後可以復原 */
 const remember = () => pushUndo(currentSettingsDraft());
@@ -62,6 +69,7 @@ export function initSettingsPage(main: HTMLElement, { render, setMessage, focusS
     const dayBtn = t.closest<HTMLElement>('[data-set-day]');
     const act = t.closest<HTMLElement>('[data-set-act]');
     const stageAct = t.closest<HTMLElement>('[data-stage-act]');
+    const quesAct = t.closest<HTMLElement>('[data-ques-act]');
     const foldBtn = t.closest<HTMLElement>('[data-fold]');
     if (foldBtn) {
       // 標題按鈕還是同一個元素，重畫後焦點留在它上面
@@ -76,6 +84,7 @@ export function initSettingsPage(main: HTMLElement, { render, setMessage, focusS
       return at === undefined ? undefined : gotoRow(at);
     }
     if (stageAct) return handleStage(stageAct.dataset.stageAct!, Number(stageAct.dataset.k));
+    if (quesAct) return handleQuestion(quesAct.dataset.quesAct!, Number(quesAct.dataset.k));
     if (dayBtn) {
       // 換星期不會丟掉改到一半的內容，所以不用問
       const day = Number(dayBtn.dataset.setDay);
@@ -191,6 +200,7 @@ export function initSettingsPage(main: HTMLElement, { render, setMessage, focusS
     for (const [day, acts] of Object.entries(days)) settings.template[Number(day)] = acts;
     settings.stages = stages;
     settings.sleep = sleep;
+    settings.questions = questionsToSave(sd, settings.questions, answeredIds());
     applySleepTime(sleep);
     saveSettings();
     render();
@@ -240,7 +250,10 @@ export function initSettingsPage(main: HTMLElement, { render, setMessage, focusS
   main.addEventListener('focusin', e => {
     const t = e.target as HTMLElement;
     if (currentRoute() !== 'settings') return;
-    if (t.dataset.sf !== undefined || t.dataset.stageLabel !== undefined || t.dataset.stageOrder !== undefined || t.id === 'set-sleep') remember();
+    const d = t.dataset;
+    if (d.sf !== undefined || d.stageLabel !== undefined || d.stageOrder !== undefined || d.quesText !== undefined || d.quesOrder !== undefined || t.id === 'set-sleep') {
+      remember();
+    }
   });
 
   afterEdit = (id: string) => {
@@ -346,9 +359,69 @@ export function initSettingsPage(main: HTMLElement, { render, setMessage, focusS
     }
   }
 
-  // 拖曳把手排階段的順序，和順序選單做的事一樣
-  initListDrag(main, (from, to) => {
+  /** 回顧問題的新增與刪除。先進草稿，按儲存才生效；刪掉的問題有回答的話，舊的週回顧照樣看得到 */
+  function handleQuestion(act: string, k: number) {
+    const sd = currentSettingsDraft();
+    const list = sd.questions;
+    if (act === 'add') {
+      remember();
+      const q = addDraftQuestion(sd);
+      render();
+      say(`已新增第 ${list.length} 題，請把題目改成想問的問題。按儲存後才會生效。`);
+      focusId(`qu-${q.id}-text`);
+    } else if (act === 'delete') {
+      const q = list[k];
+      if (!q) return;
+      remember();
+      list.splice(k, 1);
+      render();
+      const weeks = answeredWeeks(q.id);
+      say(`已刪除第 ${k + 1} 題「${q.text}」${weeks ? `，回答過的 ${weeks} 週照樣看得到` : ''}。按儲存後才會生效，按「復原上一步」可以救回來。`);
+      // 同一個位置換成下一題；刪的是最後一題就放在前一題，都沒有了放在新增鈕
+      const next = list[Math.min(k, list.length - 1)];
+      if (!next || !focusId(`qu-${next.id}-text`)) focusStill(main.querySelector<HTMLElement>('[data-ques-act="add"]')!);
+    }
+  }
+
+  // 回顧問題的題目與順序：題目打完離開欄位才改（空白就退回原本的題目），順序選了就移動
+  main.addEventListener('change', e => {
+    const t = e.target as HTMLInputElement;
     if (currentRoute() !== 'settings' || !state.sdraft) return;
+    const list = state.sdraft.questions;
+    if (t.dataset.quesText !== undefined) {
+      const q = list[Number(t.dataset.quesText)];
+      if (!q) return;
+      const text = t.value.trim();
+      if (!text) {
+        t.value = q.text;
+        shake(t);
+        return fail('題目不能空白，已退回原本的題目。要拿掉這一題請按刪除。');
+      }
+      q.text = text;
+      render();
+    } else if (t.dataset.quesOrder !== undefined) {
+      const from = Number(t.dataset.quesOrder);
+      const q = list[from];
+      if (!q) return;
+      moveDraftQuestion(state.sdraft, from, Number(t.value));
+      render();
+      say(`「${q.text}」移到第 ${list.indexOf(q) + 1} 題。按儲存後才會生效。`);
+      focusId(`qu-${q.id}-order`);
+    }
+  });
+
+  // 拖曳把手排階段與回顧問題的順序，和順序選單做的事一樣
+  initListDrag(main, (from, to, which) => {
+    if (currentRoute() !== 'settings' || !state.sdraft) return;
+    if (which === 'questions') {
+      const q = state.sdraft.questions[from];
+      if (!q) return;
+      remember();
+      moveDraftQuestion(state.sdraft, from, to);
+      render();
+      say(`「${q.text}」移到第 ${state.sdraft.questions.indexOf(q) + 1} 題。按儲存後才會生效。`);
+      return;
+    }
     const stages = state.sdraft.stages;
     const s = stages[from];
     if (!s) return;

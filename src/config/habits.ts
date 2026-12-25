@@ -1,4 +1,4 @@
-import type { Block, BlockType, Habit } from "../types";
+import type { Block, BlockType, Habit, ReviewQuestion } from "../types";
 
 /**
  * 每個類型的活動完成時算哪個習慣。沒寫的類型（上課、通勤、吃飯等）不算任何習慣。
@@ -39,11 +39,15 @@ export const FIX_NOTE = "補上或修正這一天的紀錄。";
 export const RECOVER_NOTE =
   "狀況不好時勾選，取消當天還沒完成的運動。";
 
-export const REVIEW_QUESTIONS = [
-  "本週完成了什麼？有沒有達成原定的目標？",
-  "下週最重要的一件事是什麼？",
-  "哪些習慣做得到、哪些做不到？原因是什麼？",
-  "休息有沒有失去結束點？要調整什麼規則？",
-  "時間表哪個時段太滿或太鬆？",
-  "讀到哪本書的哪一章？有什麼值得記下的想法？",
+/**
+ * 預設的每週回顧問題。實際的在設定檔（settings.json 的 questions），在「設定」頁修改。
+ * id 照順序是 q1 到 q6：舊版的回答照序號（0 到 5）存，讀進來時換成這些 id，所以順序與 id 都不能改。
+ */
+export const DEFAULT_QUESTIONS: ReviewQuestion[] = [
+  { id: "q1", text: "本週完成了什麼？有沒有達成原定的目標？" },
+  { id: "q2", text: "下週最重要的一件事是什麼？" },
+  { id: "q3", text: "哪些習慣做得到、哪些做不到？原因是什麼？" },
+  { id: "q4", text: "休息有沒有失去結束點？要調整什麼規則？" },
+  { id: "q5", text: "時間表哪個時段太滿或太鬆？" },
+  { id: "q6", text: "讀到哪本書的哪一章？有什麼值得記下的想法？" },
 ];
