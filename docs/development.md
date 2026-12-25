@@ -45,7 +45,8 @@
   "questions": [{ "id": "q1", "text": "本週完成了什麼？有沒有達成原定的目標？" }, { "id": "t5x2k9ab", "text": "舊的問題", "removed": true }],
   "types": [{ "id": "deep", "label": "深度工作", "color": "yellow", "habit": "project" }, { "id": "t8f2m1qz", "label": "社團", "color": "purple", "removed": true }],
   "habits": [{ "id": "project", "name": "深度工作", "target": 4, "detail": "" }],
-  "colors": [{ "id": "c8k2m1qz", "light": "#8fd3e0", "dark": "#206573" }]
+  "colors": [{ "id": "c8k2m1qz", "light": "#8fd3e0", "dark": "#206573" }],
+  "presets": [{ "id": "t9a1b2cd", "name": "考試日", "acts": [{ "id": "exam", "label": "期末考", "type": "class", "mode": "clock", "start": "09:00", "minutes": 120 }] }]
 }
 ```
 
@@ -89,6 +90,12 @@
 - `questions` 是每週回顧的問題，依畫面上的順序。沒有時用 `src/config/habits.ts` 的 `DEFAULT_QUESTIONS`（id 是 `q1` 到 `q6`）。
   - `id` 建立後不變，回答照 id 存，所以改字、排順序不會對錯題目。
   - `removed` 是刪掉、但還有回答的問題：設定頁不列，舊的週回顧照樣顯示當時的題目與回答。沒有回答的刪掉就直接拿掉。
+- `presets` 是特殊日範本（例如考試日），新的在前面。`acts` 的格式和 `template` 的一天一樣，排在時間條上的要在一天結束前結束。
+  - 調整時間表時可以套用到那一天，或把那一天存成範本（馬上存進設定）。
+  - 「設定」頁新增時選從空白開始或複製某個星期的活動，之後和每週範本一樣用時間條與清單編輯（星期按鈕下面那排），不會動到任何星期。也能改名、刪除，或載入成某個星期的每週範本。
+  - 編輯中的草稿是 `TemplateDraft`，`preset` 是範本 id、`day` 是 -1；沒有自己的就寢時間與主題，任務最晚排到一天結束前 5 分鐘，套用到某一天時再照那天的就寢時間檢查。
+  - 存的是計畫，不是實際紀錄。從調整中的一天存時，做過的照實際時間，同一個任務分成好幾段的合成一段；浮動事項照那天星期幾的每週範本。
+  - 一個範本的格式不對只丟掉那一個。改一天的開始時，範本裡的活動結束會超過一天的結尾的話，不給改。程式在 `lib/presets.ts`。
 - `types` 是時段的類型，順序就是類型選單的順序。沒有時用 `src/config/kinds.ts` 的 `DEFAULT_TYPES`。
   - `id` 建立後不變，活動與紀錄的 `type` 照 id 存，所以改名稱、顏色不用改紀錄。內建的 id 是英文（`deep`、`wake`），新增的是亂數。
   - `color` 是 `kinds.ts` 的 `MARK_COLORS` 裡的一個（`none` 是不上色），或 `colors` 裡某個自訂色的 id。都不是的讀進來當成不上色。
@@ -169,6 +176,7 @@ src/
     habits.ts            每週完成次數
     kinds.ts             類型與習慣的查詢：名稱、螢光筆 class、對應的習慣（照設定檔），自訂色的 CSS
     color.ts             自訂螢光筆顏色的對比計算：調亮度到淺色、深色模式都合格
+    presets.ts           特殊日範本：從調整中的一天做成範本、檢查名稱、摘要
     store.ts             載入、儲存、舊資料轉換
     motion.ts            動態工具：是否減少動態、填錯時搖晃欄位
   components/            元件：傳入資料、回傳 lit-html 模板的函式

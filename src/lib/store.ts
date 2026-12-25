@@ -3,7 +3,7 @@ import { DEFAULT_TYPES } from '../config/kinds';
 import { DEFAULT_STAGES, DEFAULT_TEMPLATE } from '../config/schedule';
 import type { AppData, Block, Entry, Settings } from '../types';
 import {
-  applySleepTimes, blocksOf, isBlockType, isTime, legacyType, parseBlocks, parseColors, parseDayStart, parseHabits, parsePending, parseQuestions, parseSleepTimes, parseStages, parseThemes,
+  applySleepTimes, blocksOf, isBlockType, isTime, legacyType, parseBlocks, parseColors, parseDayStart, parseHabits, parsePending, parsePresets, parseQuestions, parseSleepTimes, parseStages, parseThemes,
   parseTemplate, parseTypes,
 } from './blocks';
 import { clockMin, parseKey, setDayStart, toMin } from './time';
@@ -25,6 +25,7 @@ export const settings: Settings = {
   stages: parseStages(DEFAULT_STAGES, DEFAULT_STAGES),
   sleep: parseSleepTimes(undefined),
   themes: parseThemes(undefined),
+  presets: [],
   questions: parseQuestions(DEFAULT_QUESTIONS, DEFAULT_QUESTIONS),
   habits: parseHabits(DEFAULT_HABITS, DEFAULT_HABITS),
   colors: [],
@@ -49,7 +50,7 @@ const setStatus = (s: SaveStatus) => { status = s; onStatus(s); };
  * 更早的版本把每週範本（template）也放在紀錄裡，讀進來時搬到設定。
  */
 type StoredData = Partial<AppData> & {
-  modes?: unknown; template?: unknown; stages?: unknown; sleep?: unknown; questions?: unknown; types?: unknown; habits?: unknown; colors?: unknown; dayStart?: unknown; themes?: unknown;
+  modes?: unknown; template?: unknown; stages?: unknown; sleep?: unknown; questions?: unknown; types?: unknown; habits?: unknown; colors?: unknown; dayStart?: unknown; themes?: unknown; presets?: unknown;
 };
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -95,6 +96,7 @@ function mergeSettings(src: Partial<Record<keyof Settings, unknown>>) {
   settings.sleep = parseSleepTimes(src.sleep);
   applySleepTimes(settings.sleep);
   settings.themes = parseThemes(src.themes);
+  settings.presets = parsePresets(src.presets);
   settings.template = parseTemplate(src.template, DEFAULT_TEMPLATE);
   settings.stages = parseStages(src.stages, DEFAULT_STAGES);
   settings.questions = parseQuestions(src.questions, DEFAULT_QUESTIONS);
@@ -138,6 +140,7 @@ function merge(src: StoredData) {
   delete rest.colors;
   delete rest.dayStart;
   delete rest.themes;
+  delete rest.presets;
   Object.assign(data, emptyData(), rest);
   data.reviews = parseReviews(data.reviews);
 
@@ -285,7 +288,7 @@ export function save(which: Store = 'data'): void {
 export const saveSettings = (): void => save('settings');
 
 /**
- * 備份檔是一個 JSON：紀錄加上設定（每週範本 template、先後階段 stages、就寢時間 sleep、每天的主題 themes、回顧問題 questions、
+ * 備份檔是一個 JSON：紀錄加上設定（每週範本 template、先後階段 stages、就寢時間 sleep、每天的主題 themes、特殊日範本 presets、回顧問題 questions、
  * 類型 types、習慣 habits、自訂顏色 colors、一天的分界點 dayStart），匯入時設定搬回設定檔
  */
 export function exportJson(): void {
@@ -302,7 +305,7 @@ export async function importJson(file: File): Promise<void> {
   if (!isRecord(parsed)) throw new Error('備份檔格式不正確');
   const src = parsed as StoredData;
   // 舊備份沒有的設定項目不動目前的設定
-  const keys = ['dayStart', 'template', 'stages', 'sleep', 'themes', 'questions', 'types', 'habits', 'colors'] as const;
+  const keys = ['dayStart', 'template', 'stages', 'sleep', 'themes', 'presets', 'questions', 'types', 'habits', 'colors'] as const;
   if (keys.some(k => src[k] !== undefined)) {
     mergeSettings(Object.fromEntries(keys.map(k => [k, src[k] ?? settings[k]])));
     save('settings');

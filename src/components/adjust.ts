@@ -2,8 +2,9 @@ import { html } from 'lit-html';
 import { ADJUST_NOTE, FIX_NOTE } from '../config/habits';
 import { LIFE_TYPES } from '../lib/blocks';
 import { activeTypes } from '../lib/kinds';
-import type { Float } from '../types';
-import { tourButton } from './view-head';
+import { PRESET_NAME_MAX } from '../lib/presets';
+import type { Float, Preset } from '../types';
+import { PLUS, tourButton } from './view-head';
 
 // 調整時間表的入口、操作說明與底部按鈕。按鈕的動作由 main.ts 依 data-act 處理。
 // 訊息區（.form-msg）不綁定內容，由 main.ts 直接寫入文字，每次重畫前清空。
@@ -59,10 +60,7 @@ export const insertForm = (defaultStart: string, floats: Float[]) => {
   </fieldset>`;
 };
 
-/**
- * 套用其他日期的時間表：選一個日期，把那天的計畫帶進這一天的草稿，按確認後才儲存。
- * 之後有自訂的範本時，也放在這裡讓這一天套用。
- */
+/** 套用其他日期的時間表：選一個日期，把那天的計畫帶進這一天的草稿，按確認後才儲存 */
 export const applyForm = () => html`<fieldset class="insert-form" id="apply-form">
     <legend>套用其他日期</legend>
     <p class="hint" id="apply-note">計畫換成那一天的，做過的保留。</p>
@@ -70,6 +68,29 @@ export const applyForm = () => html`<fieldset class="insert-form" id="apply-form
       <label class="field-label" for="apply-date">日期<input type="date" id="apply-date" aria-describedby="apply-note"></label>
     </div>
     <div class="actions"><button type="button" class="btn" data-act="apply-date">套用</button></div>
+  </fieldset>`;
+
+/**
+ * 特殊日範本：套用到這一天（只改草稿，按確認後才儲存），或把這一天現在的樣子存成範本（馬上存進設定，不用等確認）。
+ * 範本在「設定」頁改名、刪除、載入成某個星期的每週範本
+ */
+export const presetForm = (presets: Preset[]) => html`<fieldset class="insert-form" id="preset-form">
+    <legend>特殊日範本</legend>
+    <p class="hint" id="preset-note">考試日、出遊日這類特別的日子。只記計畫，不記做過的紀錄；改名與刪除在「設定」頁。</p>
+    ${presets.length
+      ? html`<div class="insert-fields">
+          <label class="field-label" for="apply-preset">範本<select id="apply-preset" aria-describedby="preset-note">
+            ${presets.map(p => html`<option value=${p.id}>${p.name}</option>`)}
+          </select></label>
+        </div>
+        <div class="actions"><button type="button" class="btn" data-act="apply-preset">套用範本</button></div>`
+      : html`<p class="hint">還沒有特殊日範本。</p>`}
+    <div class="insert-fields">
+      <label class="field-label" for="preset-name">範本名稱<input type="text" id="preset-name" maxlength=${PRESET_NAME_MAX} autocomplete="off"
+        placeholder="例如 考試日" aria-describedby="preset-save-note"></label>
+    </div>
+    <p class="hint" id="preset-save-note">照這一天現在的時間表存，浮動事項照這天星期幾的每週範本。存了馬上生效，不用等確認。</p>
+    <div class="actions"><button type="button" class="btn btn-add" data-act="save-preset">${PLUS}把這一天存成範本</button></div>
   </fieldset>`;
 
 /** 調整中，貼在視窗底部的確認與取消。有衝突時確認照樣可以按，按下去會說明原因並帶到衝突清單 */

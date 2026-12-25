@@ -1,7 +1,7 @@
 import { DAY_NAMES, DEFAULT_SLEEP_TIME, DEFAULT_TEMPLATE, DEFAULT_THEMES } from './config/schedule';
 import { applySleepTimes, parseTimeInput } from './lib/blocks';
 import {
-  addDraftColor, addDraftHabit, dayStartDirty, addDraftQuestion, addDraftStage, addDraftType, checkSettingsDraft, commitSettingsDraft, dayDraft, habitUsers,
+  addDraftColor, addDraftHabit, addDraftPreset, dayStartDirty, loadDraftPreset, addDraftQuestion, addDraftStage, addDraftType, checkSettingsDraft, commitSettingsDraft, dayDraft, habitUsers,
   isSettingsDirty, moveDraftHabit, moveDraftQuestion, moveDraftStage, pushUndo, questionsToSave, reassignStage, stageUsers, typesToSave,
   typeUsers, undo,
 } from './lib/settings-draft';
@@ -10,10 +10,12 @@ import {
   addRow, copyRowsFrom, draftSleepMin, moveTemplateRow, removeRow, replaceRows, resizeTemplateRow, setRepeat, setRow, sortRows, spanOf, stripRows, type ActRow,
 } from './lib/template-draft';
 import { initListDrag } from './list-drag';
+import { presetNameProblem } from './lib/presets';
+import type { Preset } from './types';
 import { reducedMotion, shake } from './lib/motion';
 import { clockMin, currentTime, dayEndMin, dayStartMin, fmtTime, logicalDay, setDayStart, toMin } from './lib/time';
 import { currentRoute, state, type FoldKey } from './state';
-import { currentSettingsDraft, currentTemplateDraft, stripFrom } from './views/settings';
+import { currentPreset, currentSettingsDraft, currentTemplateDraft, stripFrom } from './views/settings';
 
 // 設定頁的事件：選星期、改欄位、新增、刪除、還原、複製、先後階段、類型、習慣、回顧問題、儲存與復原。main.ts 只負責呼叫 initSettingsPage。
 // 所有改動先進整份設定的草稿（state.sdraft），按一次儲存全部寫進設定檔。每一步改動前記一份快照，可以復原。
@@ -52,9 +54,10 @@ const usedTypeIds = (): Set<string> =>
 
 /**
  * 換成新的分界點後會跨過分界點的紀錄（例如分界點改成 04:00 時 03:00–05:00 的一段）：結束會變成比開始早，讀進來時會被丟掉。
+ * 特殊日範本也一樣，活動結束超過一天的結尾就讀不進來。
  * 回傳第一筆的說明與總筆數，沒有就是 null。檢查完換回原本的分界點
  */
-function crossingRecords(start: string): { first: string; count: number } | null {
+function crossingRecords(start: string, presets: Preset[]): { first: string; count: number } | null {
   const prev = dayStartMin();
   setDayStart(clockMin(start));
   try {
@@ -70,6 +73,13 @@ function crossingRecords(start: string): { first: string; count: number } | null
     for (const [dk, list] of Object.entries(data.log)) check(dk, list);
     for (const [dk, list] of Object.entries(data.schedules)) check(dk, list);
     for (const [dk, list] of Object.entries(data.pending)) check(dk, list);
+    for (const p of presets) {
+      for (const a of p.acts) {
+        if (a.mode === 'float' || !a.start || toMin(a.start) + a.minutes <= dayEndMin()) continue;
+        count++;
+        first ||= `特殊日範本「${p.name}」的「${a.label}」${a.start} 起`;
+      }
+    }
     return count ? { first, count } : null;
   } finally {
     setDayStart(prev);
@@ -102,11 +112,13 @@ export function initSettingsPage(main: HTMLElement, { render, setMessage, focusS
     if (currentRoute() !== 'settings') return;
     const t = e.target as HTMLElement;
     const dayBtn = t.closest<HTMLElement>('[data-set-day]');
+    const presetBtn = t.closest<HTMLElement>('[data-set-preset]');
     const act = t.closest<HTMLElement>('[data-set-act]');
     const stageAct = t.closest<HTMLElement>('[data-stage-act]');
     const quesAct = t.closest<HTMLElement>('[data-ques-act]');
     const typeAct = t.closest<HTMLElement>('[data-type-act]');
     const habitAct = t.closest<HTMLElement>('[data-habit-act]');
+    const presetAct = t.closest<HTMLElement>('[data-preset-act]');
     const foldBtn = t.closest<HTMLElement>('[data-fold]');
     if (foldBtn) {
       // 標題按鈕還是同一個元素，重畫後焦點留在它上面
@@ -124,14 +136,24 @@ export function initSettingsPage(main: HTMLElement, { render, setMessage, focusS
     if (quesAct) return handleQuestion(quesAct.dataset.quesAct!, Number(quesAct.dataset.k));
     if (typeAct) return handleType(typeAct.dataset.typeAct!, Number(typeAct.dataset.k));
     if (habitAct) return handleHabit(habitAct.dataset.habitAct!, Number(habitAct.dataset.k));
+    if (presetAct) return handlePreset(presetAct.dataset.presetAct!, Number(presetAct.dataset.k));
     if (dayBtn) {
       // 換星期不會丟掉改到一半的內容，所以不用問
       const day = Number(dayBtn.dataset.setDay);
-      if (day === state.setDay) return;
+      if (day === state.setDay && !state.setPreset) return;
       state.setDay = day;
+      state.setPreset = null;
       state.copyFrom = null;
       render();
       focusStill(dayBtn);
+      return;
+    }
+    if (presetBtn) {
+      // 換到特殊日範本，和換星期一樣不會丟掉改到一半的內容
+      if (state.setPreset === presetBtn.dataset.setPreset) return;
+      state.setPreset = presetBtn.dataset.setPreset!;
+      render();
+      focusStill(presetBtn);
       return;
     }
     if (act) handleAct(act.dataset.setAct!, Number(act.dataset.i));
@@ -162,6 +184,7 @@ export function initSettingsPage(main: HTMLElement, { render, setMessage, focusS
         break;
       }
       case 'default':
+        if (d.preset) return;
         remember();
         replaceRows(d, DEFAULT_TEMPLATE[d.day]);
         d.sleep = DEFAULT_SLEEP_TIME;
@@ -197,7 +220,7 @@ export function initSettingsPage(main: HTMLElement, { render, setMessage, focusS
         save();
         break;
       case 'copy': {
-        const from = state.copyFrom ?? d.day;
+        const from = state.copyFrom ?? state.setDay;
         const days = state.copyTo.filter(day => day !== from);
         if (!days.length) return fail('請先勾選要複製到哪幾天。');
         const names = days.map(dayName).join('、');
@@ -228,17 +251,29 @@ export function initSettingsPage(main: HTMLElement, { render, setMessage, focusS
       focusBad('set-day-start');
       return;
     }
-    const crossing = !bad && dayStartDirty(sd) ? crossingRecords(parseTimeInput(sd.dayStart)!) : null;
+    const crossing = !bad && dayStartDirty(sd) ? crossingRecords(parseTimeInput(sd.dayStart)!, sd.presets) : null;
     if (crossing) {
       state.setOpen.day = true;
       render();
-      fail(`有 ${crossing.count} 筆紀錄跨過 ${parseTimeInput(sd.dayStart)}（例如 ${crossing.first}），換成這個時間會讀不到。請換一個時間。`);
+      fail(`有 ${crossing.count} 筆紀錄或特殊日範本的活動跨過 ${parseTimeInput(sd.dayStart)}（例如 ${crossing.first}），換成這個時間會讀不到。請換一個時間。`);
       focusBad('set-day-start');
+      return;
+    }
+    if (bad && 'preset' in bad) {
+      state.setOpen.template = true;
+      state.setPreset = bad.preset;
+      render();
+      const d = currentTemplateDraft();
+      const rows = new Set(d.problems.map(p => p.index)).size;
+      fail(`${because}特殊日範本「${currentPreset()?.name ?? ''}」有 ${rows} 個活動需要修正，原因已標在欄位下面。`);
+      const p = d.problems[0];
+      focusBad(`s${p.index}-${p.field}`);
       return;
     }
     if (bad?.sleep) {
       state.setOpen.template = true;
       state.setDay = bad.day;
+      state.setPreset = null;
       render();
       fail(`${because}${dayName(bad.day)}的${bad.sleep}`);
       focusBad('set-sleep');
@@ -247,6 +282,7 @@ export function initSettingsPage(main: HTMLElement, { render, setMessage, focusS
     if (bad) {
       state.setOpen.template = true;
       state.setDay = bad.day;
+      state.setPreset = null;
       render();
       const d = currentTemplateDraft();
       const rows = new Set(d.problems.map(p => p.index)).size;
@@ -257,7 +293,7 @@ export function initSettingsPage(main: HTMLElement, { render, setMessage, focusS
     }
     // 類型要在 commit 前算：commit 之後草稿就當成存好的樣子
     const types = typesToSave(sd, settings.types, usedTypeIds());
-    const { days, stages, sleep, themes, habits, colors, dayStart } = commitSettingsDraft(sd);
+    const { days, stages, sleep, themes, habits, colors, dayStart, presets } = commitSettingsDraft(sd);
     // 分界點先換：之後的就寢時間與今天是哪一天都照它算
     settings.dayStart = dayStart;
     setDayStart(clockMin(dayStart));
@@ -266,6 +302,7 @@ export function initSettingsPage(main: HTMLElement, { render, setMessage, focusS
     settings.stages = stages;
     settings.sleep = sleep;
     settings.themes = themes;
+    settings.presets = presets;
     settings.questions = questionsToSave(sd, settings.questions, answeredIds());
     settings.habits = habits;
     // 沒有類型在用的自訂色不留（包括刪掉、但紀錄還用到的類型）
@@ -342,7 +379,7 @@ export function initSettingsPage(main: HTMLElement, { render, setMessage, focusS
     const t = e.target as HTMLElement;
     if (currentRoute() !== 'settings') return;
     const d = t.dataset;
-    const keys = ['sf', 'stageLabel', 'stageOrder', 'quesText', 'quesOrder', 'typeLabel', 'typeColor', 'typeHabit', 'typePick', 'habitName', 'habitTarget', 'habitOrder'];
+    const keys = ['sf', 'stageLabel', 'stageOrder', 'quesText', 'quesOrder', 'typeLabel', 'typeColor', 'typeHabit', 'typePick', 'habitName', 'habitTarget', 'habitOrder', 'presetName'];
     if (keys.some(k => d[k] !== undefined) || t.id === 'set-sleep' || t.id === 'set-theme' || t.id === 'set-day-start') {
       remember();
     }
@@ -568,6 +605,67 @@ export function initSettingsPage(main: HTMLElement, { render, setMessage, focusS
       if (!next || !focusId(`hb-${next.id}-name`)) focusStill(main.querySelector<HTMLElement>('[data-habit-act="add"]')!);
     }
   }
+
+  /** 特殊日範本：把正在編輯的星期存成範本、載入到正在編輯的星期、刪除。都要按儲存才生效 */
+  function handlePreset(act: string, k: number) {
+    const sd = currentSettingsDraft();
+    const day = state.setDay;
+    if (act === 'add') {
+      const base = main.querySelector<HTMLSelectElement>('#preset-base')?.value ?? '';
+      remember();
+      const p = addDraftPreset(sd, base === '' ? null : Number(base), settings.template);
+      // 新增完直接在上面的時間條編輯它
+      state.setPreset = p.id;
+      state.setOpen.template = true;
+      render();
+      say(`已新增特殊日範本「${p.name}」${base === '' ? '' : `，活動先照週${DAY_NAMES[Number(base)]}複製一份`}。上面的時間條換成編輯它，名稱可以在這裡改。按儲存後才會生效。`);
+      focusId(`ps-${p.id}-name`);
+      return;
+    }
+    const p = sd.presets[k];
+    if (!p) return;
+    if (act === 'edit') {
+      state.setPreset = p.id;
+      state.setOpen.template = true;
+      render();
+      say(`上面的時間條換成編輯特殊日範本「${p.name}」。`);
+      focusStill(main.querySelector<HTMLElement>(`[data-set-preset="${p.id}"]`)!);
+    } else if (act === 'load') {
+      if (!confirm(`${dayName(day)}原本的活動會換成特殊日範本「${p.name}」的（就寢時間與主題不變，按儲存後才生效）。確定要載入嗎？`)) return;
+      remember();
+      loadDraftPreset(sd, day, settings.template, p);
+      // 載入後換到那個星期，看得到結果
+      state.setPreset = null;
+      render();
+      say(`已把特殊日範本「${p.name}」載入到${dayName(day)}，按儲存後才會生效。`);
+    } else if (act === 'delete') {
+      remember();
+      sd.presets.splice(k, 1);
+      if (state.setPreset === p.id) state.setPreset = null;
+      render();
+      say(`已刪除特殊日範本「${p.name}」。按儲存後才會生效，按「復原上一步」可以救回來。`);
+      const next = sd.presets[Math.min(k, sd.presets.length - 1)];
+      if (!next || !focusId(`ps-${next.id}-name`)) focusStill(main.querySelector<HTMLElement>('[data-preset-act="add"]')!);
+    }
+  }
+
+  // 範本的名稱：打完離開欄位才改，空白或同名就退回原本的名稱
+  main.addEventListener('change', e => {
+    const t = e.target as HTMLInputElement;
+    if (currentRoute() !== 'settings' || !state.sdraft || t.dataset.presetName === undefined) return;
+    const list = state.sdraft.presets;
+    const p = list[Number(t.dataset.presetName)];
+    if (!p) return;
+    const name = t.value.trim();
+    const reason = presetNameProblem(list, name, p);
+    if (reason) {
+      t.value = p.name;
+      shake(t);
+      return fail(`${reason}，已退回原本的名稱。`);
+    }
+    p.name = name;
+    render();
+  });
 
   // 類型的名稱、底色與習慣：名稱打完離開欄位才改（空白或和別的類型同名就退回原本的名稱），選單選了就改
   main.addEventListener('change', e => {

@@ -8,15 +8,16 @@ import { sleepRange, TARGET_RANGE, THEME_MAX } from '../lib/blocks';
 import { colorName, markClass, typeLabel } from '../lib/kinds';
 import { dayEndMin, dayStartMin, fmtTime, currentTime, dkey, isNextDay, logicalDay } from '../lib/time';
 import { timeStrip, type StripSeg } from '../components/time-strip';
-import { viewHead } from '../components/view-head';
+import { PLUS, viewHead } from '../components/view-head';
+import { PRESET_NAME_MAX, presetSummary } from '../lib/presets';
 import { isAdjusted } from '../lib/schedule';
 import {
-  dayDraft, dirtyDays, dirtyNames, habitUsers, isSettingsDirty, stageLabels, startSettingsDraft, typeLabels, type SettingsDraft,
+  dayDraft, dirtyDays, dirtyNames, dirtyPresets, habitUsers, isSettingsDirty, presetDraft, stageLabels, startSettingsDraft, typeLabels, type SettingsDraft,
 } from '../lib/settings-draft';
 import { settings } from '../lib/store';
 import { draftSleepMin, isSleepDirty, isThemeDirty, liveOverlaps, spanOf, stripRows, type ActRow, type RowField, type RowProblem, type TemplateDraft } from '../lib/template-draft';
 import { state, type FoldKey } from '../state';
-import type { Block, BlockType, CustomColor, Habit, Mode, ReviewQuestion, Stage, TypeDef } from '../types';
+import type { Block, BlockType, CustomColor, Habit, Mode, Preset, ReviewQuestion, Stage, TypeDef } from '../types';
 
 // 設定頁：編輯就寢時間、每週範本、先後階段、類型、習慣與回顧問題。所有改動都在 state.sdraft（整份設定的草稿），按一次儲存全部寫進設定檔，
 // 切換星期不會丟掉改到一半的內容。
@@ -35,8 +36,20 @@ export const currentSettingsDraft = (): SettingsDraft => (state.sdraft ??= start
 /** 用到這個類型的活動（看草稿） */
 const typeUsersOf = (sd: SettingsDraft, id: string) => typeLabels(sd, settings.template, id);
 
-/** 目前選的那一天的草稿 */
-export const currentTemplateDraft = (): TemplateDraft => dayDraft(currentSettingsDraft(), state.setDay, settings.template);
+/** 正在編輯的特殊日範本；沒有在編輯（或已經刪掉、取消變更後不見了）是 undefined */
+export function currentPreset(): Preset | undefined {
+  if (!state.setPreset) return undefined;
+  const p = currentSettingsDraft().presets.find(x => x.id === state.setPreset);
+  if (!p) state.setPreset = null;
+  return p;
+}
+
+/** 目前在編輯的草稿：選了特殊日範本就是它，不然是選的那個星期 */
+export function currentTemplateDraft(): TemplateDraft {
+  const sd = currentSettingsDraft();
+  const p = currentPreset();
+  return p ? presetDraft(sd, p) : dayDraft(sd, state.setDay, settings.template);
+}
 
 const nameOf = (r: ActRow) => r.label.trim() || '未命名';
 
@@ -179,7 +192,6 @@ function questionRow(q: ReviewQuestion, k: number, n: number): TemplateResult {
 }
 
 /** 新增鈕前面的「+」：新增的按鈕一律放在清單上方，不用捲到最下面才找得到 */
-const PLUS = html`<span class="add-mark" aria-hidden="true">+</span>`;
 
 /**
  * 底色的選擇：一排色塊（單選鈕），畫面上只看到顏色，名稱給閱讀器與滑鼠提示。
@@ -242,16 +254,40 @@ function habitRow(h: Habit, k: number, n: number, users: string[]): TemplateResu
   </li>`;
 }
 
+/** 特殊日範本的一列：名稱、編輯活動、載入到最後選的星期、刪除，下面是內容摘要 */
+function presetRow(p: Preset, k: number, dayName: string, dirty: boolean): TemplateResult {
+  return html`<li class="stage-row preset-row">
+    <label class="field-label" for="ps-${p.id}-name">名稱<input type="text" id="ps-${p.id}-name" data-preset-name=${k}
+      maxlength=${PRESET_NAME_MAX} autocomplete="off" .value=${live(p.name)} aria-describedby="ps-${p.id}-sum"></label>
+    <button type="button" class="btn" data-preset-act="edit" data-k=${k}>編輯活動<span class="sr-only">：「${p.name}」</span></button>
+    <button type="button" class="btn" data-preset-act="load" data-k=${k}>載入到${dayName}<span class="sr-only">：「${p.name}」</span></button>
+    <button type="button" class="btn" data-preset-act="delete" data-k=${k}>刪除<span class="sr-only">特殊日範本「${p.name}」</span></button>
+    <p class="hint stage-users" id="ps-${p.id}-sum">${dirty ? '活動有未儲存的修改。' : presetSummary(p)}</p>
+  </li>`;
+}
+
 /** 星期按鈕：有沒儲存變更的那天加一個點，閱讀器唸「未儲存」 */
-function dayButtons(sd: SettingsDraft, cur: number): TemplateResult {
+const DIRTY_MARK = html`<span class="dirty-dot" aria-hidden="true">•</span><span class="sr-only">（未儲存）</span>`;
+
+/**
+ * 星期按鈕，後面接著特殊日範本的按鈕：選了哪個就在下面編輯它。有沒儲存變更的加一個點，閱讀器唸「未儲存」。
+ * cur 是選的星期，preset 是選的特殊日範本 id（選了範本時星期都不按下）
+ */
+function dayButtons(sd: SettingsDraft, cur: number, preset: string | undefined): TemplateResult {
   const dirty = new Set(dirtyDays(sd));
+  const dirtyP = new Set(dirtyPresets(sd).map(p => p.id));
   return html`<div class="set-days" role="group" aria-label="選擇星期">
     ${WEEK_ORDER.map(
-      day => html`<button type="button" class="btn" data-set-day=${day} aria-pressed=${day === cur ? 'true' : 'false'}>週${DAY_NAMES[day]}${dirty.has(day)
-          ? html`<span class="dirty-dot" aria-hidden="true">•</span><span class="sr-only">（未儲存）</span>`
-          : ''}</button>`,
+      day => html`<button type="button" class="btn" data-set-day=${day} aria-pressed=${!preset && day === cur ? 'true' : 'false'}>週${DAY_NAMES[day]}${dirty.has(day) ? DIRTY_MARK : ''}</button>`,
     )}
-  </div>`;
+  </div>
+  ${sd.presets.length
+    ? html`<div class="set-days set-presets" role="group" aria-label="選擇特殊日範本">
+        ${sd.presets.map(
+          p => html`<button type="button" class="btn" data-set-preset=${p.id} aria-pressed=${p.id === preset ? 'true' : 'false'}>${p.name}${dirtyP.has(p.id) ? DIRTY_MARK : ''}</button>`,
+        )}
+      </div>`
+    : ''}`;
 }
 
 /**
@@ -272,8 +308,12 @@ export function renderSettings(): TemplateResult {
   const d = currentTemplateDraft();
   const sleep = draftSleepMin(d);
   const overlaps = liveOverlaps(d.rows);
-  const from = state.copyFrom ?? d.day;
-  const dayName = `週${DAY_NAMES[d.day]}`;
+  const from = state.copyFrom ?? state.setDay;
+  const preset = currentPreset();
+  // 正在編輯的是哪一個：星期寫「週一」，特殊日範本寫「「考試日」」
+  const dayName = preset ? `「${preset.name}」` : `週${DAY_NAMES[d.day]}`;
+  // 載入特殊日範本時載入到哪個星期：最後選的那個
+  const loadDay = `週${DAY_NAMES[state.setDay]}`;
   const unsaved = dirtyNames(sd);
   const today = logicalDay(currentTime());
   // 今天沒調整過、而且改了今天那個星期：儲存後今天的時間表會跟著變，先寫出來
@@ -288,14 +328,16 @@ export function renderSettings(): TemplateResult {
             placeholder="例如 0400" maxlength="5" .value=${live(sd.dayStart)} aria-describedby="day-start-note"></label>
         </div>`)}
 
-      ${fold('template', `每週範本：${dayName}`, html`
+      ${fold('template', preset ? `特殊日範本：${preset.name}` : `每週範本：${dayName}`, html`
         <p class="hint" id="set-modes"><strong>固定</strong>照時鐘走，<strong>任務</strong>按了才開始，<strong>浮動事項</strong>不排時間、要做時再按。</p>
         <p class="hint" id="set-strip-help">拖動改時間，拖右邊緣改長度，點一下改內容。<span class="sr-only">${STRIP_KEYS}按 Enter 修改內容。</span></p>
         <div class="set-sticky">
-          ${dayButtons(sd, d.day)}
+          ${dayButtons(sd, state.setDay, preset?.id)}
           ${templateStrip(d, overlaps, sleep, sd.types)}
         </div>
-        <div class="set-sleep">
+        ${preset
+          ? html`<p class="hint set-sleep" id="preset-day-note">特殊日範本沒有自己的就寢時間與主題，套用到哪一天就照那天的；任務最晚可以排到 ${sleepRange()[1]}${isNextDay(sleepRange()[1]) ? '（隔天）' : ''}。改這裡不會影響任何星期。</p>`
+          : html`<div class="set-sleep">
           <label class="field-label" for="set-sleep">${dayName}的就寢時間<input type="text" id="set-sleep" inputmode="numeric" autocomplete="off"
             placeholder="例如 2330" maxlength="5" .value=${live(d.sleep)} aria-describedby="sleep-note"></label>
           <p class="hint" id="sleep-note">這一天的任務都不能排到這之後。24 小時制，${sleepRange()[0]} 到 ${sleepRange()[1]}${isNextDay(sleepRange()[1]) ? '（隔天）' : ''}。複製到其他天時一起複製。${isSleepDirty(d) ? html`<span class="sr-only">（未儲存）</span>` : ''}</p>
@@ -304,14 +346,16 @@ export function renderSettings(): TemplateResult {
           <label class="field-label" for="set-theme">${dayName}的主題<input type="text" id="set-theme" autocomplete="off"
             placeholder="例如 課業與運動日" maxlength=${THEME_MAX} .value=${live(d.theme)} aria-describedby="theme-note"></label>
           <p class="hint" id="theme-note">一句話說明這天的重點，顯示在「今天」頁的日期下面，可以空白。${isThemeDirty(d) ? html`<span class="sr-only">（未儲存）</span>` : ''}</p>
-        </div>
+        </div>`}
         <div class="add-bar"><button type="button" class="btn btn-add" data-set-act="add">${PLUS}新增活動</button></div>
         ${d.rows.length
           ? html`<ol class="act-list" role="list">${d.rows.map((r, i) => actRow(r, i, d, overlaps, sd.stages, sd.types))}</ol>`
-          : html`<p class="hint">這一天沒有活動。</p>`}
-        <div class="actions">
-          <button type="button" class="btn" data-set-act="default">${dayName}還原成預設</button>
-        </div>`)}
+          : html`<p class="hint">${preset ? '這個特殊日範本還沒有活動。' : '這一天沒有活動。'}</p>`}
+        ${preset
+          ? ''
+          : html`<div class="actions">
+              <button type="button" class="btn" data-set-act="default">${dayName}還原成預設</button>
+            </div>`}`)}
 
       ${fold('copy', '複製到其他天', html`
         <fieldset class="insert-form">
@@ -331,6 +375,22 @@ export function renderSettings(): TemplateResult {
           </div>
           <div class="actions"><button type="button" class="btn" data-set-act="copy" aria-describedby="copy-note">複製</button></div>
         </fieldset>`)}
+
+      ${fold('presets', '特殊日範本', html`
+        <p class="hint" id="preset-note">考試日、出遊日這類和平常不一樣的日子，排好一次存起來，之後在「今天」頁調整時間表時套用到那一天，或在這裡載入成某個星期的每週範本。
+          活動和每週範本一樣，用時間條與清單編輯，不會動到任何星期。只記活動，不含就寢時間與主題。</p>
+        <div class="add-bar preset-add">
+          <label class="field-label" for="preset-base">從哪裡開始<select id="preset-base" aria-describedby="preset-note">
+            <option value="">空白</option>
+            ${WEEK_ORDER.map(day => html`<option value=${day}>複製週${DAY_NAMES[day]}的活動</option>`)}
+          </select></label>
+          <button type="button" class="btn btn-add" data-preset-act="add">${PLUS}新增特殊日範本</button>
+        </div>
+        ${sd.presets.length
+          ? html`<ul class="stage-list" role="list" aria-describedby="preset-note">
+              ${sd.presets.map((p, k) => presetRow(p, k, loadDay, dirtyPresets(sd).includes(p)))}
+            </ul>`
+          : html`<p class="hint">還沒有特殊日範本。</p>`}`)}
 
       ${fold('stages', '浮動事項的先後階段', html`
         <p class="hint" id="stage-note">做了後面階段的事，前面階段的按鈕就收起來。拖左邊的把手可以排順序，新的階段接在最後。</p>

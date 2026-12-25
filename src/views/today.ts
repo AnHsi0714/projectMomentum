@@ -1,6 +1,6 @@
 import { html, type TemplateResult } from 'lit-html';
 import { live } from 'lit-html/directives/live.js';
-import { adjustBar, adjustEntry, adjustHint, applyForm, insertForm } from '../components/adjust';
+import { adjustBar, adjustEntry, adjustHint, applyForm, insertForm, presetForm } from '../components/adjust';
 import { dayChips } from '../components/day-chips';
 import { dayStrip } from '../components/day-strip';
 import { habitList } from '../components/habit-list';
@@ -13,7 +13,7 @@ import { RECOVER_NOTE } from '../config/habits';
 import { DAY_NAMES } from '../config/schedule';
 import { settle } from '../lib/log';
 import { blocksFor, floatsFor, isConfirmed, isRecovering, pendingFor, themeFor } from '../lib/schedule';
-import { data } from '../lib/store';
+import { data, settings } from '../lib/store';
 import { sleepOn } from '../lib/blocks';
 import { currentTime, dkey, elapsedMinutes, fmtMD, fmtTime, isToday, todayKey, toMin, weekDates } from '../lib/time';
 import { state } from '../state';
@@ -65,7 +65,7 @@ export function renderToday(): TemplateResult {
         ${draft ? insertForm(defaultStart, floats) : ''}
         ${timeline(dk, blocks, now, draft)}
         ${pendingList(draft ? draft.pending : pendingFor(dk), !!draft)}
-        ${draft ? html`${applyForm()}${adjustBar()}` : ''}
+        ${draft ? html`${applyForm()}${presetForm(settings.presets)}${adjustBar()}` : ''}
       </section>
       <div class="stack">
         ${showRecover

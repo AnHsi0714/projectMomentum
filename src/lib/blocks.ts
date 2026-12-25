@@ -1,6 +1,6 @@
 import { MARK_COLORS } from '../config/kinds';
 import { ANY_STAGE, DEFAULT_SLEEP_TIME, DEFAULT_STAGES, DEFAULT_THEMES } from '../config/schedule';
-import type { Activity, Block, BlockType, CustomColor, Float, Habit, ReviewQuestion, Stage, TypeDef, WeekTemplate } from '../types';
+import type { Activity, Block, BlockType, CustomColor, Float, Habit, Preset, ReviewQuestion, Stage, TypeDef, WeekTemplate } from '../types';
 import { fitMark, isHex } from './color';
 import { dayEndMin, dayStartMin, fmtTime, parseKey, toMin } from './time';
 
@@ -258,6 +258,23 @@ export function parseQuestions(raw: unknown, fallback: ReviewQuestion[]): Review
   });
   const ok = list.every(q => q !== null) && new Set(list.map(q => q!.id)).size === list.length;
   return ok ? (list as ReviewQuestion[]) : copy();
+}
+
+/**
+ * 讀取特殊日範本。活動的格式照每週範本（排在時間條上的要在一天結束前結束）；
+ * 一個範本有活動不對、名稱空白或 id 重複就丟掉那一個，其他照樣留著
+ */
+export function parsePresets(raw: unknown): Preset[] {
+  if (!Array.isArray(raw)) return [];
+  const out: Preset[] = [];
+  for (const p of raw) {
+    if (!isRecord(p) || typeof p.id !== 'string' || !p.id || typeof p.name !== 'string' || !p.name.trim() || !Array.isArray(p.acts)) continue;
+    if (out.some(o => o.id === p.id)) continue;
+    const acts = p.acts.map(a => parseActivity(a, dayEndMin()));
+    if (!acts.every((a): a is Activity => a !== null) || new Set(acts.map(a => a.id)).size !== acts.length) continue;
+    out.push({ id: p.id, name: p.name.trim(), acts });
+  }
+  return out;
 }
 
 /**

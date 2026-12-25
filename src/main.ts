@@ -2,7 +2,7 @@ import './styles/main.scss';
 import { render as paint, type TemplateResult } from 'lit-html';
 import { DAY_NAMES } from './config/schedule';
 import { initStripDrag, isStripDragging } from './strip-drag';
-import { parseTimeInput, sleepOn, STEP_MIN } from './lib/blocks';
+import { blocksOf, parseTimeInput, sleepOn, STEP_MIN } from './lib/blocks';
 import {
   applyPlan, confirmDraft, draftConflicts, dropPending, insertRow, isDirty, moveRow, parkRow, removeRow, resetRows, resizeRow, restorePending,
   setField, sortDraft, startDraft, toggleDone, toggleLock, type Draft, type Result,
@@ -13,8 +13,10 @@ import {
 } from './lib/log';
 import { isKnownType, syncMarkStyles } from './lib/kinds';
 import { reducedMotion, shake } from './lib/motion';
-import { blocksFor, floatsFor, setRecover } from './lib/schedule';
-import { data, exportJson, importJson, load, save, settings, setStatusListener, type SaveStatus } from './lib/store';
+import { blocksFor, floatsFor, setRecover, templateFor } from './lib/schedule';
+import { addPreset, presetActsFromDay, presetNameProblem } from './lib/presets';
+import { addSavedPreset } from './lib/settings-draft';
+import { data, exportJson, importJson, load, save, saveSettings, settings, setStatusListener, type SaveStatus } from './lib/store';
 import { addDays, currentTime, dkey, elapsedMinutes, fmtDur, fmtMD, fmtTime, isDone, isToday, logicalDay, mondayOf, pad, parseKey, todayKey, toMin } from './lib/time';
 import { currentRoute, isRouteHash, state, type ViewId } from './state';
 import { calMonth } from './components/month-cal';
@@ -441,6 +443,36 @@ function handleAction(act: string, index?: number, k?: number) {
     // 排回後焦點到那個任務的名稱；刪除或排不回時留在暫待區，暫待區空了就到插入鈕
     if (r.ok && act === 'restore' && r.index !== undefined) focusField(r.index, 'label');
     else focusPending(act, k) || focusPending('restore', 0) || focusButton('insert');
+  } else if (act === 'apply-preset') {
+    const select = main.querySelector<HTMLSelectElement>('#apply-preset')!;
+    const p = settings.presets.find(x => x.id === select.value);
+    if (!p) return setMessage('adjust-msg', '找不到這個特殊日範本，請重新選一次。', true);
+    applyPlan(d, blocksOf(p.acts), now);
+    render();
+    setMessage('adjust-msg', `已套用特殊日範本「${p.name}」，做過的保留。按確認後才會儲存。`);
+    announceConflicts();
+    focusStill(main.querySelector<HTMLElement>('#apply-preset')!);
+  } else if (act === 'save-preset') {
+    const input = main.querySelector<HTMLInputElement>('#preset-name')!;
+    const fail = (text: string) => {
+      setMessage('adjust-msg', text, true);
+      focusStill(input);
+      shake(input);
+    };
+    const name = input.value.trim();
+    const reason = presetNameProblem(settings.presets, name);
+    if (reason) return fail(`${reason}。`);
+    if (draftConflicts(d).length) return fail('時間表上還有重疊的任務，先解開再存成特殊日範本。');
+    const acts = presetActsFromDay(d.blocks, templateFor(sel.getDay()));
+    if (typeof acts === 'string') return fail(acts);
+    const p = addPreset(settings.presets, name, acts);
+    // 設定頁有沒儲存的草稿時也放進去，儲存設定時才不會把它蓋掉
+    if (state.sdraft) addSavedPreset(state.sdraft, p);
+    saveSettings();
+    input.value = '';
+    render();
+    setMessage('adjust-msg', `已把這一天存成特殊日範本「${name}」。之後調整別天時可以套用，也能在「設定」頁載入成某個星期的每週範本。`);
+    focusStill(main.querySelector<HTMLElement>('[data-act="save-preset"]')!);
   } else if (act === 'apply-date') {
     const input = main.querySelector<HTMLInputElement>('#apply-date')!;
     const fail = (text: string) => {

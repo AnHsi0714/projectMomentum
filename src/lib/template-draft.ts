@@ -1,7 +1,7 @@
 import type { Activity, BlockType, Mode } from '../types';
 import { ANY_STAGE } from '../config/schedule';
 import { isSleepTime, newId, parseTimeInput, sleepRange, STEP_MIN } from './blocks';
-import { fmtTime, toMin } from './time';
+import { dayEndMin, fmtTime, toMin } from './time';
 
 // 設定頁編輯每週範本時的草稿與檢查。只放純運算，不碰儲存，方便單獨測試。
 // 草稿是某一天的活動清單，欄位照使用者輸入的文字留著，按儲存時才檢查、轉成 Activity。
@@ -24,7 +24,10 @@ export interface ActRow {
 }
 
 export interface TemplateDraft {
+  /** 每週範本的星期（0=日）。特殊日範本的草稿是 -1 */
   day: number;
+  /** 特殊日範本的草稿：範本的 id。沒有就是每週範本的某一天 */
+  preset?: string;
   rows: ActRow[];
   /** 這一天的就寢時間欄位的文字，儲存時才檢查 */
   sleep: string;
@@ -67,6 +70,14 @@ export function startTemplateDraft(day: number, acts: Activity[], sleep: string,
 }
 
 /** 就寢時間改了沒（2330 和 23:30 算一樣） */
+/**
+ * 開始編輯某個特殊日範本。範本沒有自己的就寢時間與主題，套用到哪一天就照那天的，
+ * 所以兩個欄位留空、不會變；時間條最晚畫到一天的最後（見 draftSleepMin）
+ */
+export function startPresetDraft(id: string, acts: Activity[]): TemplateDraft {
+  return { ...startTemplateDraft(-1, acts, '', ''), preset: id };
+}
+
 export const isSleepDirty = (d: TemplateDraft): boolean => (parseTimeInput(d.sleep) ?? d.sleep) !== d.origSleep;
 
 /** 主題改了沒（前後的空白不算） */
@@ -76,12 +87,15 @@ export const isTemplateDirty = (d: TemplateDraft): boolean => snapshot(d.rows) !
 
 /** 草稿裡的就寢時間（分鐘）：格式不對或不在範圍內時，先照存過的算，儲存時才擋 */
 export function draftSleepMin(d: TemplateDraft): number {
+  // 特殊日範本照最晚能設的就寢時間，套用到某一天時再照那天的就寢時間檢查
+  if (d.preset) return dayEndMin() - STEP_MIN;
   const t = parseTimeInput(d.sleep);
   return toMin(t && isSleepTime(t) ? t : d.origSleep);
 }
 
 /** 就寢時間欄位有問題時的訊息，沒問題是 null */
 export function sleepProblem(d: TemplateDraft): string | null {
+  if (d.preset) return null;
   const t = parseTimeInput(d.sleep);
   const [lo, hi] = sleepRange();
   return t && isSleepTime(t) ? null : `就寢時間請用 24 小時制，在 ${lo} 到 ${hi} 之間，例如 2330 或 23:30。`;
@@ -313,6 +327,12 @@ export function commitTemplateDraft(d: TemplateDraft): Activity[] {
   d.sleep = d.origSleep = parseTimeInput(d.sleep) ?? d.sleep;
   d.theme = d.origTheme = d.theme.trim();
   return acts;
+}
+
+/** 只複製活動（例如特殊日範本與星期之間），就寢時間與主題不動，還沒儲存 */
+export function copyActsFrom(d: TemplateDraft, src: TemplateDraft): void {
+  d.rows = src.rows.map(r => ({ ...r }));
+  d.problems = [];
 }
 
 /** 把另一天的活動（草稿裡的內容）複製過來，還沒儲存 */

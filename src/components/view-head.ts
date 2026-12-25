@@ -1,6 +1,9 @@
 import { html, type TemplateResult } from 'lit-html';
 import type { TourId } from '../config/tour';
 
+/** 新增功能的按鈕前面的「+」，閱讀器不唸（按鈕文字已經說了是新增） */
+export const PLUS = html`<span class="add-mark" aria-hidden="true">+</span>`;
+
 /** 開始導覽的按鈕，內容見 config/tour.ts。按下去由 main.ts 依 data-tour 處理 */
 export const tourButton = (tour: TourId) =>
   html`<button type="button" class="btn tour-btn" data-tour=${tour} aria-haspopup="dialog">導覽<span class="sr-only">：這一頁怎麼用</span></button>`;

@@ -2,8 +2,8 @@ import type { Draft } from './lib/draft';
 import type { DaySnapshot } from './lib/log';
 import type { SettingsDraft } from './lib/settings-draft';
 
-/** 設定頁可以收合的節：一天的開始、每週範本（含每天的就寢時間）、複製到其他天、浮動事項的先後階段、類型、習慣、回顧問題 */
-export type FoldKey = 'day' | 'template' | 'copy' | 'stages' | 'types' | 'habits' | 'questions';
+/** 設定頁可以收合的節：一天的開始、每週範本（含每天的就寢時間）、複製到其他天、特殊日範本、浮動事項的先後階段、類型、習慣、回顧問題 */
+export type FoldKey = 'day' | 'template' | 'copy' | 'presets' | 'stages' | 'types' | 'habits' | 'questions';
 
 export type ViewId = 'today' | 'week' | 'review' | 'terms' | 'settings';
 
@@ -32,6 +32,8 @@ export const state: {
   setOpen: Record<FoldKey, boolean>;
   /** 設定頁正在編輯星期幾的範本（0=日） */
   setDay: number;
+  /** 設定頁正在編輯的特殊日範本 id；null 是在編輯 setDay 那個星期 */
+  setPreset: string | null;
   /** 設定頁整份設定的草稿（每一天的活動與先後階段），按儲存才寫進設定檔。離開設定頁時丟掉 */
   sdraft: SettingsDraft | null;
   /** 設定頁「複製」的來源星期，null 表示跟著上面選的那一天；複製到的星期 */
@@ -45,8 +47,9 @@ export const state: {
   undo: null,
   calOpen: false,
   calMonth: null,
-  setOpen: { day: false, template: false, copy: false, stages: false, types: false, habits: false, questions: false },
+  setOpen: { day: false, template: false, copy: false, presets: false, stages: false, types: false, habits: false, questions: false },
   setDay: new Date().getDay(),
+  setPreset: null,
   sdraft: null,
   copyFrom: null,
   copyTo: [],

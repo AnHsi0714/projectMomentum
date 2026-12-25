@@ -2,12 +2,14 @@ import { DAY_NAMES } from '../config/schedule';
 import { isDayStart, newId, parseTimeInput, sleepTimeOf } from './blocks';
 import { clockMin, dayStartMin, setDayStart } from './time';
 import { MARK_COLORS } from '../config/kinds';
-import type { Activity, CustomColor, Habit, ReviewQuestion, Settings, Stage, TypeDef, WeekTemplate } from '../types';
+import type { Activity, CustomColor, Habit, Preset, ReviewQuestion, Settings, Stage, TypeDef, WeekTemplate } from '../types';
 import { fitMark } from './color';
+import { addPreset, freshPresetName } from './presets';
 import { themeFor } from './schedule';
 import { addHabit, addQuestion, addStage, addType, moveStage } from './stages';
 import {
-  checkTemplateDraft, commitTemplateDraft, draftSleepMin, isTemplateDirty, sleepProblem, startTemplateDraft, type ActRow, type TemplateDraft,
+  checkTemplateDraft, commitTemplateDraft, copyActsFrom, draftSleepMin, isTemplateDirty, replaceRows, sleepProblem, startPresetDraft, startTemplateDraft,
+  type ActRow, type TemplateDraft,
 } from './template-draft';
 
 // 設定頁的整份草稿：每一天的活動與先後階段都先改在這裡，按一次「儲存」全部寫進設定檔。
@@ -34,6 +36,11 @@ export interface SettingsDraft {
   /** 用調色盤新增的螢光筆顏色 */
   colors: CustomColor[];
   origColors: string;
+  /** 特殊日範本的名單（名稱與存過的活動），新的在前面 */
+  presets: Preset[];
+  origPresets: string;
+  /** 打開編輯過的特殊日範本的活動，key 是範本 id。儲存時才寫回 presets */
+  presetDays: Record<string, TemplateDraft>;
   /** 復原用的快照，最新的在最後 */
   undo: string[];
 }
@@ -46,6 +53,9 @@ const questionsText = (questions: ReviewQuestion[]) => JSON.stringify(questions)
 const typesText = (types: TypeDef[]) => JSON.stringify(types);
 const habitsText = (habits: Habit[]) => JSON.stringify(habits);
 const colorsText = (colors: CustomColor[]) => JSON.stringify(colors);
+const presetsText = (presets: Preset[]) => JSON.stringify(presets);
+
+const copyPresets = (list: Preset[]): Preset[] => list.map(p => ({ ...p, acts: p.acts.map(a => ({ ...a })) }));
 
 export function startSettingsDraft(saved: Settings): SettingsDraft {
   const stages = saved.stages.map(s => ({ ...s }));
@@ -53,8 +63,9 @@ export function startSettingsDraft(saved: Settings): SettingsDraft {
   const types = saved.types.filter(t => !t.removed).map(t => ({ ...t }));
   const habits = saved.habits.map(h => ({ ...h }));
   const colors = saved.colors.map(c => ({ ...c }));
+  const presets = copyPresets(saved.presets);
   return {
-    colors, origColors: colorsText(colors),
+    colors, origColors: colorsText(colors), presets, origPresets: presetsText(presets), presetDays: {},
     days: {}, stages, origStages: stagesText(stages), dayStart: saved.dayStart, origDayStart: saved.dayStart,
     questions, origQuestions: questionsText(questions), types, origTypes: typesText(types), habits, origHabits: habitsText(habits), undo: [],
   };
@@ -81,13 +92,26 @@ export const dirtyDays = (sd: SettingsDraft): number[] =>
 /** 一天的分界點改了沒（0400 和 04:00 算一樣） */
 export const dayStartDirty = (sd: SettingsDraft): boolean => (parseTimeInput(sd.dayStart) ?? sd.dayStart) !== sd.origDayStart;
 
+export const presetsDirty = (sd: SettingsDraft): boolean => presetsText(sd.presets) !== sd.origPresets;
+
+/** 某個特殊日範本的活動草稿，還沒有就從存過的活動開始 */
+export const presetDraft = (sd: SettingsDraft, p: Preset): TemplateDraft => (sd.presetDays[p.id] ??= startPresetDraft(p.id, p.acts));
+
+/** 活動改過、還沒儲存的特殊日範本（刪掉的不算） */
+export const dirtyPresets = (sd: SettingsDraft): Preset[] =>
+  sd.presets.filter(p => {
+    const d = sd.presetDays[p.id];
+    return d ? isTemplateDirty(d) : false;
+  });
+
 export const isSettingsDirty = (sd: SettingsDraft): boolean =>
-  dayStartDirty(sd) || stagesDirty(sd) || questionsDirty(sd) || typesDirty(sd) || habitsDirty(sd) || colorsDirty(sd) || dirtyDays(sd).length > 0;
+  presetsDirty(sd) || dirtyPresets(sd).length > 0 || dayStartDirty(sd) || stagesDirty(sd) || questionsDirty(sd) || typesDirty(sd) || habitsDirty(sd) || colorsDirty(sd) || dirtyDays(sd).length > 0;
 
 /** 還沒儲存的有哪些，給畫面寫成一句話，例如「週一、週三、先後階段」 */
 export const dirtyNames = (sd: SettingsDraft): string[] => [
   ...(dayStartDirty(sd) ? ['一天的開始'] : []),
   ...dirtyDays(sd).map(day => `週${DAY_NAMES[day]}`),
+  ...(presetsDirty(sd) || dirtyPresets(sd).length ? ['特殊日範本'] : []),
   ...(stagesDirty(sd) ? ['先後階段'] : []),
   ...(typesDirty(sd) || colorsDirty(sd) ? ['類型'] : []),
   ...(habitsDirty(sd) ? ['習慣'] : []),
@@ -107,6 +131,9 @@ interface Snapshot {
   types: TypeDef[];
   habits: Habit[];
   colors: CustomColor[];
+  presets: Preset[];
+  /** 特殊日範本的活動草稿 */
+  presetRows: Record<string, ActRow[]>;
 }
 
 const snapshotOf = (sd: SettingsDraft): string => {
@@ -119,7 +146,8 @@ const snapshotOf = (sd: SettingsDraft): string => {
     sleeps[Number(day)] = d.sleep;
     themes[Number(day)] = d.theme;
   }
-  return JSON.stringify({ days, sleeps, themes, dayStart: sd.dayStart, stages: sd.stages, questions: sd.questions, types: sd.types, habits: sd.habits, colors: sd.colors } satisfies Snapshot);
+  return JSON.stringify({ days, sleeps, themes, dayStart: sd.dayStart, stages: sd.stages, questions: sd.questions, types: sd.types, habits: sd.habits, colors: sd.colors, presets: sd.presets,
+    presetRows: Object.fromEntries(Object.entries(sd.presetDays).map(([id, d]) => [id, d.rows])) } satisfies Snapshot);
 };
 
 /** 改動前呼叫：記下現在的樣子。和上一份一樣就不記（例如點了欄位但沒改） */
@@ -154,6 +182,11 @@ export function undo(sd: SettingsDraft): boolean {
   sd.types = snap.types;
   sd.habits = snap.habits;
   sd.colors = snap.colors;
+  sd.presets = snap.presets;
+  for (const [id, d] of Object.entries(sd.presetDays)) {
+    d.rows = snap.presetRows[id] ?? (JSON.parse(d.orig) as ActRow[]);
+    d.problems = [];
+  }
   return true;
 }
 
@@ -276,7 +309,7 @@ export const habitUsers = (sd: SettingsDraft, id: string): string[] => sd.types.
  * 儲存前檢查的結果：第一個有問題的星期，sleep 是那天就寢時間的問題（訊息），
  * 沒有 sleep 的話問題記在那天的草稿上；都沒問題是 null
  */
-export type SettingsCheck = { day: number; sleep?: string } | { dayStart: string } | null;
+export type SettingsCheck = { day: number; sleep?: string } | { preset: string } | { dayStart: string } | null;
 
 /**
  * 檢查改過的日子：就寢時間的格式，以及活動都在那天的就寢時間前結束。
@@ -302,7 +335,14 @@ export function checkSettingsDraft(sd: SettingsDraft, saved: WeekTemplate): Sett
       const d = dayDraft(sd, day, saved);
       if (!checkTemplateDraft(d, ids, draftSleepMin(d), typeIds) && first === null) first = day;
     }
-    return first === null ? null : { day: first };
+    if (first !== null) return { day: first };
+    // 特殊日範本：改過的，或改了分界點時全部
+    let bad: string | null = null;
+    for (const p of moved ? sd.presets : dirtyPresets(sd)) {
+      const d = presetDraft(sd, p);
+      if (!checkTemplateDraft(d, ids, draftSleepMin(d), typeIds) && bad === null) bad = p.id;
+    }
+    return bad === null ? null : { preset: bad };
   } finally {
     setDayStart(prev);
   }
@@ -310,13 +350,15 @@ export function checkSettingsDraft(sd: SettingsDraft, saved: WeekTemplate): Sett
 
 /** 檢查通過後呼叫：回傳要寫進設定檔的內容（改過的那幾天、七天的就寢時間與主題、先後階段），草稿換成存好的樣子 */
 export function commitSettingsDraft(sd: SettingsDraft): {
-  days: Record<number, Activity[]>; stages: Stage[]; sleep: Record<number, string>; themes: Record<number, string>; habits: Habit[]; colors: CustomColor[]; dayStart: string;
+  days: Record<number, Activity[]>; stages: Stage[]; sleep: Record<number, string>; themes: Record<number, string>; habits: Habit[]; colors: CustomColor[]; dayStart: string; presets: Preset[];
 } {
   sd.origQuestions = questionsText(sd.questions);
   sd.origTypes = typesText(sd.types);
   const habits = sd.habits.map(h => ({ ...h }));
   sd.origHabits = habitsText(sd.habits);
   sd.origColors = colorsText(sd.colors);
+  for (const p of dirtyPresets(sd)) p.acts = commitTemplateDraft(sd.presetDays[p.id]!);
+  sd.origPresets = presetsText(sd.presets);
   const days: Record<number, Activity[]> = {};
   for (const day of dirtyDays(sd)) days[day] = commitTemplateDraft(sd.days[day]!);
   // 七天的就寢時間與主題：打開過的那幾天照草稿（commit 後已經寫成 23:30 的樣子），其他照存過的
@@ -331,5 +373,34 @@ export function commitSettingsDraft(sd: SettingsDraft): {
   sd.undo = [];
   const dayStart = parseTimeInput(sd.dayStart) ?? sd.origDayStart;
   sd.dayStart = sd.origDayStart = dayStart;
-  return { days, stages, sleep, themes, habits, colors: sd.colors.map(c => ({ ...c })), dayStart };
+  return { days, stages, sleep, themes, habits, colors: sd.colors.map(c => ({ ...c })), dayStart, presets: copyPresets(sd.presets) };
+}
+
+// 特殊日範本
+
+/**
+ * 新增一個特殊日範本，放在最前面。base 是當底稿的星期：複製那天現在的活動（草稿裡的內容），之後各改各的，
+ * 不會動到那一天；null 是從空白開始。按儲存才生效
+ */
+export function addDraftPreset(sd: SettingsDraft, base: number | null, saved: WeekTemplate): Preset {
+  const p = addPreset(sd.presets, freshPresetName(sd.presets, base === null ? '新的特殊日' : `週${DAY_NAMES[base]}改的特殊日`), []);
+  const d = presetDraft(sd, p);
+  if (base !== null) copyActsFrom(d, dayDraft(sd, base, saved));
+  return p;
+}
+
+/** 把特殊日範本載入到某一天的草稿：活動換成範本的（有沒儲存的修改就照修改後的），就寢時間與主題不動。按儲存才生效 */
+export function loadDraftPreset(sd: SettingsDraft, day: number, saved: WeekTemplate, p: Preset): void {
+  const src = sd.presetDays[p.id];
+  const dest = dayDraft(sd, day, saved);
+  if (src) copyActsFrom(dest, src);
+  else replaceRows(dest, p.acts);
+}
+
+/** 在別的地方（調整時間表）存好的範本，也放進正在編輯的設定草稿，不算沒儲存的變更 */
+export function addSavedPreset(sd: SettingsDraft, p: Preset): void {
+  const copy = copyPresets([p])[0];
+  sd.presets.unshift(copy);
+  const saved = JSON.parse(sd.origPresets) as Preset[];
+  sd.origPresets = presetsText([copyPresets([p])[0], ...saved]);
 }

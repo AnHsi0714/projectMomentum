@@ -145,6 +145,16 @@ export interface ReviewQuestion {
 /**
  * 設定，存在 data/settings.json，和紀錄（AppData）分開。在「設定」頁修改。
  */
+/**
+ * 特殊日範本：一天的計畫（活動與時間，格式和每週範本的一天一樣），例如「考試日」。
+ * 可以套用到某一天（調整時間表），或在「設定」頁載入成某個星期的每週範本
+ */
+export interface Preset {
+  id: string;
+  name: string;
+  acts: Activity[];
+}
+
 export interface Settings {
   /**
    * 一天的分界點 HH:MM：還沒到這個時間的凌晨算前一天，就寢時間可以排過午夜。預設 00:00。
@@ -162,6 +172,8 @@ export interface Settings {
   sleep: Record<number, string>;
   /** 每天的主題：星期（0=日）對應一句話，顯示在「今天」頁標題下與「本週」的卡片上，可以空白。設定檔裡沒有時用 DEFAULT_THEMES */
   themes: Record<number, string>;
+  /** 特殊日範本，新的在前面。設定檔裡沒有時是空的 */
+  presets: Preset[];
   /** 每週回顧的問題，依畫面上的順序。設定檔裡沒有時用 config/habits.ts 的 DEFAULT_QUESTIONS */
   questions: ReviewQuestion[];
   /** 用調色盤新增的螢光筆顏色，依新增的先後 */
