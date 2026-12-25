@@ -41,6 +41,7 @@
   "template": { "1": [{ "id": "wake", "label": "起床、盥洗、準備", "type": "wake", "mode": "clock", "start": "07:20", "minutes": 40 }, { "id": "dinner", "label": "晚餐", "type": "meal", "mode": "float", "minutes": 70, "stage": "evening" }] },
   "stages": [{ "id": "wake", "label": "起床" }, { "id": "brunch", "label": "早午餐" }, { "id": "evening", "label": "洗澡與晚餐" }],
   "sleep": { "0": "23:30", "1": "23:00", "2": "23:00", "3": "23:00", "4": "23:00", "5": "23:55", "6": "23:30" },
+  "themes": { "1": "長時間上課日", "2": "", "5": "自主專案與運動日" },
   "questions": [{ "id": "q1", "text": "本週完成了什麼？有沒有達成原定的目標？" }, { "id": "t5x2k9ab", "text": "舊的問題", "removed": true }],
   "types": [{ "id": "deep", "label": "深度工作", "color": "yellow", "habit": "project" }, { "id": "t8f2m1qz", "label": "社團", "color": "purple", "removed": true }],
   "habits": [{ "id": "project", "name": "深度工作", "target": 4, "detail": "" }],
@@ -78,6 +79,8 @@
   - 在「設定」頁每週範本的那一天改，複製到其他天時一起複製。
   - 舊版只有一個時間（文字），讀進來時七天都用它。缺的或格式不對的那天用 `schedule.ts` 的 `DEFAULT_SLEEP_TIME`。
   - 程式裡用 `lib/blocks.ts` 的 `sleepOn(日期)`、`sleepMinOf(星期)` 查，讀設定檔或儲存時由 `applySleepTimes` 更新。調整過的日子照它的星期幾。
+- `themes` 是每天的主題，key 是星期，一句話（最多 30 字），顯示在「今天」頁的日期下面與「本週」的卡片上。空白就不顯示。
+  - 在「設定」頁每週範本的那一天改，複製到其他天時一起複製。缺的那天用 `schedule.ts` 的 `DEFAULT_THEMES`；程式裡用 `lib/schedule.ts` 的 `themeFor(星期)` 查。
 - `stages` 是浮動事項的先後階段，順序就是先後（畫面上寫 1 到 n）。沒有時用 `schedule.ts` 的 `DEFAULT_STAGES`。
   - 舊資料的階段是數字 0、1、2，讀進來時換成預設階段的 id。
   - `id` 寫進資料後不再變，實際紀錄的 `ref` 靠它對應，同一天裡不能重複。
@@ -152,7 +155,7 @@ src/
   list-drag.ts           清單的拖曳排序：按住把手上下拖，放開才改順序（設定頁的先後階段、習慣與回顧問題）
   types.ts               型別定義
   config/
-    schedule.ts          預設的每週範本、預設的就寢時間、每天的主題
+    schedule.ts          預設的每週範本、預設的就寢時間、預設的每天主題
     habits.ts            預設的習慣與每週目標、調整與恢復的說明、預設的回顧問題
     terms.ts             「規則」頁：時段的種類、取捨順序、開始與結束、完成與次數的判斷規則
     tour.ts              每頁導覽的內容

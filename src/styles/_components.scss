@@ -2270,6 +2270,19 @@ select {
   }
 }
 
+// 那一天的主題：一句話，欄位比就寢時間寬
+.set-theme {
+  margin-top: 0.75rem;
+
+  .field-label {
+    max-width: 24rem;
+  }
+
+  .hint {
+    margin-top: 0.25rem;
+  }
+}
+
 // 導覽：整個視窗的透明對話框，裡面是框住區塊的外框與說明卡片（位置由 tour.ts 計算）。
 // 框外面用大範圍的陰影壓暗；高對比模式會拿掉陰影，還有外框看得出在講哪一塊
 .tour {

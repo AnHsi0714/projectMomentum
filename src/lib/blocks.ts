@@ -1,5 +1,5 @@
 import { MARK_COLORS } from '../config/kinds';
-import { ANY_STAGE, DEFAULT_SLEEP_TIME, DEFAULT_STAGES } from '../config/schedule';
+import { ANY_STAGE, DEFAULT_SLEEP_TIME, DEFAULT_STAGES, DEFAULT_THEMES } from '../config/schedule';
 import type { Activity, Block, BlockType, CustomColor, Float, Habit, ReviewQuestion, Stage, TypeDef, WeekTemplate } from '../types';
 import { fitMark, isHex } from './color';
 import { dayEndMin, dayStartMin, fmtTime, parseKey, toMin } from './time';
@@ -56,6 +56,19 @@ export function parseSleepTimes(raw: unknown): Record<number, string> {
   for (let day = 0; day < 7; day++) {
     const v = isSleepTime(raw) ? raw : isRecord(raw) ? raw[day] : undefined;
     out[day] = isSleepTime(v) ? v : DEFAULT_SLEEP_TIME;
+  }
+  return out;
+}
+
+/** 每天的主題最多幾個字 */
+export const THEME_MAX = 30;
+
+/** 讀取每天的主題。不是星期對應文字就整份用預設；某一天缺了用預設，空白是使用者清掉的，照樣留著 */
+export function parseThemes(raw: unknown): Record<number, string> {
+  const out: Record<number, string> = {};
+  for (let day = 0; day < 7; day++) {
+    const v = isRecord(raw) ? raw[day] : undefined;
+    out[day] = typeof v === 'string' ? v.trim().slice(0, THEME_MAX) : (DEFAULT_THEMES[day] ?? '');
   }
   return out;
 }

@@ -4,7 +4,7 @@ import { live } from 'lit-html/directives/live.js';
 import { MARK_COLORS } from '../config/kinds';
 import { STRIP_KEYS } from '../config/tour';
 import { ANY_STAGE, DAY_NAMES } from '../config/schedule';
-import { sleepRange, TARGET_RANGE } from '../lib/blocks';
+import { sleepRange, TARGET_RANGE, THEME_MAX } from '../lib/blocks';
 import { colorName, markClass, typeLabel } from '../lib/kinds';
 import { dayEndMin, dayStartMin, fmtTime, currentTime, dkey, isNextDay, logicalDay } from '../lib/time';
 import { timeStrip, type StripSeg } from '../components/time-strip';
@@ -14,7 +14,7 @@ import {
   dayDraft, dirtyDays, dirtyNames, habitUsers, isSettingsDirty, stageLabels, startSettingsDraft, typeLabels, type SettingsDraft,
 } from '../lib/settings-draft';
 import { settings } from '../lib/store';
-import { draftSleepMin, isSleepDirty, liveOverlaps, spanOf, stripRows, type ActRow, type RowField, type RowProblem, type TemplateDraft } from '../lib/template-draft';
+import { draftSleepMin, isSleepDirty, isThemeDirty, liveOverlaps, spanOf, stripRows, type ActRow, type RowField, type RowProblem, type TemplateDraft } from '../lib/template-draft';
 import { state, type FoldKey } from '../state';
 import type { Block, BlockType, CustomColor, Habit, Mode, ReviewQuestion, Stage, TypeDef } from '../types';
 
@@ -300,6 +300,11 @@ export function renderSettings(): TemplateResult {
             placeholder="例如 2330" maxlength="5" .value=${live(d.sleep)} aria-describedby="sleep-note"></label>
           <p class="hint" id="sleep-note">這一天的任務都不能排到這之後。24 小時制，${sleepRange()[0]} 到 ${sleepRange()[1]}${isNextDay(sleepRange()[1]) ? '（隔天）' : ''}。複製到其他天時一起複製。${isSleepDirty(d) ? html`<span class="sr-only">（未儲存）</span>` : ''}</p>
         </div>
+        <div class="set-theme">
+          <label class="field-label" for="set-theme">${dayName}的主題<input type="text" id="set-theme" autocomplete="off"
+            placeholder="例如 課業與運動日" maxlength=${THEME_MAX} .value=${live(d.theme)} aria-describedby="theme-note"></label>
+          <p class="hint" id="theme-note">一句話說明這天的重點，顯示在「今天」頁的日期下面，可以空白。${isThemeDirty(d) ? html`<span class="sr-only">（未儲存）</span>` : ''}</p>
+        </div>
         <div class="add-bar"><button type="button" class="btn btn-add" data-set-act="add">${PLUS}新增活動</button></div>
         ${d.rows.length
           ? html`<ol class="act-list" role="list">${d.rows.map((r, i) => actRow(r, i, d, overlaps, sd.stages, sd.types))}</ol>`
@@ -311,7 +316,7 @@ export function renderSettings(): TemplateResult {
       ${fold('copy', '複製到其他天', html`
         <fieldset class="insert-form">
           <legend>從哪一天複製到哪幾天</legend>
-          <p class="hint" id="copy-note">勾選的日子，原本的活動與就寢時間會被換掉。</p>
+          <p class="hint" id="copy-note">勾選的日子，原本的活動、就寢時間與主題會被換掉。</p>
           <div class="insert-fields">
             <label class="field-label" for="copy-from">從<select id="copy-from" .value=${live(String(from))} aria-describedby="copy-note">
               ${WEEK_ORDER.map(day => html`<option value=${day} ?selected=${day === from}>週${DAY_NAMES[day]}</option>`)}

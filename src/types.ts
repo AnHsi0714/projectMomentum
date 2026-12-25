@@ -160,6 +160,8 @@ export interface Settings {
    * 舊版只有一個時間，讀進來時七天都用它；設定檔裡沒有時用 DEFAULT_SLEEP_TIME
    */
   sleep: Record<number, string>;
+  /** 每天的主題：星期（0=日）對應一句話，顯示在「今天」頁標題下與「本週」的卡片上，可以空白。設定檔裡沒有時用 DEFAULT_THEMES */
+  themes: Record<number, string>;
   /** 每週回顧的問題，依畫面上的順序。設定檔裡沒有時用 config/habits.ts 的 DEFAULT_QUESTIONS */
   questions: ReviewQuestion[];
   /** 用調色盤新增的螢光筆顏色，依新增的先後 */

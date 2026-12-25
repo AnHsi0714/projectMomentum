@@ -7,4 +7,4 @@ export const tourButton = (tour: TourId) =>
 
 /** 每個畫面的頂端標題，右邊是這一頁的導覽。h1 會在換頁後接收焦點，所以要能被程式聚焦 */
 export const viewHead = (title: string | TemplateResult, sub: string, tour: TourId) =>
-  html`<div class="view-head"><div><h1 id="view-title" tabindex="-1">${title}</h1><p class="view-sub">${sub}</p></div>${tourButton(tour)}</div>`;
+  html`<div class="view-head"><div><h1 id="view-title" tabindex="-1">${title}</h1>${sub ? html`<p class="view-sub">${sub}</p>` : ''}</div>${tourButton(tour)}</div>`;

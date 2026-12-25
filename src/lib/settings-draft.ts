@@ -4,6 +4,7 @@ import { clockMin, dayStartMin, setDayStart } from './time';
 import { MARK_COLORS } from '../config/kinds';
 import type { Activity, CustomColor, Habit, ReviewQuestion, Settings, Stage, TypeDef, WeekTemplate } from '../types';
 import { fitMark } from './color';
+import { themeFor } from './schedule';
 import { addHabit, addQuestion, addStage, addType, moveStage } from './stages';
 import {
   checkTemplateDraft, commitTemplateDraft, draftSleepMin, isTemplateDirty, sleepProblem, startTemplateDraft, type ActRow, type TemplateDraft,
@@ -59,9 +60,9 @@ export function startSettingsDraft(saved: Settings): SettingsDraft {
   };
 }
 
-/** 某一天的草稿（活動與就寢時間），還沒有就從設定檔裡存的開始 */
+/** 某一天的草稿（活動、就寢時間與主題），還沒有就從設定檔裡存的開始 */
 export function dayDraft(sd: SettingsDraft, day: number, saved: WeekTemplate): TemplateDraft {
-  return (sd.days[day] ??= startTemplateDraft(day, saved[day] ?? [], sleepTimeOf(day)));
+  return (sd.days[day] ??= startTemplateDraft(day, saved[day] ?? [], sleepTimeOf(day), themeFor(day)));
 }
 
 export const stagesDirty = (sd: SettingsDraft): boolean => stagesText(sd.stages) !== sd.origStages;
@@ -99,6 +100,7 @@ interface Snapshot {
   days: Record<number, ActRow[]>;
   /** 每一天就寢時間欄位的文字 */
   sleeps: Record<number, string>;
+  themes: Record<number, string>;
   dayStart: string;
   stages: Stage[];
   questions: ReviewQuestion[];
@@ -110,12 +112,14 @@ interface Snapshot {
 const snapshotOf = (sd: SettingsDraft): string => {
   const days: Record<number, ActRow[]> = {};
   const sleeps: Record<number, string> = {};
+  const themes: Record<number, string> = {};
   for (const [day, d] of Object.entries(sd.days)) {
     if (!d) continue;
     days[Number(day)] = d.rows;
     sleeps[Number(day)] = d.sleep;
+    themes[Number(day)] = d.theme;
   }
-  return JSON.stringify({ days, sleeps, dayStart: sd.dayStart, stages: sd.stages, questions: sd.questions, types: sd.types, habits: sd.habits, colors: sd.colors } satisfies Snapshot);
+  return JSON.stringify({ days, sleeps, themes, dayStart: sd.dayStart, stages: sd.stages, questions: sd.questions, types: sd.types, habits: sd.habits, colors: sd.colors } satisfies Snapshot);
 };
 
 /** 改動前呼叫：記下現在的樣子。和上一份一樣就不記（例如點了欄位但沒改） */
@@ -141,6 +145,7 @@ export function undo(sd: SettingsDraft): boolean {
     if (!d) continue;
     d.rows = snap.days[Number(day)] ?? (JSON.parse(d.orig) as ActRow[]);
     d.sleep = snap.sleeps[Number(day)] ?? d.origSleep;
+    d.theme = snap.themes[Number(day)] ?? d.origTheme;
     d.problems = [];
   }
   sd.stages = snap.stages;
@@ -303,9 +308,9 @@ export function checkSettingsDraft(sd: SettingsDraft, saved: WeekTemplate): Sett
   }
 }
 
-/** 檢查通過後呼叫：回傳要寫進設定檔的內容（改過的那幾天、七天的就寢時間與先後階段），草稿換成存好的樣子 */
+/** 檢查通過後呼叫：回傳要寫進設定檔的內容（改過的那幾天、七天的就寢時間與主題、先後階段），草稿換成存好的樣子 */
 export function commitSettingsDraft(sd: SettingsDraft): {
-  days: Record<number, Activity[]>; stages: Stage[]; sleep: Record<number, string>; habits: Habit[]; colors: CustomColor[]; dayStart: string;
+  days: Record<number, Activity[]>; stages: Stage[]; sleep: Record<number, string>; themes: Record<number, string>; habits: Habit[]; colors: CustomColor[]; dayStart: string;
 } {
   sd.origQuestions = questionsText(sd.questions);
   sd.origTypes = typesText(sd.types);
@@ -314,13 +319,17 @@ export function commitSettingsDraft(sd: SettingsDraft): {
   sd.origColors = colorsText(sd.colors);
   const days: Record<number, Activity[]> = {};
   for (const day of dirtyDays(sd)) days[day] = commitTemplateDraft(sd.days[day]!);
-  // 七天的就寢時間：打開過的那幾天照草稿（commit 後已經寫成 23:30 的樣子），其他照存過的
+  // 七天的就寢時間與主題：打開過的那幾天照草稿（commit 後已經寫成 23:30 的樣子），其他照存過的
   const sleep: Record<number, string> = {};
-  for (let day = 0; day < 7; day++) sleep[day] = sd.days[day]?.origSleep ?? sleepTimeOf(day);
+  const themes: Record<number, string> = {};
+  for (let day = 0; day < 7; day++) {
+    sleep[day] = sd.days[day]?.origSleep ?? sleepTimeOf(day);
+    themes[day] = sd.days[day]?.origTheme ?? themeFor(day);
+  }
   const stages = sd.stages.map(s => ({ ...s }));
   sd.origStages = stagesText(sd.stages);
   sd.undo = [];
   const dayStart = parseTimeInput(sd.dayStart) ?? sd.origDayStart;
   sd.dayStart = sd.origDayStart = dayStart;
-  return { days, stages, sleep, habits, colors: sd.colors.map(c => ({ ...c })), dayStart };
+  return { days, stages, sleep, themes, habits, colors: sd.colors.map(c => ({ ...c })), dayStart };
 }

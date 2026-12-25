@@ -30,6 +30,9 @@ export interface TemplateDraft {
   sleep: string;
   /** 開始編輯時的就寢時間 */
   origSleep: string;
+  /** 這一天的主題，可以空白 */
+  theme: string;
+  origTheme: string;
   /** 開始編輯時的內容，用來判斷有沒有改過 */
   orig: string;
   /** 上一次按儲存時找到的問題，標在欄位旁邊 */
@@ -58,15 +61,18 @@ const toRow = (a: Activity): ActRow => ({
 const snapshot = (rows: ActRow[]) => JSON.stringify(rows);
 
 /** 開始編輯某一天：清單照範本的順序（固定與任務照時間，浮動事項照按鈕順序） */
-export function startTemplateDraft(day: number, acts: Activity[], sleep: string): TemplateDraft {
+export function startTemplateDraft(day: number, acts: Activity[], sleep: string, theme = ''): TemplateDraft {
   const rows = order(acts).map(toRow);
-  return { day, rows, sleep, origSleep: sleep, orig: snapshot(rows), problems: [] };
+  return { day, rows, sleep, origSleep: sleep, theme, origTheme: theme, orig: snapshot(rows), problems: [] };
 }
 
 /** 就寢時間改了沒（2330 和 23:30 算一樣） */
 export const isSleepDirty = (d: TemplateDraft): boolean => (parseTimeInput(d.sleep) ?? d.sleep) !== d.origSleep;
 
-export const isTemplateDirty = (d: TemplateDraft): boolean => snapshot(d.rows) !== d.orig || isSleepDirty(d);
+/** 主題改了沒（前後的空白不算） */
+export const isThemeDirty = (d: TemplateDraft): boolean => d.theme.trim() !== d.origTheme;
+
+export const isTemplateDirty = (d: TemplateDraft): boolean => snapshot(d.rows) !== d.orig || isSleepDirty(d) || isThemeDirty(d);
 
 /** 草稿裡的就寢時間（分鐘）：格式不對或不在範圍內時，先照存過的算，儲存時才擋 */
 export function draftSleepMin(d: TemplateDraft): number {
@@ -305,6 +311,7 @@ export function commitTemplateDraft(d: TemplateDraft): Activity[] {
   d.rows = acts.map(toRow);
   d.orig = snapshot(d.rows);
   d.sleep = d.origSleep = parseTimeInput(d.sleep) ?? d.sleep;
+  d.theme = d.origTheme = d.theme.trim();
   return acts;
 }
 
@@ -312,5 +319,6 @@ export function commitTemplateDraft(d: TemplateDraft): Activity[] {
 export function copyRowsFrom(d: TemplateDraft, src: TemplateDraft): void {
   d.rows = src.rows.map(r => ({ ...r }));
   d.sleep = src.sleep;
+  d.theme = src.theme;
   d.problems = [];
 }

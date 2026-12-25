@@ -13,6 +13,9 @@ export const baseBlocks = (day: number): Block[] => blocksOf(templateFor(day));
 export const floatsFor = (day: number): Float[] => floatsOf(templateFor(day), settings.stages);
 
 /** 星期 day 的起床設定（範本裡類型是起床的活動） */
+/** 星期幾的主題，可能是空白 */
+export const themeFor = (day: number): string => settings.themes[day] ?? '';
+
 export const wakeFor = (day: number): Activity | undefined => wakeOf(templateFor(day));
 
 /**

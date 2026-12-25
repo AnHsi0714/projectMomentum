@@ -18,7 +18,8 @@ export const DEFAULT_SLEEP_TIME = "23:30";
 
 export const DAY_NAMES = ["日", "一", "二", "三", "四", "五", "六"];
 
-export const DAY_THEME: Record<number, string> = {
+/** 預設的每天主題。實際的在設定檔（settings.json 的 themes），在「設定」頁每週範本的那一天修改 */
+export const DEFAULT_THEMES: Record<number, string> = {
   1: "長時間上課日",
   2: "課業與自主專案日",
   3: "課業與英文日",

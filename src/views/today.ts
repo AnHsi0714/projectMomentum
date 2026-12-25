@@ -10,9 +10,9 @@ import { legend, timeline } from '../components/timeline';
 import { viewHead } from '../components/view-head';
 import { weekNav } from '../components/week-nav';
 import { RECOVER_NOTE } from '../config/habits';
-import { DAY_NAMES, DAY_THEME } from '../config/schedule';
+import { DAY_NAMES } from '../config/schedule';
 import { settle } from '../lib/log';
-import { blocksFor, floatsFor, isConfirmed, isRecovering, pendingFor } from '../lib/schedule';
+import { blocksFor, floatsFor, isConfirmed, isRecovering, pendingFor, themeFor } from '../lib/schedule';
 import { data } from '../lib/store';
 import { sleepOn } from '../lib/blocks';
 import { currentTime, dkey, elapsedMinutes, fmtMD, fmtTime, isToday, todayKey, toMin, weekDates } from '../lib/time';
@@ -48,7 +48,7 @@ export function renderToday(): TemplateResult {
 
   const title = html`${fmtMD(sel)} 週${DAY_NAMES[day]}${today ? html`<span class="badge badge-today">今天</span>` : ''}`;
 
-  return html`${viewHead(title, DAY_THEME[day], draft ? 'adjust' : 'today')}
+  return html`${viewHead(title, themeFor(day), draft ? 'adjust' : 'today')}
     <div class="stack">
       ${weekNav()}
       ${dayChips(week, dk)}

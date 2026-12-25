@@ -1,8 +1,8 @@
 import { html, type TemplateResult } from 'lit-html';
-import { DAY_NAMES, DAY_THEME } from '../config/schedule';
+import { DAY_NAMES } from '../config/schedule';
 import { activeTypes } from '../lib/kinds';
 import { wokeAt } from '../lib/log';
-import { blocksFor, blocksOfType, floatsFor, isAdjusted, isCanceled, plannedWake } from '../lib/schedule';
+import { blocksFor, blocksOfType, floatsFor, isAdjusted, isCanceled, plannedWake, themeFor } from '../lib/schedule';
 import { dkey, fmtMD, isToday, toMin } from '../lib/time';
 import type { Block } from '../types';
 import { timeRange } from './time-range';
@@ -47,7 +47,7 @@ export function dayCard(d: Date): TemplateResult {
       <span class="daycard-date">${fmtMD(d)}</span>
       ${today ? html`<span class="badge badge-today">今天</span>` : ''}
       ${isAdjusted(dk) ? html`<span class="badge">已調整</span>` : ''}
-      <p class="daycard-theme">${DAY_THEME[day]}</p>
+      ${themeFor(day) ? html`<p class="daycard-theme">${themeFor(day)}</p>` : ''}
     </header>
     <dl class="facts">
       ${facts.map(([k, v]) => html`<div class="fact"><dt>${k}</dt><dd>${v}</dd></div>`)}

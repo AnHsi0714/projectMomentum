@@ -1,4 +1,4 @@
-import { DAY_NAMES, DEFAULT_SLEEP_TIME, DEFAULT_TEMPLATE } from './config/schedule';
+import { DAY_NAMES, DEFAULT_SLEEP_TIME, DEFAULT_TEMPLATE, DEFAULT_THEMES } from './config/schedule';
 import { applySleepTimes, parseTimeInput } from './lib/blocks';
 import {
   addDraftColor, addDraftHabit, dayStartDirty, addDraftQuestion, addDraftStage, addDraftType, checkSettingsDraft, commitSettingsDraft, dayDraft, habitUsers,
@@ -165,8 +165,9 @@ export function initSettingsPage(main: HTMLElement, { render, setMessage, focusS
         remember();
         replaceRows(d, DEFAULT_TEMPLATE[d.day]);
         d.sleep = DEFAULT_SLEEP_TIME;
+        d.theme = DEFAULT_THEMES[d.day] ?? '';
         render();
-        say(`已把${dayName(d.day)}換成預設的活動與就寢時間 ${DEFAULT_SLEEP_TIME}，按儲存後才會生效。`);
+        say(`已把${dayName(d.day)}換成預設的活動、主題與就寢時間 ${DEFAULT_SLEEP_TIME}，按儲存後才會生效。`);
         break;
       case 'undo': {
         if (!undo(sd)) {
@@ -200,7 +201,7 @@ export function initSettingsPage(main: HTMLElement, { render, setMessage, focusS
         const days = state.copyTo.filter(day => day !== from);
         if (!days.length) return fail('請先勾選要複製到哪幾天。');
         const names = days.map(dayName).join('、');
-        if (!confirm(`${names}原本的活動與就寢時間會換成${dayName(from)}的（按儲存後才生效）。確定要複製嗎？`)) return;
+        if (!confirm(`${names}原本的活動、就寢時間與主題會換成${dayName(from)}的（按儲存後才生效）。確定要複製嗎？`)) return;
         remember();
         const src = dayDraft(sd, from, settings.template);
         for (const day of days) copyRowsFrom(dayDraft(sd, day, settings.template), src);
@@ -256,7 +257,7 @@ export function initSettingsPage(main: HTMLElement, { render, setMessage, focusS
     }
     // 類型要在 commit 前算：commit 之後草稿就當成存好的樣子
     const types = typesToSave(sd, settings.types, usedTypeIds());
-    const { days, stages, sleep, habits, colors, dayStart } = commitSettingsDraft(sd);
+    const { days, stages, sleep, themes, habits, colors, dayStart } = commitSettingsDraft(sd);
     // 分界點先換：之後的就寢時間與今天是哪一天都照它算
     settings.dayStart = dayStart;
     setDayStart(clockMin(dayStart));
@@ -264,6 +265,7 @@ export function initSettingsPage(main: HTMLElement, { render, setMessage, focusS
     for (const [day, acts] of Object.entries(days)) settings.template[Number(day)] = acts;
     settings.stages = stages;
     settings.sleep = sleep;
+    settings.themes = themes;
     settings.questions = questionsToSave(sd, settings.questions, answeredIds());
     settings.habits = habits;
     // 沒有類型在用的自訂色不留（包括刪掉、但紀錄還用到的類型）
@@ -296,6 +298,16 @@ export function initSettingsPage(main: HTMLElement, { render, setMessage, focusS
   };
   main.addEventListener('input', onSleep);
   main.addEventListener('change', onSleep);
+
+  // 主題：打字時只記文字，不重畫；離開欄位時重畫，更新「未儲存」的標示
+  const onTheme = (e: Event) => {
+    const t = e.target as HTMLInputElement;
+    if (t.id !== 'set-theme' || currentRoute() !== 'settings') return;
+    currentTemplateDraft().theme = t.value;
+    if (e.type === 'change') render();
+  };
+  main.addEventListener('input', onTheme);
+  main.addEventListener('change', onTheme);
 
   // 欄位輸入：改草稿並重畫，開始時間或種類改完再照時間重排（見 resort）
   const onField = (e: Event) => {
@@ -331,7 +343,7 @@ export function initSettingsPage(main: HTMLElement, { render, setMessage, focusS
     if (currentRoute() !== 'settings') return;
     const d = t.dataset;
     const keys = ['sf', 'stageLabel', 'stageOrder', 'quesText', 'quesOrder', 'typeLabel', 'typeColor', 'typeHabit', 'typePick', 'habitName', 'habitTarget', 'habitOrder'];
-    if (keys.some(k => d[k] !== undefined) || t.id === 'set-sleep' || t.id === 'set-day-start') {
+    if (keys.some(k => d[k] !== undefined) || t.id === 'set-sleep' || t.id === 'set-theme' || t.id === 'set-day-start') {
       remember();
     }
   });
