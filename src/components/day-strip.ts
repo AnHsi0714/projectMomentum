@@ -1,6 +1,6 @@
 import { html, nothing, type TemplateResult } from 'lit-html';
 import { STRIP_KEYS } from '../config/tour';
-import { isClock, SLEEP_MIN, type Conflict } from '../lib/blocks';
+import { isClock, sleepOn, type Conflict } from '../lib/blocks';
 import { draftConflicts, draftMerges, rowName, stripStart, type Draft } from '../lib/draft';
 import { fmtDur, fmtTime, toMin } from '../lib/time';
 import type { Block } from '../types';
@@ -58,7 +58,7 @@ function mergeList(d: Draft): TemplateResult | typeof nothing {
 export function dayStrip(d: Draft): TemplateResult | typeof nothing {
   // 刻度從原定第一個時段的整點開始，拖動中不會變
   const lo = stripStart(d);
-  const hi = SLEEP_MIN;
+  const hi = sleepOn(d.date);
   if (lo >= hi) return nothing;
   const clash = new Set(draftConflicts(d).flatMap(c => [c.a, c.b]));
   // 固定的時段不能拖，點一下一樣跳到下方那一列

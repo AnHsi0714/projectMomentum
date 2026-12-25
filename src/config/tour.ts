@@ -53,9 +53,9 @@ export const TOURS: Record<TourId, TourStep[]> = {
     { at: ['#count-sec'], title: '怎麼算', text: '達標算天數，次數算內容；同名同類型的算一次。' },
   ],
   settings: [
-    { at: ['#fold-sleep-title'], title: '就寢時間', text: '點標題展開。任何任務都不能排到這個時間之後。' },
     { at: ['#fold-template-title'], title: '每週範本', text: '設定每個星期幾原定做什麼。沒調整過的日子都會跟著變，包括過去的日子；調整過的日子不受影響。' },
     { at: ['#set-strip'], title: '拖動改時間', text: `拖動改時間，拖右邊緣改長度，點一下可以改名稱。紅框表示重疊。用鍵盤時先移到任務上：${STRIP_KEYS}按 Enter 修改內容。` },
+    { at: ['#set-sleep'], title: '這一天的就寢時間', text: '每天可以不一樣，例如平日 23:30、週五 23:55。這一天的任務都不能排到這之後。平日一樣的話，設好一天再複製到其他天。' },
     { at: ['#fold-copy-title'], title: '複製到其他天', text: '好幾天的安排一樣時，排好一天再複製過去。' },
     { at: ['#fold-stages-title'], title: '浮動事項的先後階段', text: '決定浮動事項的按鈕什麼時候收起來：做了後面階段的事，前面階段的就不再出現。' },
     { at: ['#fold-types-title'], title: '類型', text: '改類型的名稱、螢光筆底色與算哪個習慣，也能新增、刪除。色板不夠用時，按色塊最後的「+」用調色盤挑。' },

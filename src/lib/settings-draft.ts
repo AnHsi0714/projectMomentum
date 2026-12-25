@@ -1,12 +1,11 @@
 import { DAY_NAMES } from '../config/schedule';
-import { isSleepTime, newId, parseTimeInput, SLEEP_MIN } from './blocks';
+import { newId, sleepTimeOf } from './blocks';
 import { MARK_COLORS } from '../config/kinds';
 import type { Activity, CustomColor, Habit, ReviewQuestion, Settings, Stage, TypeDef, WeekTemplate } from '../types';
 import { fitMark } from './color';
 import { addHabit, addQuestion, addStage, addType, moveStage } from './stages';
-import { toMin } from './time';
 import {
-  checkTemplateDraft, commitTemplateDraft, isTemplateDirty, startTemplateDraft, type ActRow, type TemplateDraft,
+  checkTemplateDraft, commitTemplateDraft, draftSleepMin, isTemplateDirty, sleepProblem, startTemplateDraft, type ActRow, type TemplateDraft,
 } from './template-draft';
 
 // 設定頁的整份草稿：每一天的活動與先後階段都先改在這裡，按一次「儲存」全部寫進設定檔。
@@ -18,9 +17,6 @@ export interface SettingsDraft {
   days: Partial<Record<number, TemplateDraft>>;
   stages: Stage[];
   origStages: string;
-  /** 就寢時間欄位的文字，儲存時才檢查 */
-  sleep: string;
-  origSleep: string;
   /** 回顧問題，只有還在用的（刪掉的不列），依畫面上的順序 */
   questions: ReviewQuestion[];
   origQuestions: string;
@@ -54,14 +50,14 @@ export function startSettingsDraft(saved: Settings): SettingsDraft {
   const colors = saved.colors.map(c => ({ ...c }));
   return {
     colors, origColors: colorsText(colors),
-    days: {}, stages, origStages: stagesText(stages), sleep: saved.sleep, origSleep: saved.sleep,
+    days: {}, stages, origStages: stagesText(stages),
     questions, origQuestions: questionsText(questions), types, origTypes: typesText(types), habits, origHabits: habitsText(habits), undo: [],
   };
 }
 
-/** 某一天的草稿，還沒有就從設定檔裡存的開始 */
+/** 某一天的草稿（活動與就寢時間），還沒有就從設定檔裡存的開始 */
 export function dayDraft(sd: SettingsDraft, day: number, saved: WeekTemplate): TemplateDraft {
-  return (sd.days[day] ??= startTemplateDraft(day, saved[day] ?? []));
+  return (sd.days[day] ??= startTemplateDraft(day, saved[day] ?? [], sleepTimeOf(day)));
 }
 
 export const stagesDirty = (sd: SettingsDraft): boolean => stagesText(sd.stages) !== sd.origStages;
@@ -77,21 +73,11 @@ export const dirtyDays = (sd: SettingsDraft): number[] =>
     return d ? isTemplateDirty(d) : false;
   });
 
-/** 就寢時間改了沒（1030 和 10:30 算一樣） */
-export const sleepDirty = (sd: SettingsDraft): boolean => (parseTimeInput(sd.sleep) ?? sd.sleep) !== sd.origSleep;
-
-/** 草稿裡的就寢時間（分鐘）：格式不對或不在範圍內時，先照存過的算，儲存時才擋 */
-export function draftSleep(sd: SettingsDraft): number {
-  const t = parseTimeInput(sd.sleep);
-  return t && isSleepTime(t) ? toMin(t) : SLEEP_MIN;
-}
-
 export const isSettingsDirty = (sd: SettingsDraft): boolean =>
-  stagesDirty(sd) || sleepDirty(sd) || questionsDirty(sd) || typesDirty(sd) || habitsDirty(sd) || colorsDirty(sd) || dirtyDays(sd).length > 0;
+  stagesDirty(sd) || questionsDirty(sd) || typesDirty(sd) || habitsDirty(sd) || colorsDirty(sd) || dirtyDays(sd).length > 0;
 
 /** 還沒儲存的有哪些，給畫面寫成一句話，例如「週一、週三、先後階段」 */
 export const dirtyNames = (sd: SettingsDraft): string[] => [
-  ...(sleepDirty(sd) ? ['就寢時間'] : []),
   ...dirtyDays(sd).map(day => `週${DAY_NAMES[day]}`),
   ...(stagesDirty(sd) ? ['先後階段'] : []),
   ...(typesDirty(sd) || colorsDirty(sd) ? ['類型'] : []),
@@ -103,8 +89,9 @@ export const dirtyNames = (sd: SettingsDraft): string[] => [
 
 interface Snapshot {
   days: Record<number, ActRow[]>;
+  /** 每一天就寢時間欄位的文字 */
+  sleeps: Record<number, string>;
   stages: Stage[];
-  sleep: string;
   questions: ReviewQuestion[];
   types: TypeDef[];
   habits: Habit[];
@@ -113,8 +100,13 @@ interface Snapshot {
 
 const snapshotOf = (sd: SettingsDraft): string => {
   const days: Record<number, ActRow[]> = {};
-  for (const [day, d] of Object.entries(sd.days)) if (d) days[Number(day)] = d.rows;
-  return JSON.stringify({ days, stages: sd.stages, sleep: sd.sleep, questions: sd.questions, types: sd.types, habits: sd.habits, colors: sd.colors } satisfies Snapshot);
+  const sleeps: Record<number, string> = {};
+  for (const [day, d] of Object.entries(sd.days)) {
+    if (!d) continue;
+    days[Number(day)] = d.rows;
+    sleeps[Number(day)] = d.sleep;
+  }
+  return JSON.stringify({ days, sleeps, stages: sd.stages, questions: sd.questions, types: sd.types, habits: sd.habits, colors: sd.colors } satisfies Snapshot);
 };
 
 /** 改動前呼叫：記下現在的樣子。和上一份一樣就不記（例如點了欄位但沒改） */
@@ -139,10 +131,10 @@ export function undo(sd: SettingsDraft): boolean {
   for (const [day, d] of Object.entries(sd.days)) {
     if (!d) continue;
     d.rows = snap.days[Number(day)] ?? (JSON.parse(d.orig) as ActRow[]);
+    d.sleep = snap.sleeps[Number(day)] ?? d.origSleep;
     d.problems = [];
   }
   sd.stages = snap.stages;
-  sd.sleep = snap.sleep;
   sd.questions = snap.questions;
   sd.types = snap.types;
   sd.habits = snap.habits;
@@ -265,29 +257,32 @@ export const habitUsers = (sd: SettingsDraft, id: string): string[] => sd.types.
 
 // 儲存
 
-/** 儲存前檢查的結果：就寢時間有問題（訊息），或第一個有問題的星期（問題記在那天的草稿上），或都沒問題 */
-export type SettingsCheck = { sleep: string } | { day: number } | null;
-
 /**
- * 檢查就寢時間與改過的日子。改了就寢時間的話七天都要檢查，沒改過的日子也可能排到新的就寢時間之後
+ * 儲存前檢查的結果：第一個有問題的星期，sleep 是那天就寢時間的問題（訊息），
+ * 沒有 sleep 的話問題記在那天的草稿上；都沒問題是 null
  */
+export type SettingsCheck = { day: number; sleep?: string } | null;
+
+/** 檢查改過的日子：就寢時間的格式，以及活動都在那天的就寢時間前結束 */
 export function checkSettingsDraft(sd: SettingsDraft, saved: WeekTemplate): SettingsCheck {
-  const t = parseTimeInput(sd.sleep);
-  if (!t || !isSleepTime(t)) return { sleep: '就寢時間請用 24 小時制，在 18:00 到 23:55 之間，例如 2330 或 23:30。' };
-  const sleep = toMin(t);
+  const days = dirtyDays(sd);
   const ids = sd.stages.map(s => s.id);
   const typeIds = sd.types.map(t => t.id);
-  const days = sleepDirty(sd) ? [1, 2, 3, 4, 5, 6, 0] : dirtyDays(sd);
+  for (const day of days) {
+    const sleep = sleepProblem(dayDraft(sd, day, saved));
+    if (sleep) return { day, sleep };
+  }
   let first: number | null = null;
   for (const day of days) {
-    if (!checkTemplateDraft(dayDraft(sd, day, saved), ids, sleep, typeIds) && first === null) first = day;
+    const d = dayDraft(sd, day, saved);
+    if (!checkTemplateDraft(d, ids, draftSleepMin(d), typeIds) && first === null) first = day;
   }
   return first === null ? null : { day: first };
 }
 
-/** 檢查通過後呼叫：回傳要寫進設定檔的內容（改過的那幾天與先後階段），草稿換成存好的樣子 */
+/** 檢查通過後呼叫：回傳要寫進設定檔的內容（改過的那幾天、七天的就寢時間與先後階段），草稿換成存好的樣子 */
 export function commitSettingsDraft(sd: SettingsDraft): {
-  days: Record<number, Activity[]>; stages: Stage[]; sleep: string; habits: Habit[]; colors: CustomColor[];
+  days: Record<number, Activity[]>; stages: Stage[]; sleep: Record<number, string>; habits: Habit[]; colors: CustomColor[];
 } {
   sd.origQuestions = questionsText(sd.questions);
   sd.origTypes = typesText(sd.types);
@@ -296,10 +291,11 @@ export function commitSettingsDraft(sd: SettingsDraft): {
   sd.origColors = colorsText(sd.colors);
   const days: Record<number, Activity[]> = {};
   for (const day of dirtyDays(sd)) days[day] = commitTemplateDraft(sd.days[day]!);
+  // 七天的就寢時間：打開過的那幾天照草稿（commit 後已經寫成 23:30 的樣子），其他照存過的
+  const sleep: Record<number, string> = {};
+  for (let day = 0; day < 7; day++) sleep[day] = sd.days[day]?.origSleep ?? sleepTimeOf(day);
   const stages = sd.stages.map(s => ({ ...s }));
   sd.origStages = stagesText(sd.stages);
-  const sleep = parseTimeInput(sd.sleep)!;
-  sd.sleep = sd.origSleep = sleep;
   sd.undo = [];
   return { days, stages, sleep, habits, colors: sd.colors.map(c => ({ ...c })) };
 }

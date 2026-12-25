@@ -2,7 +2,7 @@ import './styles/main.scss';
 import { render as paint, type TemplateResult } from 'lit-html';
 import { DAY_NAMES } from './config/schedule';
 import { initStripDrag, isStripDragging } from './strip-drag';
-import { parseTimeInput, SLEEP_MIN, STEP_MIN } from './lib/blocks';
+import { parseTimeInput, sleepOn, STEP_MIN } from './lib/blocks';
 import {
   applyPlan, confirmDraft, draftConflicts, dropPending, insertRow, isDirty, moveRow, parkRow, removeRow, resetRows, resizeRow, restorePending,
   setField, sortDraft, startDraft, toggleDone, toggleLock, type Draft, type Result,
@@ -238,7 +238,7 @@ function handleRun(act: string, ref: string | undefined, at: number | undefined,
   const snap = snapshotDay(dk);
   let what = '';
   // 過了就寢時間不能再開始任何事（畫面上的按鈕也已經拿掉），以防停在舊畫面上按到
-  if (['start', 'again', 'float', 'switch', 'late'].includes(act) && elapsedMinutes(dk, now) >= SLEEP_MIN) return;
+  if (['start', 'again', 'float', 'switch', 'late'].includes(act) && elapsedMinutes(dk, now) >= sleepOn(dk)) return;
   let message = '';
   if (act === 'late') {
     // 忘了按開始時補記：時間不對就留在欄位上顯示原因，不重畫。選項的值是 t:任務 id 或 f:浮動事項 id

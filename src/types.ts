@@ -150,8 +150,11 @@ export interface Settings {
   template: WeekTemplate;
   /** 浮動事項的先後階段，依先後排好。設定檔裡沒有時用 config/schedule.ts 的 DEFAULT_STAGES */
   stages: Stage[];
-  /** 就寢時間 HH:MM，任何任務都不能排到這之後。設定檔裡沒有時用 DEFAULT_SLEEP_TIME */
-  sleep: string;
+  /**
+   * 每天的就寢時間：星期（0=日）對應 HH:MM，那一天任何任務都不能排到這之後。
+   * 舊版只有一個時間，讀進來時七天都用它；設定檔裡沒有時用 DEFAULT_SLEEP_TIME
+   */
+  sleep: Record<number, string>;
   /** 每週回顧的問題，依畫面上的順序。設定檔裡沒有時用 config/habits.ts 的 DEFAULT_QUESTIONS */
   questions: ReviewQuestion[];
   /** 用調色盤新增的螢光筆顏色，依新增的先後 */

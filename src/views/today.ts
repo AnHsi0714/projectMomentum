@@ -14,7 +14,7 @@ import { DAY_NAMES, DAY_THEME } from '../config/schedule';
 import { settle } from '../lib/log';
 import { blocksFor, floatsFor, isConfirmed, isRecovering, pendingFor } from '../lib/schedule';
 import { data } from '../lib/store';
-import { SLEEP_MIN } from '../lib/blocks';
+import { sleepOn } from '../lib/blocks';
 import { currentTime, dkey, elapsedMinutes, fmtMD, fmtTime, isToday, toMin, weekDates } from '../lib/time';
 import { state } from '../state';
 
@@ -44,7 +44,7 @@ export function renderToday(): TemplateResult {
 
   // 插入任務的預設開始時間：今天是現在（進位到 5 分鐘），其他日子留空
   const soon = Math.ceil(elapsed / 5) * 5;
-  const defaultStart = today && soon < SLEEP_MIN ? fmtTime(soon) : '';
+  const defaultStart = today && soon < sleepOn(dk) ? fmtTime(soon) : '';
 
   const title = html`${fmtMD(sel)} 週${DAY_NAMES[day]}${today ? html`<span class="badge badge-today">今天</span>` : ''}`;
 

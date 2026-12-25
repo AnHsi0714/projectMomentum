@@ -1,7 +1,7 @@
 import type { Block, Entry, Float } from '../types';
 import {
   blanks, conflicts, copyBlock, dayProblems, durOf, isClock, LIFE_TYPES, mergeTouching, moveBlock, newId,
-  resizeBlock, sameTask, SLEEP_MIN, sortBlocks, STEP_MIN, touches, withClock, type Conflict, type Problem,
+  resizeBlock, sameTask, sleepOn, sortBlocks, STEP_MIN, touches, withClock, type Conflict, type Problem,
 } from './blocks';
 import { isKnownType } from './kinds';
 import { contentLabel, logFor, plannedEnd, replaceLog } from './log';
@@ -74,7 +74,7 @@ function buildRows(dk: string, plan: Block[], now: Date): DraftRow[] {
     const end = e.end
       ? toMin(e.end)
       : Math.max(plannedEnd(dk, e, plan, floats), Math.ceil((elapsed + 1) / STEP_MIN) * STEP_MIN, s + STEP_MIN);
-    const finish = Math.min(end, SLEEP_MIN);
+    const finish = Math.min(end, sleepOn(dk));
     if (finish <= s) return [];
     const rec: Rec = { ref: e.ref };
     if (e.float) rec.float = true;
@@ -163,11 +163,12 @@ export function sortDraft(d: Draft, keep?: DraftRow): number {
  * 只看開始調整時的樣子與目前最早的任務的整點，拖動第一個任務時刻度不會跟著跑。
  */
 export function stripStart(d: Draft): number {
-  const hour = (b: Block | undefined) => (b ? Math.floor(toMin(b.start) / 60) * 60 : SLEEP_MIN);
+  const sleep = sleepOn(d.date);
+  const hour = (b: Block | undefined) => (b ? Math.floor(toMin(b.start) / 60) * 60 : sleep);
   const first = d.blocks.reduce<Block | undefined>((a, b) => (!a || toMin(b.start) < toMin(a.start) ? b : a), undefined);
   // 浮動的起床不在時間表上：從起床準備完的整點開始，早上的任務才拖得到更早
   const wake = wakeFor(parseKey(d.date).getDay());
-  const afterWake = wake?.start ? Math.floor((toMin(wake.start) + wake.minutes) / 60) * 60 : SLEEP_MIN;
+  const afterWake = wake?.start ? Math.floor((toMin(wake.start) + wake.minutes) / 60) * 60 : sleep;
   return Math.max(0, Math.min(hour(d.original[0]), hour(first), afterWake));
 }
 
@@ -235,10 +236,10 @@ export function toggleDone(d: Draft, index: number, now: Date): Result {
 
 /** 在時間條上整塊移動第 index 個任務到 start（分鐘數），可以蓋過其他任務 */
 export const moveRow = (d: Draft, index: number, start: number): void =>
-  moveBlock(d.blocks, index, start, stripStart(d));
+  moveBlock(d.blocks, index, start, stripStart(d), sleepOn(d.date));
 
 /** 在時間條上改第 index 個任務的結束時間（分鐘數） */
-export const resizeRow = (d: Draft, index: number, end: number): void => resizeBlock(d.blocks, index, end);
+export const resizeRow = (d: Draft, index: number, end: number): void => resizeBlock(d.blocks, index, end, sleepOn(d.date));
 
 /** 插入時填的內容。float 有值時插入的是那個浮動事項（名稱、類型照它），用來補記忘了按的吃飯、洗澡 */
 export interface NewTask {
@@ -266,7 +267,8 @@ const conflictNote = (d: Draft): string => {
 export function insertRow(d: Draft, t: NewTask, now: Date): Result {
   const s = toMin(t.start);
   const elapsed = elapsedMinutes(d.date, now);
-  if (s + t.minutes > SLEEP_MIN) return { ok: false, error: `要在 ${fmtTime(SLEEP_MIN)} 前結束，不延後睡眠來補進度。` };
+  const sleep = sleepOn(d.date);
+  if (s + t.minutes > sleep) return { ok: false, error: `要在 ${fmtTime(sleep)} 前結束，不延後睡眠來補進度。` };
   if (t.float && s > elapsed) return { ok: false, error: `浮動事項只能記已經發生的，開始要在現在（${fmtTime(elapsed)}）之前。` };
   const end = fmtTime(s + t.minutes);
   const id = newId();
@@ -315,7 +317,7 @@ export function restorePending(d: Draft, k: number, now: Date): Result {
   const b = d.pending[k];
   if (!b) return { ok: false, error: '找不到這個任務。' };
   const from = elapsedMinutes(d.date, now);
-  const open = blanks(d.blocks)
+  const open = blanks(d.blocks, sleepOn(d.date))
     .map(([s, e]): [number, number] => [Math.max(s, from), e])
     .filter(([s, e]) => e - s >= STEP_MIN);
   if (!open.length) return { ok: false, error: '時間表上已經沒有空白，請先刪除或縮短其他任務。' };
@@ -364,13 +366,13 @@ export type ConfirmResult = { problems: Problem[] } | { conflicts: Conflict[] } 
  * 還在進行的，計畫長度改成做過的加上這一段，預計結束才會落在時間條上拉到的地方。
  * 原本沒有計畫的（插入時就記成有做的），計畫就是第一段開始到最後一段結束。
  */
-function recordedPlan(ref: string, segs: DraftRow[], old: Block | undefined, running: boolean): Block {
+function recordedPlan(ref: string, segs: DraftRow[], old: Block | undefined, running: boolean, sleep: number): Block {
   const last = segs[segs.length - 1];
   let start: number;
   let end: number;
   if (old) {
     start = toMin(old.start);
-    end = running ? Math.min(start + segs.reduce((sum, b) => sum + durOf(b), 0), SLEEP_MIN) : toMin(old.end);
+    end = running ? Math.min(start + segs.reduce((sum, b) => sum + durOf(b), 0), sleep) : toMin(old.end);
   } else {
     start = toMin(segs[0].start);
     end = toMin(last.end);
@@ -388,7 +390,7 @@ function recordedPlan(ref: string, segs: DraftRow[], old: Block | undefined, run
 export function confirmDraft(d: Draft, now: Date): ConfirmResult {
   const elapsed = elapsedMinutes(d.date, now);
   const problems = [
-    ...dayProblems(d.blocks),
+    ...dayProblems(d.blocks, sleepOn(d.date)),
     ...d.blocks.flatMap((b, index): Problem[] =>
       b.rec && toMin(b.start) > elapsed ? [{ index, field: 'time', message: `還沒到 ${b.start}，不能記成有做。` }] : [],
     ),
@@ -425,7 +427,7 @@ export function confirmDraft(d: Draft, now: Date): ConfirmResult {
   const refs = [...new Set(done.filter(b => !b.rec!.float).map(b => b.rec!.ref))];
   const recPlans = refs.map(ref => {
     const segs = done.filter(b => b.rec!.ref === ref);
-    return recordedPlan(ref, segs, oldPlan.find(b => b.id === ref), segs.some(b => isRunningRow(d.date, b, now)));
+    return recordedPlan(ref, segs, oldPlan.find(b => b.id === ref), segs.some(b => isRunningRow(d.date, b, now)), sleepOn(d.date));
   });
   const plan = rows.filter(b => !b.rec).map(({ rec: _, ...b }) => b);
 

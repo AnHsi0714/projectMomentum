@@ -1,5 +1,5 @@
 import type { Block, Entry, Float } from '../types';
-import { durOf, isClock, isWake, SLEEP_MIN } from './blocks';
+import { durOf, isClock, isWake, sleepOn } from './blocks';
 import { habitOf } from './kinds';
 import { blocksFor, floatsFor, isCanceled } from './schedule';
 import { data, save } from './store';
@@ -40,7 +40,7 @@ export function statusOf(dk: string, b: Block, now: Date): Status {
   const st = refStatus(dk, b.id, now);
   if (st === 'cut') {
     if (isFull(dk, b)) return 'done';
-    return elapsedMinutes(dk, now) >= SLEEP_MIN ? 'unfinished' : 'cut';
+    return elapsedMinutes(dk, now) >= sleepOn(dk) ? 'unfinished' : 'cut';
   }
   return st === 'todo' && elapsedMinutes(dk, now) >= toMin(b.end) ? 'missed' : st;
 }
@@ -52,7 +52,7 @@ export const isFull = (dk: string, b: Block, extra = 0): boolean => spentOn(dk, 
 export function refStatus(dk: string, ref: string, now: Date): Status {
   const es = entriesOf(dk, ref);
   const last = es[es.length - 1];
-  if (!last) return elapsedMinutes(dk, now) >= SLEEP_MIN ? 'missed' : 'todo';
+  if (!last) return elapsedMinutes(dk, now) >= sleepOn(dk) ? 'missed' : 'todo';
   if (!last.end) return 'running';
   return last.cut ? 'cut' : 'done';
 }
@@ -443,7 +443,8 @@ export function settle(dk: string, blocks: Block[], now: Date): boolean {
   const m = elapsedMinutes(dk, now);
   const s = toMin(r.start);
   const stops = blocks.filter(isClock).map(b => toMin(b.start)).filter(t => t > s && t <= m);
-  if (m >= SLEEP_MIN) stops.push(SLEEP_MIN);
+  const sleep = sleepOn(dk);
+  if (m >= sleep) stops.push(sleep);
   if (!stops.length) return false;
   // 不是自己按的結束：做滿了算完成，沒做滿記成中斷，固定時段過了還能繼續
   const at = Math.min(...stops);

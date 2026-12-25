@@ -55,6 +55,8 @@ export interface StripOptions {
   /** 時間條上方與下方另外放的內容，例如標題、衝突清單 */
   head?: TemplateResult;
   foot?: TemplateResult;
+  /** 就寢時間（分鐘），最後一個任務之後的空白畫到這裡。沒給就是右端 */
+  sleep?: number;
   /** 類型的螢光筆 class，沒給就照存好的設定（設定頁傳草稿裡的顏色） */
   markOf?: (type: string) => string;
 }
@@ -106,7 +108,7 @@ export function timeStrip(o: StripOptions): TemplateResult {
     ${o.head ?? ''}
     <div class="strip-scroll">
       <div class="strip-track" data-lo=${lo} data-hi=${hi} style="--lanes: ${count}; width: max(100%, ${((hi - lo) / STEP_MIN) * REM_PER_STEP}rem)">
-        ${blanks(blocks)
+        ${blanks(blocks, o.sleep ?? hi)
           .filter(([, e]) => e > lo)
           .map(([s0, e]) => {
             const s = Math.max(s0, lo);

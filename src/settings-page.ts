@@ -1,13 +1,13 @@
-import { DAY_NAMES, DEFAULT_TEMPLATE } from './config/schedule';
-import { applySleepTime, parseTimeInput } from './lib/blocks';
+import { DAY_NAMES, DEFAULT_SLEEP_TIME, DEFAULT_TEMPLATE } from './config/schedule';
+import { applySleepTimes, parseTimeInput } from './lib/blocks';
 import {
-  addDraftColor, addDraftHabit, addDraftQuestion, addDraftStage, addDraftType, checkSettingsDraft, commitSettingsDraft, dayDraft, draftSleep, habitUsers,
+  addDraftColor, addDraftHabit, addDraftQuestion, addDraftStage, addDraftType, checkSettingsDraft, commitSettingsDraft, dayDraft, habitUsers,
   isSettingsDirty, moveDraftHabit, moveDraftQuestion, moveDraftStage, pushUndo, questionsToSave, reassignStage, stageUsers, typesToSave,
   typeUsers, undo,
 } from './lib/settings-draft';
 import { data, saveSettings, settings } from './lib/store';
 import {
-  addRow, copyRowsFrom, moveTemplateRow, removeRow, replaceRows, resizeTemplateRow, setRepeat, setRow, sortRows, spanOf, stripRows, type ActRow,
+  addRow, copyRowsFrom, draftSleepMin, moveTemplateRow, removeRow, replaceRows, resizeTemplateRow, setRepeat, setRow, sortRows, spanOf, stripRows, type ActRow,
 } from './lib/template-draft';
 import { initListDrag } from './list-drag';
 import { reducedMotion, shake } from './lib/motion';
@@ -117,7 +117,7 @@ export function initSettingsPage(main: HTMLElement, { render, setMessage, focusS
     switch (act) {
       case 'add': {
         remember();
-        const at = addRow(d, stripFrom(d), draftSleep(sd));
+        const at = addRow(d, stripFrom(d), draftSleepMin(d));
         const row = d.rows[at];
         render();
         say(row.start
@@ -138,8 +138,9 @@ export function initSettingsPage(main: HTMLElement, { render, setMessage, focusS
       case 'default':
         remember();
         replaceRows(d, DEFAULT_TEMPLATE[d.day]);
+        d.sleep = DEFAULT_SLEEP_TIME;
         render();
-        say(`已把${dayName(d.day)}換成預設的活動，按儲存後才會生效。`);
+        say(`已把${dayName(d.day)}換成預設的活動與就寢時間 ${DEFAULT_SLEEP_TIME}，按儲存後才會生效。`);
         break;
       case 'undo': {
         if (!undo(sd)) {
@@ -173,7 +174,7 @@ export function initSettingsPage(main: HTMLElement, { render, setMessage, focusS
         const days = state.copyTo.filter(day => day !== from);
         if (!days.length) return fail('請先勾選要複製到哪幾天。');
         const names = days.map(dayName).join('、');
-        if (!confirm(`${names}原本的活動會換成${dayName(from)}的活動（按儲存後才生效）。確定要複製嗎？`)) return;
+        if (!confirm(`${names}原本的活動與就寢時間會換成${dayName(from)}的（按儲存後才生效）。確定要複製嗎？`)) return;
         remember();
         const src = dayDraft(sd, from, settings.template);
         for (const day of days) copyRowsFrom(dayDraft(sd, day, settings.template), src);
@@ -191,10 +192,11 @@ export function initSettingsPage(main: HTMLElement, { render, setMessage, focusS
     const sd = currentSettingsDraft();
     if (!isSettingsDirty(sd)) return say('沒有要儲存的變更。');
     const bad = checkSettingsDraft(sd, settings.template);
-    if (bad && 'sleep' in bad) {
-      state.setOpen.sleep = true;
+    if (bad?.sleep) {
+      state.setOpen.template = true;
+      state.setDay = bad.day;
       render();
-      fail(bad.sleep);
+      fail(`${dayName(bad.day)}的${bad.sleep}`);
       focusBad('set-sleep');
       return;
     }
@@ -220,7 +222,7 @@ export function initSettingsPage(main: HTMLElement, { render, setMessage, focusS
     // 沒有類型在用的自訂色不留（包括刪掉、但紀錄還用到的類型）
     settings.colors = colors.filter(c => types.some(t => t.color === c.id));
     settings.types = types;
-    applySleepTime(sleep);
+    applySleepTimes(sleep);
     saveSettings();
     render();
     say('已儲存設定。');
@@ -230,8 +232,8 @@ export function initSettingsPage(main: HTMLElement, { render, setMessage, focusS
   const onSleep = (e: Event) => {
     const t = e.target as HTMLInputElement;
     if (t.id !== 'set-sleep' || currentRoute() !== 'settings') return;
-    const sd = currentSettingsDraft();
-    sd.sleep = e.type === 'change' ? (parseTimeInput(t.value) ?? t.value) : t.value;
+    const d = currentTemplateDraft();
+    d.sleep = e.type === 'change' ? (parseTimeInput(t.value) ?? t.value) : t.value;
     if (e.type === 'change') render();
   };
   main.addEventListener('input', onSleep);
@@ -310,7 +312,7 @@ export function initSettingsPage(main: HTMLElement, { render, setMessage, focusS
     e.preventDefault();
     remember();
     const resize = e.shiftKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight');
-    const sleep = draftSleep(currentSettingsDraft());
+    const sleep = draftSleepMin(d);
     if (resize) resizeTemplateRow(d, i, sp.end + step, sleep);
     else moveTemplateRow(d, i, sp.start + step, stripLo(), sleep);
     afterStripEdit(d.rows[i].id);
@@ -649,12 +651,12 @@ export const settingsStrip = {
     const i = rowAt(k);
     if (i === undefined) return;
     const d = currentTemplateDraft();
-    moveTemplateRow(d, i, start, stripLo(), draftSleep(currentSettingsDraft()));
+    moveTemplateRow(d, i, start, stripLo(), draftSleepMin(currentTemplateDraft()));
     sortRows(d);
   },
   resize(k: number, end: number): void {
     const i = rowAt(k);
-    if (i !== undefined) resizeTemplateRow(currentTemplateDraft(), i, end, draftSleep(currentSettingsDraft()));
+    if (i !== undefined) resizeTemplateRow(currentTemplateDraft(), i, end, draftSleepMin(currentTemplateDraft()));
   },
   /** 放開：重排後焦點跟著被拖的那一塊 */
   end(k: number): void {

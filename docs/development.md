@@ -39,7 +39,7 @@
 {
   "template": { "1": [{ "id": "wake", "label": "起床、盥洗、準備", "type": "wake", "mode": "clock", "start": "07:20", "minutes": 40 }, { "id": "dinner", "label": "晚餐", "type": "meal", "mode": "float", "minutes": 70, "stage": "evening" }] },
   "stages": [{ "id": "wake", "label": "起床" }, { "id": "brunch", "label": "早午餐" }, { "id": "evening", "label": "洗澡與晚餐" }],
-  "sleep": "23:30",
+  "sleep": { "0": "23:30", "1": "23:00", "2": "23:00", "3": "23:00", "4": "23:00", "5": "23:55", "6": "23:30" },
   "questions": [{ "id": "q1", "text": "本週完成了什麼？有沒有達成原定的目標？" }, { "id": "t5x2k9ab", "text": "舊的問題", "removed": true }],
   "types": [{ "id": "deep", "label": "深度工作", "color": "yellow", "habit": "project" }, { "id": "t8f2m1qz", "label": "社團", "color": "purple", "removed": true }],
   "habits": [{ "id": "project", "name": "深度工作", "target": 4, "detail": "" }],
@@ -68,7 +68,10 @@
   - `mode`：`clock` 固定（照時鐘走）、`press` 任務（按了才算）、`float` 浮動事項。
   - `clock`、`press` 一定有 `start`；`float` 的 `start` 可省略，起床寫了就是目標時間。`stage` 只有 `float` 用，是 `stages` 裡某個階段的 id。
   - `repeat` 只有 `float` 用，`true` 是一天可以做好幾次（做過照樣列出，見 `lib/log.ts` 的 `floatsLeft`）。沒有就是只做一次。
-- `sleep` 是就寢時間，18:00 到 23:55。沒有時用 `schedule.ts` 的 `DEFAULT_SLEEP_TIME`；程式裡用 `SLEEP_TIME`、`SLEEP_MIN`，讀設定檔時更新。
+- `sleep` 是每天的就寢時間，key 是星期（`0` 是週日），18:00 到 23:55，那一天的任務都不能排到這之後。
+  - 在「設定」頁每週範本的那一天改，複製到其他天時一起複製。
+  - 舊版只有一個時間（文字），讀進來時七天都用它。缺的或格式不對的那天用 `schedule.ts` 的 `DEFAULT_SLEEP_TIME`。
+  - 程式裡用 `lib/blocks.ts` 的 `sleepOn(日期)`、`sleepMinOf(星期)` 查，讀設定檔或儲存時由 `applySleepTimes` 更新。調整過的日子照它的星期幾。
 - `stages` 是浮動事項的先後階段，順序就是先後（畫面上寫 1 到 n）。沒有時用 `schedule.ts` 的 `DEFAULT_STAGES`。
   - 舊資料的階段是數字 0、1、2，讀進來時換成預設階段的 id。
   - `id` 寫進資料後不再變，實際紀錄的 `ref` 靠它對應，同一天裡不能重複。
@@ -143,7 +146,7 @@ src/
   list-drag.ts           清單的拖曳排序：按住把手上下拖，放開才改順序（設定頁的先後階段、習慣與回顧問題）
   types.ts               型別定義
   config/
-    schedule.ts          預設的每週範本、就寢時間、每天的主題
+    schedule.ts          預設的每週範本、預設的就寢時間、每天的主題
     habits.ts            預設的習慣與每週目標、調整與恢復的說明、預設的回顧問題
     terms.ts             「規則」頁：時段的種類、取捨順序、開始與結束、完成與次數的判斷規則
     tour.ts              每頁導覽的內容
@@ -202,7 +205,7 @@ src/
   - 整份設定的草稿（每一天、先後階段、復原）在 `src/lib/settings-draft.ts`，某一天的草稿與儲存前的檢查在 `src/lib/template-draft.ts`。
   - `src/config/schedule.ts` 的 `DEFAULT_TEMPLATE` 只在設定檔沒有範本、或按「還原成預設」時使用。
   - 自由時間與彈性時間不用寫，活動之間留空就是空白。
-  - 就寢時間在「設定」頁改，時段名稱照 `src/config/terms.ts` 的用詞。
+  - 就寢時間在「設定」頁每週範本的那一天改，每天可以不同。時段名稱照 `src/config/terms.ts` 的用詞。
   - 只想臨時改某一天，用畫面上的「調整時間表」。
 - **改類型或任務對應的習慣**：在「設定」頁改，存在 `data/settings.json` 的 `types`。`kinds.ts` 的 `DEFAULT_TYPES` 只是第一次執行時的預設值。
 - **改習慣或每週目標**：在「設定」頁改，存在 `data/settings.json` 的 `habits`。`habits.ts` 的 `DEFAULT_HABITS` 只是第一次執行時的預設值。
@@ -216,7 +219,7 @@ src/
   - 螢光筆色板要加顏色：`_tokens.scss` 淺色、深色各加一個 `mark-名稱`，`kinds.ts` 的 `MARK_COLORS` 與 `types.ts` 的 `MarkColor` 加上它，`_components.scss` 的 `.hl-*` 清單也加上。對比檢查會自動涵蓋新顏色。
 - **改規則**：編輯 `docs/rules.md`。規則若影響程式要同步改：
   - 調整與恢復的說明：`habits.ts`
-  - 就寢時間：`schedule.ts` 的 `SLEEP_TIME`
+  - 就寢時間：「設定」頁，預設值是 `schedule.ts` 的 `DEFAULT_SLEEP_TIME`
   - 名詞、取捨順序與規則頁：`terms.ts`
 - **記待辦**：還沒完成的工作寫在根目錄的 `plan.md`，這份不提交（列在 `.gitignore`）。  
   每個項目底下用 checkbox 列細項，做完一項就打勾，整個區塊完成後刪掉。

@@ -1,6 +1,5 @@
 import { html, nothing, type TemplateResult } from 'lit-html';
-import { SLEEP_TIME } from '../config/schedule';
-import { isClock, SLEEP_MIN } from '../lib/blocks';
+import { isClock, sleepOn, sleepTimeOn } from '../lib/blocks';
 import { markClass } from '../lib/kinds';
 import {
   currentContent, cutTasks, entriesOf, entryName, floatsLeft, lateFloats, logFor, nextContent, nextTask, plannedEnd, previousTask, remainingOf, running,
@@ -49,8 +48,8 @@ const meter = (m: number, s: number, e: number) =>
 const OVER_RATIO = 1.5;
 
 /** 「接著」：下一個任務或就寢 */
-const nextLine = (nxt: Block | undefined) =>
-  html`<p class="hero-next">${nxt ? html`接著 <b>${nxt.start}</b> ${nxt.label}` : html`接著 <b>${SLEEP_TIME}</b> 就寢`}</p>`;
+const nextLine = (dk: string, nxt: Block | undefined) =>
+  html`<p class="hero-next">${nxt ? html`接著 <b>${nxt.start}</b> ${nxt.label}` : html`接著 <b>${sleepTimeOn(dk)}</b> 就寢`}</p>`;
 
 /** 正在進行的任務或浮動事項：名稱、開始時間、已進行、進度尺、結束按鈕 */
 function runningBody(m: number, dk: string, r: Entry, planEnd: number, nxt: Block | undefined, backs: Block[]): TemplateResult {
@@ -78,7 +77,7 @@ function runningBody(m: number, dk: string, r: Entry, planEnd: number, nxt: Bloc
     ${meter(m, s, planEnd)}
     <div class="hero-foot">
       <p class="hero-meta"><span>${over > 0 ? `超過預定 ${fmtDur(over)}` : `預定 ${fmtDur(planned)}，還剩 ${fmtDur(-over)}`}</span></p>
-      ${r.float ? nothing : nextLine(nxt)}
+      ${r.float ? nothing : nextLine(dk, nxt)}
     </div>
     ${actions}`;
 }
@@ -95,7 +94,7 @@ function fixedBody(m: number, dk: string, cur: Block, nxt: Block | undefined): T
     ${meter(m, s, e)}
     <div class="hero-foot">
       <p class="hero-meta"><span>已進行 ${fmtDur(m - s)}</span><span aria-hidden="true">・每格 ${fmtDur(tickStep(e - s))}</span></p>
-      ${nextLine(nxt)}
+      ${nextLine(dk, nxt)}
     </div>`;
 }
 
@@ -166,17 +165,17 @@ function restBody(
       : nothing,
   ];
   // 過了就寢時間：不再列任何開始、繼續的按鈕，就寢後開始的紀錄也會被自動結束
-  if (m >= SLEEP_MIN) {
+  if (m >= sleepOn(dk)) {
     return html`<p class="hero-eyebrow">現在</p>
       <h2 class="hero-title">就寢</h2>
       <div class="hero-foot">
-        <p class="hero-next">已經過了就寢時間 ${SLEEP_TIME}，今天到這裡。沒做完的不延後睡眠來補。</p>
+        <p class="hero-next">已經過了就寢時間 ${sleepTimeOn(dk)}，今天到這裡。沒做完的不延後睡眠來補。</p>
       </div>`;
   }
   return html`<p class="hero-eyebrow">現在</p>
     <h2 class="hero-title">${beforeDay ? '起床前' : '休息'}</h2>
     <div class="hero-foot">
-      <p class="hero-next">${next ? html`下一個：<b>${next.label}</b>，${when}` : html`今天的任務都結束了，${SLEEP_TIME} 就寢。不延後睡眠來補進度。`}</p>
+      <p class="hero-next">${next ? html`下一個：<b>${next.label}</b>，${when}` : html`今天的任務都結束了，${sleepTimeOn(dk)} 就寢。不延後睡眠來補進度。`}</p>
     </div>
     ${next || cut.length || again ? html`<div class="hero-actions">${buttons}</div>` : nothing}`;
 }
@@ -225,9 +224,9 @@ export function hero(now: Date, dk: string, blocks: Block[], floats: Float[], ad
     lateTasks = [...cut, ...(next ? [next] : []), ...(again ? [again] : [])].filter((b, k, all) => all.findIndex(x => x.id === b.id) === k);
   }
   // 過了就寢時間也不列浮動事項
-  const tools = adjusting || (r && r.float) || m >= SLEEP_MIN ? nothing : floatTools(dk, floatsLeft(dk, floats));
+  const tools = adjusting || (r && r.float) || m >= sleepOn(dk) ? nothing : floatTools(dk, floatsLeft(dk, floats));
   // 忘了按開始：休息時列任務與浮動事項；正在做事時只列浮動事項（例如已經開始做事才想到要補起床）
-  const late = adjusting || m >= SLEEP_MIN ? nothing : lateForm(lateTasks, lateFloats(dk, floats));
+  const late = adjusting || m >= sleepOn(dk) ? nothing : lateForm(lateTasks, lateFloats(dk, floats));
   // 剛才的操作可以復原，直到下一個操作、換頁或換日期（見 state.undo）
   const undo = state.undo?.dk === dk && !adjusting
     ? html`<p class="hero-undo"><button type="button" class="btn" data-run="undo">復原<span class="hero-btn-note">剛才：${state.undo.what}</span></button></p>`

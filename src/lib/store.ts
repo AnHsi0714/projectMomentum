@@ -1,9 +1,9 @@
 import { DEFAULT_HABITS, DEFAULT_QUESTIONS } from '../config/habits';
 import { DEFAULT_TYPES } from '../config/kinds';
-import { DEFAULT_SLEEP_TIME, DEFAULT_STAGES, DEFAULT_TEMPLATE } from '../config/schedule';
+import { DEFAULT_STAGES, DEFAULT_TEMPLATE } from '../config/schedule';
 import type { AppData, Block, Entry, Settings } from '../types';
 import {
-  applySleepTime, blocksOf, isBlockType, isSleepTime, isTime, legacyType, parseBlocks, parseColors, parseHabits, parsePending, parseQuestions, parseStages,
+  applySleepTimes, blocksOf, isBlockType, isTime, legacyType, parseBlocks, parseColors, parseHabits, parsePending, parseQuestions, parseSleepTimes, parseStages,
   parseTemplate, parseTypes,
 } from './blocks';
 import { parseKey, toMin } from './time';
@@ -22,7 +22,7 @@ export const data: AppData = emptyData();
 export const settings: Settings = {
   template: parseTemplate(DEFAULT_TEMPLATE, DEFAULT_TEMPLATE),
   stages: parseStages(DEFAULT_STAGES, DEFAULT_STAGES),
-  sleep: DEFAULT_SLEEP_TIME,
+  sleep: parseSleepTimes(undefined),
   questions: parseQuestions(DEFAULT_QUESTIONS, DEFAULT_QUESTIONS),
   habits: parseHabits(DEFAULT_HABITS, DEFAULT_HABITS),
   colors: [],
@@ -88,8 +88,8 @@ function parseEntry(raw: unknown): Entry | null {
  */
 function mergeSettings(src: Partial<Record<keyof Settings, unknown>>) {
   // 就寢時間要先讀：範本裡的活動要在就寢前結束
-  settings.sleep = isSleepTime(src.sleep) ? src.sleep : DEFAULT_SLEEP_TIME;
-  applySleepTime(settings.sleep);
+  settings.sleep = parseSleepTimes(src.sleep);
+  applySleepTimes(settings.sleep);
   settings.template = parseTemplate(src.template, DEFAULT_TEMPLATE);
   settings.stages = parseStages(src.stages, DEFAULT_STAGES);
   settings.questions = parseQuestions(src.questions, DEFAULT_QUESTIONS);

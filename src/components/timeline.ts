@@ -1,7 +1,7 @@
 import { html, nothing, type TemplateResult } from 'lit-html';
 import { live } from 'lit-html/directives/live.js';
 import { MARK_COLORS } from '../config/kinds';
-import { LIFE_TYPES, isClock, SLEEP_MIN } from '../lib/blocks';
+import { LIFE_TYPES, isClock, sleepOn } from '../lib/blocks';
 import { draftConflicts, isRunningRow, rowContent, type Draft } from '../lib/draft';
 import { activeTypes, habitOf, markClass, typeLabel } from '../lib/kinds';
 import { settings } from '../lib/store';
@@ -213,12 +213,13 @@ function blankRow(s: number, e: number, elapsed: number): TemplateResult {
 function withBlanks<T extends { start: number; end: number }>(
   rows: T[],
   elapsed: number,
+  sleep: number,
   render: (r: T, i: number) => TemplateResult,
 ): TemplateResult[] {
   let end = 0;
   return rows.flatMap((r, i) => {
     end = Math.max(end, r.end);
-    const next = i + 1 < rows.length ? rows[i + 1].start : SLEEP_MIN;
+    const next = i + 1 < rows.length ? rows[i + 1].start : sleep;
     return next > end ? [render(r, i), blankRow(end, next, elapsed)] : [render(r, i)];
   });
 }
@@ -233,9 +234,9 @@ export function timeline(dk: string, blocks: Block[], now: Date, draft: Draft | 
   if (draft) {
     const clash = new Set(draftConflicts(draft).flatMap(c => [c.a, c.b]));
     const rows = draft.blocks.map(b => ({ start: toMin(b.start), end: toMin(b.end) }));
-    items = withBlanks(rows, elapsed, (_, i) => editRow(draft, i, now, clash.has(i)));
+    items = withBlanks(rows, elapsed, sleepOn(dk), (_, i) => editRow(draft, i, now, clash.has(i)));
   } else {
-    items = withBlanks(viewItems(dk, blocks, now), elapsed, viewRow);
+    items = withBlanks(viewItems(dk, blocks, now), elapsed, sleepOn(dk), viewRow);
   }
   return html`<ol class="timeline" id="timeline" role="list">${items.length ? items : html`<li class="slot-empty">這一天沒有安排。</li>`}</ol>`;
 }

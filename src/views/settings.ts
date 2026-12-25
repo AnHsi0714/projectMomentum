@@ -4,17 +4,17 @@ import { live } from 'lit-html/directives/live.js';
 import { MARK_COLORS } from '../config/kinds';
 import { STRIP_KEYS } from '../config/tour';
 import { ANY_STAGE, DAY_NAMES } from '../config/schedule';
-import { SLEEP_RANGE, TARGET_RANGE } from '../lib/blocks';
+import { sleepRange, TARGET_RANGE } from '../lib/blocks';
 import { colorName, markClass, typeLabel } from '../lib/kinds';
 import { fmtTime, currentTime, dkey } from '../lib/time';
 import { timeStrip, type StripSeg } from '../components/time-strip';
 import { viewHead } from '../components/view-head';
 import { isAdjusted } from '../lib/schedule';
 import {
-  dayDraft, dirtyDays, dirtyNames, draftSleep, habitUsers, isSettingsDirty, stageLabels, startSettingsDraft, typeLabels, type SettingsDraft,
+  dayDraft, dirtyDays, dirtyNames, habitUsers, isSettingsDirty, stageLabels, startSettingsDraft, typeLabels, type SettingsDraft,
 } from '../lib/settings-draft';
 import { settings } from '../lib/store';
-import { liveOverlaps, spanOf, stripRows, type ActRow, type RowField, type RowProblem, type TemplateDraft } from '../lib/template-draft';
+import { draftSleepMin, isSleepDirty, liveOverlaps, spanOf, stripRows, type ActRow, type RowField, type RowProblem, type TemplateDraft } from '../lib/template-draft';
 import { state, type FoldKey } from '../state';
 import { isStripDragging } from '../strip-drag';
 import type { Block, BlockType, CustomColor, Habit, Mode, ReviewQuestion, Stage, TypeDef } from '../types';
@@ -107,7 +107,7 @@ function templateStrip(d: TemplateDraft, overlaps: RowProblem[], sleep: number, 
   const lo = stripStart(segs.map(x => x.start), sleep);
   const hi = Math.max(sleep, ...segs.map(x => x.end));
   return timeStrip({
-    lo, hi, segs, clashText: '有重疊', id: 'set-strip', className: 'set-strip', label: '時間條', describedby: 'set-strip-help',
+    lo, hi, segs, sleep, clashText: '有重疊', id: 'set-strip', className: 'set-strip', label: '時間條', describedby: 'set-strip-help',
     markOf: t => markClass(t, types),
   });
 }
@@ -288,7 +288,7 @@ function fold(key: FoldKey, title: string, body: TemplateResult): TemplateResult
 export function renderSettings(): TemplateResult {
   const sd = currentSettingsDraft();
   const d = currentTemplateDraft();
-  const sleep = draftSleep(sd);
+  const sleep = draftSleepMin(d);
   const overlaps = liveOverlaps(d.rows);
   const from = state.copyFrom ?? d.day;
   const dayName = `週${DAY_NAMES[d.day]}`;
@@ -298,19 +298,17 @@ export function renderSettings(): TemplateResult {
   const touchesToday = dirtyDays(sd).includes(today.getDay()) && !isAdjusted(dkey(today));
   return html`${viewHead('設定', '每週範本：每天原定的活動', 'settings')}
     <div class="stack set-page">
-      ${fold('sleep', '就寢時間', html`
-        <p class="hint" id="sleep-note">任何任務都不能排到這之後。24 小時制，${SLEEP_RANGE[0]} 到 ${SLEEP_RANGE[1]}。</p>
-        <div class="insert-fields set-sleep">
-          <label class="field-label" for="set-sleep">就寢時間<input type="text" id="set-sleep" inputmode="numeric" autocomplete="off"
-            placeholder="例如 2330" maxlength="5" .value=${live(sd.sleep)} aria-describedby="sleep-note"></label>
-        </div>`)}
-
       ${fold('template', `每週範本：${dayName}`, html`
         <p class="hint" id="set-modes"><strong>固定</strong>照時鐘走，<strong>任務</strong>按了才開始，<strong>浮動事項</strong>不排時間、要做時再按。</p>
         <p class="hint" id="set-strip-help">拖動改時間，拖右邊緣改長度，點一下改內容。<span class="sr-only">${STRIP_KEYS}按 Enter 修改內容。</span></p>
         <div class="set-sticky">
           ${dayButtons(sd, d.day)}
           ${templateStrip(d, overlaps, sleep, sd.types)}
+        </div>
+        <div class="set-sleep">
+          <label class="field-label" for="set-sleep">${dayName}的就寢時間<input type="text" id="set-sleep" inputmode="numeric" autocomplete="off"
+            placeholder="例如 2330" maxlength="5" .value=${live(d.sleep)} aria-describedby="sleep-note"></label>
+          <p class="hint" id="sleep-note">這一天的任務都不能排到這之後。24 小時制，${sleepRange()[0]} 到 ${sleepRange()[1]}。複製到其他天時一起複製。${isSleepDirty(d) ? html`<span class="sr-only">（未儲存）</span>` : ''}</p>
         </div>
         <div class="add-bar"><button type="button" class="btn btn-add" data-set-act="add">${PLUS}新增活動</button></div>
         ${d.rows.length
@@ -323,7 +321,7 @@ export function renderSettings(): TemplateResult {
       ${fold('copy', '複製到其他天', html`
         <fieldset class="insert-form">
           <legend>從哪一天複製到哪幾天</legend>
-          <p class="hint" id="copy-note">勾選的日子，原本的活動會被換掉。</p>
+          <p class="hint" id="copy-note">勾選的日子，原本的活動與就寢時間會被換掉。</p>
           <div class="insert-fields">
             <label class="field-label" for="copy-from">從<select id="copy-from" .value=${live(String(from))} aria-describedby="copy-note">
               ${WEEK_ORDER.map(day => html`<option value=${day} ?selected=${day === from}>週${DAY_NAMES[day]}</option>`)}

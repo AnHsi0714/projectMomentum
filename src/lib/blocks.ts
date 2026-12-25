@@ -1,8 +1,8 @@
 import { MARK_COLORS } from '../config/kinds';
-import { ANY_STAGE, DEFAULT_STAGES, setSleepTime, SLEEP_TIME } from '../config/schedule';
+import { ANY_STAGE, DEFAULT_SLEEP_TIME, DEFAULT_STAGES } from '../config/schedule';
 import type { Activity, Block, BlockType, CustomColor, Float, Habit, ReviewQuestion, Stage, TypeDef, WeekTemplate } from '../types';
 import { fitMark, isHex } from './color';
-import { fmtTime, toMin } from './time';
+import { fmtTime, parseKey, toMin } from './time';
 
 // 這個檔案只放時段的純運算（驗證、分類、拖動、衝突），不碰儲存，方便單獨測試。
 // 每週範本的活動轉成一天的時段時分成三種（見 types.ts 的 Mode）：
@@ -12,20 +12,43 @@ import { fmtTime, toMin } from './time';
 // 休息不另外列，就是任務之間的空白。一天的時間表只放固定與任務；
 // 調整時任務可以暫時重疊，沒有衝突才能儲存。
 
-/** 就寢時間的分鐘數，任何任務都不能排到這之後；時間本身在 config/schedule.ts 的 SLEEP_TIME */
-export let SLEEP_MIN = toMin(SLEEP_TIME);
+/** 每天的就寢時間：星期（0=日）對應 HH:MM，任何任務都不能排到那天的就寢時間之後。讀設定檔或儲存設定時由 applySleepTimes 更新 */
+let sleepTimes: Record<number, string> = {};
 
 /** 就寢時間可以設的範圍：18:00 到 23:55（一天在午夜結束，還不支援過午夜才睡） */
-export const SLEEP_RANGE: [string, string] = ['18:00', '23:55'];
+export const sleepRange = (): [string, string] => ['18:00', '23:55'];
 
 /** 就寢時間格式正確、在範圍內 */
 export const isSleepTime = (v: unknown): v is string =>
-  isTime(v) && toMin(v) >= toMin(SLEEP_RANGE[0]) && toMin(v) <= toMin(SLEEP_RANGE[1]);
+  isTime(v) && toMin(v) >= toMin(sleepRange()[0]) && toMin(v) <= toMin(sleepRange()[1]);
 
-/** 換就寢時間（讀設定檔或儲存設定時），SLEEP_TIME 與 SLEEP_MIN 一起更新 */
-export function applySleepTime(t: string): void {
-  setSleepTime(t);
-  SLEEP_MIN = toMin(t);
+/** 換就寢時間（讀設定檔或儲存設定時） */
+export function applySleepTimes(t: Record<number, string>): void {
+  sleepTimes = { ...t };
+}
+
+/** 星期幾的就寢時間 HH:MM（0=日） */
+export const sleepTimeOf = (day: number): string => sleepTimes[day] ?? DEFAULT_SLEEP_TIME;
+
+/** 星期幾的就寢時間，換成分鐘數 */
+export const sleepMinOf = (day: number): number => toMin(sleepTimeOf(day));
+
+/** 某一天（日期 key）的就寢時間，分鐘數 */
+export const sleepOn = (dk: string): number => sleepMinOf(parseKey(dk).getDay());
+
+/** 某一天（日期 key）的就寢時間 HH:MM */
+export const sleepTimeOn = (dk: string): string => sleepTimeOf(parseKey(dk).getDay());
+
+/**
+ * 讀取就寢時間。舊版只有一個時間（文字），七天都用它；新版是星期對應時間，缺的或格式不對的那天用預設
+ */
+export function parseSleepTimes(raw: unknown): Record<number, string> {
+  const out: Record<number, string> = {};
+  for (let day = 0; day < 7; day++) {
+    const v = isSleepTime(raw) ? raw : isRecord(raw) ? raw[day] : undefined;
+    out[day] = isSleepTime(v) ? v : DEFAULT_SLEEP_TIME;
+  }
+  return out;
 }
 
 /** 拖動時間條時一格 5 分鐘，每個任務也至少這麼長 */
@@ -100,13 +123,13 @@ export const isWake = (f: Pick<Float, 'type'>): boolean => f.type === 'wake';
 const MODES: ReadonlySet<unknown> = new Set(['clock', 'press', 'float']);
 
 /** 範本裡的一個活動格式是否正確：排在時間條上的要有開始時間，而且在就寢前結束 */
-function parseActivity(raw: unknown): Activity | null {
+function parseActivity(raw: unknown, sleep: number): Activity | null {
   if (!isRecord(raw)) return null;
   const { id, label, type, mode, start, minutes, stage, repeat } = raw;
   if (typeof id !== 'string' || !id || typeof label !== 'string' || !label.trim() || !isBlockType(type)) return null;
   if (!MODES.has(mode) || typeof minutes !== 'number' || !Number.isInteger(minutes) || minutes < STEP_MIN) return null;
   if (start !== undefined && !isTime(start)) return null;
-  if (mode !== 'float' && (start === undefined || toMin(start) + minutes > SLEEP_MIN)) return null;
+  if (mode !== 'float' && (start === undefined || toMin(start) + minutes > sleep)) return null;
   const stageId = legacyStage(stage);
   if (stageId === null) return null;
   const a: Activity = { id, label, type, mode: mode as Activity['mode'], minutes };
@@ -223,7 +246,7 @@ export function parseTemplate(raw: unknown, fallback: WeekTemplate): WeekTemplat
   const out: WeekTemplate = {};
   for (let day = 0; day < 7; day++) {
     const list = isRecord(raw) ? raw[day] : undefined;
-    const acts = Array.isArray(list) ? list.map(parseActivity) : null;
+    const acts = Array.isArray(list) ? list.map(a => parseActivity(a, sleepMinOf(day))) : null;
     const ok = acts && acts.every((a): a is Activity => a !== null) && new Set(acts.map(a => a!.id)).size === acts.length;
     out[day] = ok ? (acts as Activity[]) : fallback[day].map(a => ({ ...a }));
   }
@@ -390,12 +413,12 @@ export interface Problem {
  * 按下確認前的檢查：每列要有名稱；時間由時間條維持，正常不會出錯，
  * 但還是確認一次結束晚於開始、也不超過就寢。重疊另外由 conflicts 檢查。
  */
-export function dayProblems(blocks: Block[]): Problem[] {
+export function dayProblems(blocks: Block[], sleep: number): Problem[] {
   const out: Problem[] = [];
   blocks.forEach((b, i) => {
     if (!b.label.trim()) out.push({ index: i, field: 'label', message: '請輸入任務名稱。' });
     if (!isTime(b.start) || !isTime(b.end) || durOf(b) <= 0) out.push({ index: i, field: 'time', message: '時間不正確。' });
-    else if (toMin(b.end) > SLEEP_MIN) out.push({ index: i, field: 'time', message: `要在 ${SLEEP_TIME} 前結束，不延後睡眠來補進度。` });
+    else if (toMin(b.end) > sleep) out.push({ index: i, field: 'time', message: `要在 ${fmtTime(sleep)} 前結束，不延後睡眠來補進度。` });
   });
   return out;
 }
@@ -406,27 +429,27 @@ export function dayProblems(blocks: Block[]): Problem[] {
  * 整塊移動第 i 個任務，長度不變。可以越過、蓋過其他任務（變成衝突，之後再處理），
  * 最早到 earliest（時間條左端），最晚到就寢。固定時段不能動。直接改傳進來的陣列。
  */
-export function moveBlock(blocks: Block[], i: number, start: number, earliest: number): void {
+export function moveBlock(blocks: Block[], i: number, start: number, earliest: number, sleep: number): void {
   const b = blocks[i];
   if (!b || isClock(b)) return;
   const len = durOf(b);
-  const s = Math.min(Math.max(start, earliest), SLEEP_MIN - len);
+  const s = Math.min(Math.max(start, earliest), sleep - len);
   b.start = fmtTime(s);
   b.end = fmtTime(s + len);
 }
 
 /** 拉長或縮短第 i 個任務（改結束時間），至少 5 分鐘，最晚到就寢，可以蓋過後面的任務。直接改傳進來的陣列 */
-export function resizeBlock(blocks: Block[], i: number, end: number): void {
+export function resizeBlock(blocks: Block[], i: number, end: number, sleep: number): void {
   const b = blocks[i];
   if (!b || isClock(b)) return;
-  b.end = fmtTime(Math.min(Math.max(end, toMin(b.start) + STEP_MIN), SLEEP_MIN));
+  b.end = fmtTime(Math.min(Math.max(end, toMin(b.start) + STEP_MIN), sleep));
 }
 
 /**
  * 任務之間的空白，給畫面用：[開始, 結束] 分鐘數，依時間排好。
  * 任務重疊時以聯集計算，從第一個任務開始算到就寢。
  */
-export function blanks(blocks: Block[]): [number, number][] {
+export function blanks(blocks: Block[], sleep: number): [number, number][] {
   const out: [number, number][] = [];
   let reach = -1;
   for (const b of sortBlocks(blocks)) {
@@ -434,6 +457,6 @@ export function blanks(blocks: Block[]): [number, number][] {
     if (reach >= 0 && s > reach) out.push([reach, s]);
     reach = Math.max(reach, toMin(b.end));
   }
-  if (reach >= 0 && reach < SLEEP_MIN) out.push([reach, SLEEP_MIN]);
+  if (reach >= 0 && reach < sleep) out.push([reach, sleep]);
   return out;
 }
