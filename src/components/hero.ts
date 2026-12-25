@@ -3,7 +3,7 @@ import { KIND_OF } from '../config/kinds';
 import { SLEEP_TIME } from '../config/schedule';
 import { isClock, SLEEP_MIN } from '../lib/blocks';
 import {
-  currentContent, cutTasks, entriesOf, entryName, floatsLeft, logFor, nextContent, nextTask, plannedEnd, previousTask, remainingOf, running,
+  currentContent, cutTasks, entriesOf, entryName, floatsLeft, lateFloats, logFor, nextContent, nextTask, plannedEnd, previousTask, remainingOf, running,
 } from '../lib/log';
 import { isCanceled } from '../lib/schedule';
 import { state } from '../state';
@@ -19,7 +19,8 @@ import { timeRange } from './time-range';
 //   都沒有：休息，下面是下一個任務的開始按鈕、被打斷的任務與剛結束的任務的繼續按鈕。
 //     每個繼續旁邊有「開始『X II』」（下一個內容）：做完單元一休息，回來做單元二時按這個，本週的次數多算一次。
 //     同名算同一個內容，所以下一個內容的名稱加上羅馬數字（見 log.ts 的 contentLabel）。
-// 浮動事項（吃飯、洗澡、假日起床）的開始按鈕一直列在最下面，按下去會暫停正在做的任務。
+// 浮動事項（吃飯、洗澡、假日起床）的開始按鈕列在下面，按下去會暫停正在做的任務。
+// 最下面是「忘了按開始？」，補記任務或浮動事項的開始時間。
 // 按鈕用 data-run 標示動作、data-ref 標示對象，由 main.ts 處理。
 
 const progress = (m: number, s: number, e: number) => Math.min(100, Math.max(0, Math.round(((m - s) / (e - s)) * 100)));
@@ -109,19 +110,26 @@ function lastEnded(dk: string, blocks: Block[]): Block | undefined {
 }
 
 /**
- * 忘了按開始時補記：選任務、填開始時間，從那時開始記，現在還在進行。
+ * 忘了按開始時補記：選任務或浮動事項、填開始時間。
+ *   任務從那時開始記，現在還在進行。
+ *   浮動事項做滿預定長度就結束，碰到後面的紀錄就停在那裡；起床要早於今天第一筆紀錄。
+ * 選項的值前面加上 t:（任務）或 f:（浮動事項），由 main.ts 分辨。
  * 欄位沒有綁定值，重畫不會清掉填到一半的內容；按下補記後由 main.ts 讀取。
  */
-function lateForm(tasks: Block[]): TemplateResult | typeof nothing {
-  if (!tasks.length) return nothing;
-  const one = tasks.length === 1 ? tasks[0] : undefined;
+function lateForm(tasks: Block[], floats: Float[]): TemplateResult | typeof nothing {
+  const items = [...tasks.map(b => ({ value: `t:${b.id}`, label: b.label })), ...floats.map(f => ({ value: `f:${f.id}`, label: f.label }))];
+  if (!items.length) return nothing;
+  const one = items.length === 1 ? items[0] : undefined;
+  const options = (list: typeof items) => list.map(i => html`<option value=${i.value}>${i.label}</option>`);
+  const select = tasks.length && floats.length
+    ? html`<optgroup label="任務">${options(items.slice(0, tasks.length))}</optgroup>
+        <optgroup label="浮動事項">${options(items.slice(tasks.length))}</optgroup>`
+    : options(items);
   return html`<div class="hero-late" role="group" aria-labelledby="late-title">
     <span class="hero-late-label" id="late-title">忘了按開始？</span>
     ${one
-      ? html`<input type="hidden" id="late-task" value=${one.id}>`
-      : html`<label class="field-label" for="late-task">任務<select id="late-task">
-          ${tasks.map(b => html`<option value=${b.id}>${b.label}</option>`)}
-        </select></label>`}
+      ? html`<input type="hidden" id="late-task" value=${one.value}>`
+      : html`<label class="field-label" for="late-task">項目<select id="late-task">${select}</select></label>`}
     <label class="field-label" for="late-start">${one ? html`「${one.label}」從幾點開始` : '從幾點開始'}（24 小時制）<input type="text" id="late-start" inputmode="numeric" autocomplete="off" placeholder="例如 1654" size="6"></label>
     <button type="button" class="btn" data-run="late">補記開始</button>
   </div>`;
@@ -170,8 +178,7 @@ function restBody(
     <div class="hero-foot">
       <p class="hero-next">${next ? html`下一個：<b>${next.label}</b>，${when}` : html`今天的任務都結束了，${SLEEP_TIME} 就寢。不延後睡眠來補進度。`}</p>
     </div>
-    ${next || cut.length || again ? html`<div class="hero-actions">${buttons}</div>` : nothing}
-    ${lateForm([...cut, ...(next ? [next] : []), ...(again ? [again] : [])].filter((b, k, all) => all.findIndex(x => x.id === b.id) === k))}`;
+    ${next || cut.length || again ? html`<div class="hero-actions">${buttons}</div>` : nothing}`;
 }
 
 /** 浮動事項的開始按鈕：吃飯、洗澡、假日起床。按下去會暫停正在做的任務 */
@@ -200,6 +207,8 @@ export function hero(now: Date, dk: string, blocks: Block[], floats: Float[], ad
   const fixed = blocks.find(b => isClock(b) && toMin(b.start) <= m && m < toMin(b.end));
   const upcoming = blocks.find(b => toMin(b.start) > m && !isClock(b)) ?? next;
   let body: TemplateResult;
+  /** 休息時可以補記的任務：列出開始、繼續按鈕的那些 */
+  let lateTasks: Block[] = [];
   if (r) {
     // 可以回到的任務：前一個任務，加上被打斷或暫停、還沒做完的（中間隔了好幾件事也回得去），不含正在做的
     const prev = previousTask(dk, blocks);
@@ -209,13 +218,20 @@ export function hero(now: Date, dk: string, blocks: Block[], floats: Float[], ad
     body = runningBody(m, dk, r, plannedEnd(dk, r, blocks, floats), next, r.float ? [] : backs);
   }
   else if (fixed) body = fixedBody(m, dk, fixed, upcoming);
-  else body = restBody(m, dk, blocks, next, cutTasks(dk, blocks, now), lastEnded(dk, blocks), logFor(dk).length > 0);
+  else {
+    const cut = cutTasks(dk, blocks, now);
+    const again = lastEnded(dk, blocks);
+    body = restBody(m, dk, blocks, next, cut, again, logFor(dk).length > 0);
+    lateTasks = [...cut, ...(next ? [next] : []), ...(again ? [again] : [])].filter((b, k, all) => all.findIndex(x => x.id === b.id) === k);
+  }
   // 過了就寢時間也不列浮動事項
   const tools = adjusting || (r && r.float) || m >= SLEEP_MIN ? nothing : floatTools(dk, floatsLeft(dk, floats));
+  // 忘了按開始：休息時列任務與浮動事項；正在做事時只列浮動事項（例如已經開始做事才想到要補起床）
+  const late = adjusting || m >= SLEEP_MIN ? nothing : lateForm(lateTasks, lateFloats(dk, floats));
   // 剛才的操作可以復原，直到下一個操作、換頁或換日期（見 state.undo）
   const undo = state.undo?.dk === dk && !adjusting
     ? html`<p class="hero-undo"><button type="button" class="btn" data-run="undo">復原<span class="hero-btn-note">剛才：${state.undo.what}</span></button></p>`
     : nothing;
-  return html`<section class="hero ${adjusting ? 'is-adjusting' : ''}" id="now-card">${body}${adjusting ? nothing : tools}
+  return html`<section class="hero ${adjusting ? 'is-adjusting' : ''}" id="now-card">${body}${adjusting ? nothing : tools}${late}
     <p class="form-msg" id="hero-msg" role="status"></p>${undo}</section>`;
 }

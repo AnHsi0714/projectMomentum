@@ -302,6 +302,48 @@ export function startTaskAt(dk: string, b: Block, at: number): void {
   save();
 }
 
+/**
+ * 「忘了按開始？」可以補記的浮動事項：還列著開始按鈕的（見 floatsLeft），
+ * 加上還沒記過的起床。已經開始做別的事之後，起床不再列開始按鈕，但仍然可以補記。
+ */
+export function lateFloats(dk: string, floats: Float[]): Float[] {
+  const left = floatsLeft(dk, floats);
+  const wake = floats.find(f => isWake(f) && !entriesOf(dk, f.id).length && !left.includes(f));
+  return wake ? [wake, ...left] : left;
+}
+
+/**
+ * 補記浮動事項：從 at（分鐘數）開始，做滿預定長度就結束；碰到下一段紀錄或固定時段開始，就結束在那時。
+ * 一直到現在都沒碰到，表示還在進行，end 是 undefined。不能補記時回傳原因。
+ *   要在現在之前，不能落在做過的紀錄或固定時段裡。
+ *   起床要早於今天第一筆紀錄。
+ */
+export function lateFloatSpan(dk: string, blocks: Block[], f: Float, at: number, now: Date): { end?: number } | string {
+  const m = elapsedMinutes(dk, now);
+  if (at > m) return `${fmtTime(at)} 還沒到，補記的開始時間要在現在之前。`;
+  const log = logFor(dk);
+  if (isWake(f) && log.length && at >= toMin(log[0].start)) {
+    return `今天第一筆紀錄是 ${log[0].start}，起床時間要在這之前。`;
+  }
+  const inside = log.find(e => toMin(e.start) <= at && at < (e.end ? toMin(e.end) : m));
+  if (inside) return `${fmtTime(at)} 正在做「${entryName(dk, inside)}」，請換一個時間，或在調整時間表裡改。`;
+  const fixed = blocks.find(b => isClock(b) && toMin(b.start) <= at && at < toMin(b.end));
+  if (fixed) return `${fmtTime(at)} 是固定時段「${fixed.label}」，請換一個時間，或在調整時間表裡改。`;
+  const later = [...log.map(e => toMin(e.start)), ...blocks.filter(isClock).map(b => toMin(b.start))].filter(t => t > at && t <= m);
+  const stop = Math.min(at + f.minutes, ...later);
+  return stop >= m && !later.length ? {} : { end: stop };
+}
+
+/** 補記浮動事項：照開始時間插進紀錄裡。end 沒有的話是還在進行。先用 lateFloatSpan 算出結束時間 */
+export function startFloatAt(dk: string, f: Float, at: number, end?: number): void {
+  const log = (data.log[dk] ??= []);
+  const e: Entry = { ref: f.id, label: f.label, type: f.type, start: fmtTime(at), float: true };
+  if (end !== undefined) e.end = fmtTime(end);
+  const k = log.findIndex(x => toMin(x.start) > at);
+  log.splice(k < 0 ? log.length : k, 0, e);
+  save();
+}
+
 /** 開始一個浮動事項。正在做的任務先中斷，之後可以繼續；正在做的浮動事項直接結束 */
 export function startFloat(dk: string, f: Float, now: Date): void {
   const m = elapsedMinutes(dk, now);

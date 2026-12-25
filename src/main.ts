@@ -8,13 +8,13 @@ import {
   setField, sortDraft, startDraft, toggleDone, toggleLock, type Draft, type Result,
 } from './lib/draft';
 import {
-  currentContent, endRunning, entryName, keepRunning, lateStartProblem, logFor, nextContent, pauseRunning, remainingOf, restoreDay, running,
-  snapshotDay, startFloat, startTask, startTaskAt,
+  currentContent, endRunning, entryName, keepRunning, lateFloatSpan, lateStartProblem, logFor, nextContent, pauseRunning, remainingOf, restoreDay, running,
+  snapshotDay, startFloat, startFloatAt, startTask, startTaskAt,
 } from './lib/log';
 import { reducedMotion, shake } from './lib/motion';
 import { blocksFor, floatsFor, setRecover } from './lib/schedule';
 import { data, exportJson, importJson, load, save, setStatusListener, type SaveStatus } from './lib/store';
-import { addDays, currentTime, dkey, elapsedMinutes, fmtDur, fmtMD, isDone, isToday, mondayOf, pad, parseKey, toMin } from './lib/time';
+import { addDays, currentTime, dkey, elapsedMinutes, fmtDur, fmtMD, fmtTime, isDone, isToday, mondayOf, pad, parseKey, toMin } from './lib/time';
 import { currentRoute, isRouteHash, state, type ViewId } from './state';
 import { entryKey } from './components/timeline';
 import { renderToday } from './views/today';
@@ -234,24 +234,37 @@ function handleRun(act: string, ref: string | undefined, at: number | undefined,
   if (['start', 'again', 'float', 'switch', 'late'].includes(act) && elapsedMinutes(dk, now) >= SLEEP_MIN) return;
   let message = '';
   if (act === 'late') {
-    // 忘了按開始時補記：時間不對就留在欄位上顯示原因，不重畫
+    // 忘了按開始時補記：時間不對就留在欄位上顯示原因，不重畫。選項的值是 t:任務 id 或 f:浮動事項 id
     const timeField = main.querySelector<HTMLInputElement>('#late-start');
-    const b = blocks.find(x => x.id === main.querySelector<HTMLInputElement>('#late-task')?.value);
-    if (!timeField || !b) return;
+    const [kind, id] = (main.querySelector<HTMLInputElement>('#late-task')?.value ?? '').split(':');
+    const b = kind === 't' ? blocks.find(x => x.id === id) : undefined;
+    const f = kind === 'f' ? floats.find(x => x.id === id) : undefined;
+    if (!timeField || (!b && !f)) return;
     const start = parseTimeInput(timeField.value);
-    const problem = start === null ? '開始時間請填 24 小時制，例如 1654 或 16:54。' : lateStartProblem(dk, blocks, toMin(start), now);
+    const span = start === null || !f ? null : lateFloatSpan(dk, blocks, f, toMin(start), now);
+    const problem = start === null
+      ? '開始時間請填 24 小時制，例如 1654 或 16:54。'
+      : b ? lateStartProblem(dk, blocks, toMin(start), now) : typeof span === 'string' ? span : null;
     if (problem) {
       setMessage('hero-msg', problem, true);
       focusStill(timeField);
       shake(timeField);
       return;
     }
-    const name = currentContent(dk, b);
-    startTaskAt(dk, b, toMin(start!));
-    // 預定長度已經用完的（繼續剛結束的任務）不再問還在不在做
-    if (remainingOf(dk, b) === 0) keepRunning(dk);
-    what = `補記「${name}」`;
-    message = `補記「${name}」${start} 開始，現在還在進行，做完再按結束。`;
+    if (b) {
+      const name = currentContent(dk, b);
+      startTaskAt(dk, b, toMin(start!));
+      // 預定長度已經用完的（繼續剛結束的任務）不再問還在不在做
+      if (remainingOf(dk, b) === 0) keepRunning(dk);
+      what = `補記「${name}」`;
+      message = `補記「${name}」${start} 開始，現在還在進行，做完再按結束。`;
+    } else if (f && span && typeof span !== 'string') {
+      startFloatAt(dk, f, toMin(start!), span.end);
+      what = `補記「${f.label}」`;
+      message = span.end === undefined
+        ? `補記「${f.label}」${start} 開始，現在還在進行，做完再按結束。`
+        : `補記「${f.label}」${start} 到 ${fmtTime(span.end)}。`;
+    }
   } else if (act === 'start') {
     const b = blocks.find(x => x.id === ref);
     if (!b) return;
