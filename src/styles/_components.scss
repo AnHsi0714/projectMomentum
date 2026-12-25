@@ -180,6 +180,125 @@
   font-variant-numeric: tabular-nums;
 }
 
+// 跳到日期與月曆開關：寬螢幕靠右，放不下時整組換到下一行
+.weeknav-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.5rem;
+  margin-left: auto;
+}
+
+.weeknav-jump {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.5rem;
+
+  .field-label {
+    font-size: 0.9375rem;
+  }
+
+  input[type='date'] {
+    width: auto;
+  }
+}
+
+// 月曆：一個月一頁，格子和七天的日期按鈕同一套樣式，選中是墨色實心
+.cal {
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line);
+}
+
+.cal-head {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.5rem;
+}
+
+.cal-title {
+  min-width: 7.5rem;
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.125rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.cal-grid {
+  width: 100%;
+  max-width: 32rem;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0.25rem;
+
+  th {
+    color: var(--text-muted);
+    font-size: 0.875rem;
+    font-weight: 400;
+  }
+
+  td {
+    padding: 0;
+  }
+}
+
+.cal-day {
+  position: relative;
+  display: grid;
+  width: 100%;
+  min-height: 3.25rem;
+  justify-items: center;
+  align-content: center;
+  padding: 0.125rem 0.125rem 0.75rem;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 2px;
+  background: var(--surface);
+  color: var(--text);
+
+  &:hover {
+    background: var(--surface-2);
+  }
+
+  .cal-dom {
+    font-family: var(--font-display);
+    font-size: 1.125rem;
+    font-weight: 700;
+    line-height: 1.2;
+  }
+
+  .cal-done {
+    color: var(--text-muted);
+    font-size: 0.875rem;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+  }
+
+  // 今天的記號和七天的日期按鈕一樣，是一小塊青色方塊
+  &.is-today::after {
+    content: '';
+    position: absolute;
+    bottom: 0.25rem;
+    width: 0.5rem;
+    height: 0.5rem;
+    background: var(--accent);
+  }
+}
+
+[aria-selected='true'] > .cal-day {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--on-ink);
+
+  .cal-done {
+    color: inherit;
+  }
+
+  &.is-today::after {
+    background: currentcolor;
+  }
+}
+
 .chips {
   display: grid;
   // 一般字級下七天排成一列；文字放大到放不下時自動換行，不會溢出
@@ -1372,6 +1491,7 @@ textarea {
 
 input[type='text'],
 input[type='number'],
+input[type='date'],
 select {
   display: block;
   width: 100%;
@@ -1601,6 +1721,7 @@ select {
 @media (prefers-reduced-motion: no-preference) {
   .btn,
   .chip,
+  .cal-day,
   .site-nav a {
     transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
   }
@@ -1708,7 +1829,8 @@ select {
   .chip[aria-pressed='true'],
   .btn[aria-pressed='true'],
   .btn-solid,
-  .wh-day.is-done {
+  .wh-day.is-done,
+  [aria-selected='true'] > .cal-day {
     border-color: Highlight;
     background: Highlight;
     color: HighlightText;
@@ -1732,6 +1854,7 @@ select {
 
   // 背景色會被系統拿掉，靠背景畫出來的小方塊要明確指定系統色，才不會消失
   .chip.is-today::after,
+  .cal-day.is-today::after,
   .hero-eyebrow::before {
     background: CanvasText;
   }

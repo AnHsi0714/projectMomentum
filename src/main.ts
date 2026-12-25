@@ -16,6 +16,7 @@ import { blocksFor, floatsFor, setRecover } from './lib/schedule';
 import { data, exportJson, importJson, load, save, setStatusListener, type SaveStatus } from './lib/store';
 import { addDays, currentTime, dkey, elapsedMinutes, fmtDur, fmtMD, fmtTime, isDone, isToday, mondayOf, pad, parseKey, toMin } from './lib/time';
 import { currentRoute, isRouteHash, state, type ViewId } from './state';
+import { calMonth } from './components/month-cal';
 import { entryKey } from './components/timeline';
 import { renderToday } from './views/today';
 import { renderReview } from './views/review';
@@ -139,6 +140,8 @@ function goToDate(date: Date, followToday: boolean): boolean {
   }
   if (dkey(date) !== dkey(state.selDate)) state.undo = null;
   state.selDate = date;
+  // 月曆跟著看的日期換到那個月
+  state.calMonth = null;
   state.followToday = followToday;
   return true;
 }
@@ -506,6 +509,7 @@ main.addEventListener('click', e => {
   const action = t.closest<HTMLElement>('[data-act]');
   const run = t.closest<HTMLElement>('[data-run]');
   const tour = t.closest<HTMLElement>('[data-tour]');
+  const calMonthBtn = t.closest<HTMLElement>('[data-cal-month]');
 
   // 調整時間表的時間條：點一下（拖動過的 click 已在 strip-drag.ts 擋掉）跳到下方那一列
   const stripRow = t.closest<HTMLElement>('[data-row]');
@@ -521,6 +525,14 @@ main.addEventListener('click', e => {
     const delta = Number(weekBtn.dataset.week);
     const ok = delta === 0 ? goToDate(currentTime(), true) : goToDate(addDays(state.selDate, delta * 7), false);
     if (ok) render();
+  } else if (t.closest('[data-cal-toggle]')) {
+    state.calOpen = !state.calOpen;
+    state.calMonth = null;
+    render();
+  } else if (calMonthBtn) {
+    const m = calMonth();
+    state.calMonth = new Date(m.getFullYear(), m.getMonth() + Number(calMonthBtn.dataset.calMonth), 1);
+    render();
   } else if (t.closest('[data-today]')) {
     if (goToDate(currentTime(), true)) render();
   } else if (openDay) {
@@ -540,6 +552,51 @@ main.addEventListener('click', e => {
     $<HTMLInputElement>('#file-import').click();
   }
 });
+
+// 跳到日期：按「前往」或在日期欄按 Enter。換到那天後焦點放到頁面標題，閱讀器會唸出現在看的日期
+main.addEventListener('submit', e => {
+  const form = e.target as HTMLFormElement;
+  if (form.id !== 'jump-form') return;
+  e.preventDefault();
+  const value = form.querySelector<HTMLInputElement>('#jump-date')?.value;
+  if (!value) return;
+  const date = parseKey(value);
+  if (!goToDate(date, isToday(date))) return;
+  render();
+  focusStill($('#view-title'));
+});
+
+/** 月曆的方向鍵：左右一天、上下一週、Home／End 到週一與週日、Page Up／Page Down 上下個月 */
+const CAL_STEP: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
+
+/**
+ * 在月曆的日期上按方向鍵：焦點移到那一天，跨月時月曆換頁。只移動焦點，按 Enter 或點了才跳到那天。
+ * 回傳有沒有處理這個按鍵。
+ */
+function calKey(e: KeyboardEvent, t: HTMLElement): boolean {
+  if (!t.classList.contains('cal-day') || e.altKey || e.ctrlKey || e.metaKey) return false;
+  const d = parseKey(t.dataset.d!);
+  const dow = (d.getDay() + 6) % 7; // 週一是 0
+  let to: Date | null = null;
+  if (e.key in CAL_STEP) to = addDays(d, CAL_STEP[e.key]);
+  else if (e.key === 'Home') to = addDays(d, -dow);
+  else if (e.key === 'End') to = addDays(d, 6 - dow);
+  else if (e.key === 'PageUp' || e.key === 'PageDown') {
+    const m = d.getMonth() + (e.key === 'PageUp' ? -1 : 1);
+    // 下個月沒有這一天（例如 1 月 31 日往後）就停在月底
+    to = new Date(d.getFullYear(), m, Math.min(d.getDate(), new Date(d.getFullYear(), m + 1, 0).getDate()));
+  }
+  if (!to) return false;
+  e.preventDefault();
+  state.calMonth = new Date(to.getFullYear(), to.getMonth(), 1);
+  render();
+  const btn = main.querySelector<HTMLElement>(`.cal-day[data-d="${dkey(to)}"]`);
+  if (!btn) return true;
+  main.querySelectorAll<HTMLElement>('.cal-day').forEach(b => (b.tabIndex = -1));
+  btn.tabIndex = 0;
+  focusStill(btn);
+  return true;
+}
 
 main.addEventListener('change', async e => {
   const t = e.target as HTMLInputElement;
@@ -614,6 +671,7 @@ initStripDrag(
 const KEY_STEP: Record<string, number> = { ArrowLeft: -STEP_MIN, ArrowRight: STEP_MIN, PageUp: -30, PageDown: 30 };
 main.addEventListener('keydown', e => {
   const t = e.target as HTMLElement;
+  if (calKey(e, t)) return;
   // 補記開始的時間欄按 Enter 等於按「補記開始」
   if (t.id === 'late-start' && e.key === 'Enter') {
     e.preventDefault();

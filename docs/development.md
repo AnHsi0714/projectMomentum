@@ -144,7 +144,8 @@ src/
     check.ts             完成的記號：打勾，報讀器念「完成」
     day-chips.ts         日期選擇
     day-card.ts          「本週」頁的每日卡片
-    week-nav.ts          週導覽與週標題
+    week-nav.ts          週導覽與週標題，含跳到日期與月曆開關
+    month-cal.ts         週導覽下面展開的月曆
     view-head.ts         每個畫面的頂端標題與導覽按鈕
     time-range.ts        時間範圍（09:00–10:30）
     pending.ts           暫待區

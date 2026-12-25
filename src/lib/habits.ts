@@ -1,4 +1,4 @@
-import { habitOf } from '../config/habits';
+import { HABITS, habitOf } from '../config/habits';
 import { durOf } from './blocks';
 import { doneParts, habitItems, logFor } from './log';
 import { blocksFor } from './schedule';
@@ -49,3 +49,9 @@ export function weeklyAmount(habitId: string, week: Date[], now: Date): WeekAmou
 /** 指定習慣在這一週（傳入 7 天）完成了幾天 */
 export const weeklyCount = (habitId: string, week: Date[], now: Date): number =>
   week.filter(d => achieved(dkey(d), habitId, now)).length;
+
+/** 某一天完成了幾個習慣（規則同 achieved），月曆用。habitItems 只算一次 */
+export function achievedCount(dk: string, now: Date): number {
+  const items = habitItems(dk, now);
+  return HABITS.filter(h => data.checks[dk]?.[h.id] || items.get(h.id)?.some(i => i.anyDone)).length;
+}

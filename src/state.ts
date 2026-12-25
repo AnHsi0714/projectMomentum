@@ -24,6 +24,10 @@ export const state: {
    * 只保留最近一個；換頁、換日期、開始調整時間表就清掉，免得蓋掉之後的變動
    */
   undo: { dk: string; snap: DaySnapshot; what: string } | null;
+  /** 週導覽下面的月曆是否展開，「今天」與「本週」共用 */
+  calOpen: boolean;
+  /** 月曆顯示的月份（那個月的 1 號）。null 表示跟著目前看的日期，切換日期時改回 null */
+  calMonth: Date | null;
   /** 設定頁每一節是否展開，一開始都收起來 */
   setOpen: Record<FoldKey, boolean>;
   /** 設定頁正在編輯星期幾的範本（0=日） */
@@ -39,6 +43,8 @@ export const state: {
   draft: null,
   recoverTouched: null,
   undo: null,
+  calOpen: false,
+  calMonth: null,
   setOpen: { sleep: false, template: false, copy: false, stages: false },
   setDay: new Date().getDay(),
   sdraft: null,

@@ -1,6 +1,7 @@
 import { html, svg, type TemplateResult } from 'lit-html';
-import { fmtMD, isSameWeek, mondayOf, weekDates } from '../lib/time';
+import { dkey, fmtMD, isSameWeek, mondayOf, weekDates } from '../lib/time';
 import { state } from '../state';
+import { monthCal } from './month-cal';
 
 /** 11月9日至11月15日 */
 function weekRangeText(ref: Date): string {
@@ -21,7 +22,12 @@ export function weekTitle(ref: Date): string {
 const chevron = (dir: 'prev' | 'next') =>
   html`<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">${svg`<path d=${dir === 'prev' ? 'M10.5 2.5L5 8l5.5 5.5' : 'M5.5 2.5L11 8l-5.5 5.5'}/>`}</svg>`;
 
-/** 上一週、下一週與回到本週。日期範圍夾在兩個箭頭中間，整組靠左 */
+/**
+ * 上一週、下一週與回到本週。日期範圍夾在兩個箭頭中間，整組靠左。
+ * 後面是跳到日期（瀏覽器內建的日期選擇器，按「前往」或 Enter 才跳，打字途中不會換頁）與月曆的開關，
+ * 月曆展開時放在下面。表單送出、開關由 main.ts 處理。
+ * 日期欄用 .value 綁定：只有看的日期變了才改寫，每分鐘重畫不會清掉打到一半的日期。
+ */
 export function weekNav(): TemplateResult {
   const current = isSameWeek(state.selDate, new Date());
   return html`<div class="weeknav">
@@ -29,5 +35,13 @@ export function weekNav(): TemplateResult {
     <span class="weeknav-range">${weekRangeText(state.selDate)}</span>
     <button type="button" class="btn icon-btn" data-week="1" aria-label="下一週">${chevron('next')}</button>
     ${current ? html`<span class="badge">本週</span>` : html`<button type="button" class="btn-link" data-week="0">回到本週</button>`}
-  </div>`;
+    <span class="weeknav-tools">
+      <form class="weeknav-jump" id="jump-form">
+        <label class="field-label" for="jump-date">跳到日期<input type="date" id="jump-date" required .value=${dkey(state.selDate)}></label>
+        <button type="submit" class="btn">前往</button>
+      </form>
+      <button type="button" class="btn" data-cal-toggle aria-expanded=${state.calOpen ? 'true' : 'false'} aria-controls="month-cal">月曆</button>
+    </span>
+  </div>
+  ${state.calOpen ? monthCal() : ''}`;
 }

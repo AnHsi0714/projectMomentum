@@ -37,7 +37,8 @@ export const TOURS: Record<TourId, TourStep[]> = {
     { at: ['.adjust-bar'], title: '按確認才會儲存', text: '改壞了就按取消，紀錄不會變。' },
   ],
   week: [
-    { at: ['.weeknav'], title: '看其他週', text: '用左右箭頭切換到上一週或下一週。' },
+    { at: ['.weeknav'], title: '看其他週', text: '用左右箭頭切換到上一週或下一週。要看更早的某一天，用「跳到日期」。' },
+    { at: ['#month-cal', '[data-cal-toggle]'], title: '月曆', text: '按「月曆」看一整個月，數字是那天完成了幾個習慣，點了就跳到那天。用鍵盤時方向鍵移動，Page Up／Page Down 換月份。' },
     { at: ['#habits-sec'], title: '習慣進度', text: '每週目標算天數，同一天做幾次都算一天。名稱下面是完成的次數與總時數。' },
     { at: ['#days-sec'], title: '每日安排', text: '看每天排了什麼，也可以從這裡前往那一天。' },
   ],
