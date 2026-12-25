@@ -1,24 +1,25 @@
 import { html, type TemplateResult } from 'lit-html';
 import { ifDefined } from 'lit-html/directives/if-defined.js';
 import { live } from 'lit-html/directives/live.js';
-import { TYPE_LABEL } from '../config/kinds';
+import { MARK_COLORS } from '../config/kinds';
 import { STRIP_KEYS } from '../config/tour';
 import { ANY_STAGE, DAY_NAMES } from '../config/schedule';
-import { SLEEP_RANGE } from '../lib/blocks';
+import { SLEEP_RANGE, TARGET_RANGE } from '../lib/blocks';
+import { colorName, markClass, typeLabel } from '../lib/kinds';
 import { fmtTime, currentTime, dkey } from '../lib/time';
 import { timeStrip, type StripSeg } from '../components/time-strip';
 import { viewHead } from '../components/view-head';
 import { isAdjusted } from '../lib/schedule';
 import {
-  dayDraft, dirtyDays, dirtyNames, draftSleep, isSettingsDirty, stageLabels, startSettingsDraft, type SettingsDraft,
+  dayDraft, dirtyDays, dirtyNames, draftSleep, habitUsers, isSettingsDirty, stageLabels, startSettingsDraft, typeLabels, type SettingsDraft,
 } from '../lib/settings-draft';
 import { settings } from '../lib/store';
 import { liveOverlaps, spanOf, stripRows, type ActRow, type RowField, type RowProblem, type TemplateDraft } from '../lib/template-draft';
 import { state, type FoldKey } from '../state';
 import { isStripDragging } from '../strip-drag';
-import type { Block, BlockType, Mode, ReviewQuestion, Stage } from '../types';
+import type { Block, BlockType, CustomColor, Habit, Mode, ReviewQuestion, Stage, TypeDef } from '../types';
 
-// 設定頁：編輯就寢時間、每週範本、先後階段與回顧問題。所有改動都在 state.sdraft（整份設定的草稿），按一次儲存全部寫進設定檔，
+// 設定頁：編輯就寢時間、每週範本、先後階段、類型、習慣與回顧問題。所有改動都在 state.sdraft（整份設定的草稿），按一次儲存全部寫進設定檔，
 // 切換星期不會丟掉改到一半的內容。
 // 輸入時改草稿並重畫（時間條、卡片標題與重疊跟著變），欄位用 live() 綁定，重畫不會打斷打字。
 // 按鈕與欄位的事件由 settings-page.ts 依 data-set-* 處理。訊息區（.form-msg）由那裡直接寫入文字，
@@ -28,18 +29,26 @@ import type { Block, BlockType, Mode, ReviewQuestion, Stage } from '../types';
 export const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0];
 
 const MODE_LABEL: Record<Mode, string> = { clock: '固定', press: '任務', float: '浮動事項' };
-const TYPES = Object.keys(TYPE_LABEL) as BlockType[];
 
 /** 整份設定的草稿，還沒有就從設定檔開始 */
 export const currentSettingsDraft = (): SettingsDraft => (state.sdraft ??= startSettingsDraft(settings));
+
+/** 用到這個類型的活動（看草稿） */
+const typeUsersOf = (sd: SettingsDraft, id: string) => typeLabels(sd, settings.template, id);
 
 /** 目前選的那一天的草稿 */
 export const currentTemplateDraft = (): TemplateDraft => dayDraft(currentSettingsDraft(), state.setDay, settings.template);
 
 const nameOf = (r: ActRow) => r.label.trim() || '未命名';
 
-/** 類型選單：固定與任務不能選休息（休息就是任務之間的空白）；已經選了的照樣列出，才看得到要改 */
-const typesFor = (r: ActRow): BlockType[] => TYPES.filter(t => t !== 'rest' || r.mode === 'float' || r.type === 'rest');
+/**
+ * 類型選單：草稿裡的類型（還沒儲存的新類型也能選）。固定與任務不能選休息（休息就是任務之間的空白）；
+ * 已經選了的照樣列出，才看得到要改，刪掉的類型也一樣
+ */
+function typesFor(r: ActRow, types: TypeDef[]): { id: BlockType; label: string }[] {
+  const list = types.filter(t => t.id !== 'rest' || r.mode === 'float' || r.type === 'rest');
+  return r.type && !list.some(t => t.id === r.type) ? [...list, { id: r.type, label: typeLabel(r.type) }] : list;
+}
 
 /** 卡片標題：固定與任務寫時間，浮動事項寫「浮動」，時間還沒填好寫「時間未定」 */
 function rowTitle(r: ActRow): string {
@@ -85,23 +94,26 @@ export const stripFrom = (d: TemplateDraft): number => {
  * 拖動與按鍵由 settings-page.ts 處理。範本裡的固定時段也能拖，虛線框只是標出它是固定。
  * 每一塊的位置編號（data-seg）照 stripRows 的順序，清單重排時不變；id 用活動的 id。
  */
-function templateStrip(d: TemplateDraft, overlaps: RowProblem[], sleep: number): TemplateResult {
+function templateStrip(d: TemplateDraft, overlaps: RowProblem[], sleep: number, types: TypeDef[]): TemplateResult {
   const clash = new Set(overlaps.map(p => p.index));
   const segs: StripSeg[] = stripRows(d.rows).map(({ row: r, index: i }, k) => {
     const { start: s, end: e } = spanOf(r)!;
     const block: Block = {
       id: r.id, start: fmtTime(s), end: fmtTime(Math.min(e, 24 * 60 - 1)), label: nameOf(r),
-      type: r.type || 'event', mode: r.mode === 'clock' ? 'clock' : 'press',
+      type: r.type, mode: r.mode === 'clock' ? 'clock' : 'press',
     };
     return { block, start: s, end: e, clash: clash.has(i), fixed: r.mode === 'clock', drag: { seg: k, id: `seg-${r.id}`, max: sleep - (e - s) } };
   });
   const lo = stripStart(segs.map(x => x.start), sleep);
   const hi = Math.max(sleep, ...segs.map(x => x.end));
-  return timeStrip({ lo, hi, segs, clashText: '有重疊', id: 'set-strip', className: 'set-strip', label: '時間條', describedby: 'set-strip-help' });
+  return timeStrip({
+    lo, hi, segs, clashText: '有重疊', id: 'set-strip', className: 'set-strip', label: '時間條', describedby: 'set-strip-help',
+    markOf: t => markClass(t, types),
+  });
 }
 
 /** 一個活動：所有欄位都能直接改，錯誤寫在這一列的最後，欄位用 aria-describedby 指到它 */
-function actRow(r: ActRow, i: number, d: TemplateDraft, overlaps: RowProblem[], stages: Stage[]): TemplateResult {
+function actRow(r: ActRow, i: number, d: TemplateDraft, overlaps: RowProblem[], stages: Stage[], types: TypeDef[]): TemplateResult {
   const problems = rowProblems(d, overlaps, i);
   const bad = (f: RowField) => problems.some(p => p.field === f);
   const errId = `s${i}-err`;
@@ -116,7 +128,7 @@ function actRow(r: ActRow, i: number, d: TemplateDraft, overlaps: RowProblem[], 
         <label class="field-label" for="s${i}-type">類型<select id="s${i}-type" data-sf="type" data-i=${i} .value=${live(r.type)}
           aria-invalid=${bad('type') ? 'true' : 'false'} aria-describedby=${ifDefined(desc('type'))}>
           ${r.type ? '' : html`<option value="" selected>請選擇</option>`}
-          ${typesFor(r).map(t => html`<option value=${t} ?selected=${t === r.type}>${TYPE_LABEL[t]}</option>`)}
+          ${typesFor(r, types).map(t => html`<option value=${t.id} ?selected=${t.id === r.type}>${t.label}</option>`)}
         </select></label>
         <label class="field-label" for="s${i}-mode">種類<select id="s${i}-mode" data-sf="mode" data-i=${i} .value=${live(r.mode)} aria-describedby="set-modes">
           ${(Object.keys(MODE_LABEL) as Mode[]).map(m => html`<option value=${m} ?selected=${m === r.mode}>${MODE_LABEL[m]}</option>`)}
@@ -148,8 +160,8 @@ function actRow(r: ActRow, i: number, d: TemplateDraft, overlaps: RowProblem[], 
   </li>`;
 }
 
-/** 用到某個階段的活動，寫成一句話；沒有就說沒有 */
-const usedBy = (labels: string[]) => (labels.length ? `用到的活動：${labels.join('、')}` : '還沒有活動用這個階段');
+/** 用到某個階段或類型的活動，寫成一句話；沒有就說沒有 */
+const usedBy = (labels: string[], what = '階段') => (labels.length ? `用到的活動：${labels.join('、')}` : `還沒有活動用這個${what}`);
 
 /**
  * 一個先後階段：拖曳把手、名稱、順序（1 到 n）與刪除，下面寫哪些活動用它。和活動一樣，按儲存才生效。
@@ -181,6 +193,70 @@ function questionRow(q: ReviewQuestion, k: number, n: number): TemplateResult {
       ${Array.from({ length: n }, (_, j) => html`<option value=${j} ?selected=${j === k}>${j + 1}</option>`)}
     </select></label>
     <button type="button" class="btn" data-ques-act="delete" data-k=${k}>刪除<span class="sr-only">第 ${k + 1} 題「${q.text}」</span></button>
+  </li>`;
+}
+
+/** 新增鈕前面的「+」：新增的按鈕一律放在清單上方，不用捲到最下面才找得到 */
+const PLUS = html`<span class="add-mark" aria-hidden="true">+</span>`;
+
+/**
+ * 底色的選擇：一排色塊（單選鈕），畫面上只看到顏色，名稱給閱讀器與滑鼠提示。
+ * 內建色在前，自訂色接在後面；選中的色塊加粗框與打勾，不只靠顏色。
+ * 最後一塊是「+」：打開調色盤挑顏色，挑好直接套用到這個類型（見 settings-page.ts 的 data-type-pick）
+ */
+function swatches(t: TypeDef, k: number, colors: CustomColor[]): TemplateResult {
+  const ids = [...MARK_COLORS.map(c => c.id as string), ...colors.map(c => c.id)];
+  return html`<fieldset class="swatches">
+    <legend class="swatches-legend">底色</legend>
+    <div class="swatch-row">${ids.map(id => {
+      const name = colorName(id, colors);
+      return html`<label class="swatch ${id === 'none' ? 'swatch-none' : `hl-${id}`}" title=${name}>
+        <input type="radio" class="swatch-input" name="ty-${t.id}-color" value=${id} data-type-color=${k} .checked=${live(id === t.color)}>
+        <span class="sr-only">${name}</span>
+      </label>`;
+    })}<label class="swatch swatch-add" title="用調色盤挑別的顏色">
+        <input type="color" class="swatch-input" data-type-pick=${k} value=${pickerValue(t, colors)}>
+        <span aria-hidden="true">+</span><span class="sr-only">用調色盤挑別的顏色</span>
+      </label></div>
+  </fieldset>`;
+}
+
+/** 調色盤一打開時的顏色：用自訂色的類型從它的淺色版開始，其他從一個中間的顏色開始 */
+const pickerValue = (t: TypeDef, colors: CustomColor[]): string => colors.find(c => c.id === t.color)?.light ?? '#8fd3e0';
+
+/**
+ * 一個類型：名稱、算哪個習慣與刪除，下面是底色的色塊、樣本與哪些活動用它。
+ * 名稱打完離開欄位才改（見 settings-page.ts）。每週範本還在用的類型，按刪除時會說明要先改掉
+ */
+function typeRow(t: TypeDef, k: number, habits: Habit[], users: string[], colors: CustomColor[]): TemplateResult {
+  return html`<li class="type-row">
+    <label class="field-label" for="ty-${t.id}-label">名稱<input type="text" id="ty-${t.id}-label" data-type-label=${k}
+      maxlength="20" autocomplete="off" .value=${live(t.label)}></label>
+    <label class="field-label" for="ty-${t.id}-habit">算哪個習慣<select id="ty-${t.id}-habit" data-type-habit=${k} .value=${live(t.habit ?? '')}>
+      <option value="" ?selected=${!t.habit}>不算習慣</option>
+      ${habits.map(h => html`<option value=${h.id} ?selected=${h.id === t.habit}>${h.name}</option>`)}
+    </select></label>
+    <button type="button" class="btn" data-type-act="delete" data-k=${k}>刪除<span class="sr-only">類型「${t.label}」</span></button>
+    ${swatches(t, k, colors)}
+    <p class="hint type-sample">樣本：<span class="mark ${markClass(t.id, [t])}">${t.label}</span>・${usedBy(users, '類型')}</p>
+  </li>`;
+}
+
+/** 一個習慣：拖曳把手、名稱、每週目標、順序與刪除。和回顧問題一樣，把手只給指標用，鍵盤與閱讀器用順序選單 */
+function habitRow(h: Habit, k: number, n: number, users: string[]): TemplateResult {
+  const days = Array.from({ length: TARGET_RANGE[1] - TARGET_RANGE[0] + 1 }, (_, j) => TARGET_RANGE[0] + j);
+  return html`<li class="stage-row habit-row">
+    <span class="drag-grip" data-drag-grip aria-hidden="true" title="拖動來排順序"></span>
+    <label class="field-label" for="hb-${h.id}-name">名稱<input type="text" id="hb-${h.id}-name" data-habit-name=${k}
+      maxlength="20" autocomplete="off" .value=${live(h.name)}></label>
+    <label class="field-label" for="hb-${h.id}-target">每週目標<select id="hb-${h.id}-target" data-habit-target=${k} .value=${live(String(h.target))}>
+      ${days.map(j => html`<option value=${j} ?selected=${j === h.target}>${j} 天</option>`)}
+    </select></label>
+    <label class="field-label" for="hb-${h.id}-order">順序<select id="hb-${h.id}-order" data-habit-order=${k} .value=${live(String(k))}>
+      ${Array.from({ length: n }, (_, j) => html`<option value=${j} ?selected=${j === k}>${j + 1}</option>`)}
+    </select></label>
+    <button type="button" class="btn" data-habit-act="delete" data-k=${k}>刪除<span class="sr-only">習慣「${h.name}」</span></button>
+    <p class="hint stage-users">${users.length ? `算這個習慣的類型：${users.join('、')}` : '還沒有類型算這個習慣，在「類型」選'}</p>
   </li>`;
 }
 
@@ -234,13 +310,13 @@ export function renderSettings(): TemplateResult {
         <p class="hint" id="set-strip-help">拖動改時間，拖右邊緣改長度，點一下改內容。<span class="sr-only">${STRIP_KEYS}按 Enter 修改內容。</span></p>
         <div class="set-sticky">
           ${dayButtons(sd, d.day)}
-          ${templateStrip(d, overlaps, sleep)}
+          ${templateStrip(d, overlaps, sleep, sd.types)}
         </div>
+        <div class="add-bar"><button type="button" class="btn btn-add" data-set-act="add">${PLUS}新增活動</button></div>
         ${d.rows.length
-          ? html`<ol class="act-list" role="list">${d.rows.map((r, i) => actRow(r, i, d, overlaps, sd.stages))}</ol>`
+          ? html`<ol class="act-list" role="list">${d.rows.map((r, i) => actRow(r, i, d, overlaps, sd.stages, sd.types))}</ol>`
           : html`<p class="hint">這一天沒有活動。</p>`}
         <div class="actions">
-          <button type="button" class="btn" data-set-act="add">新增活動</button>
           <button type="button" class="btn" data-set-act="default">${dayName}還原成預設</button>
         </div>`)}
 
@@ -264,11 +340,11 @@ export function renderSettings(): TemplateResult {
         </fieldset>`)}
 
       ${fold('stages', '浮動事項的先後階段', html`
-        <p class="hint" id="stage-note">做了後面階段的事，前面階段的按鈕就收起來。拖左邊的把手可以排順序。</p>
+        <p class="hint" id="stage-note">做了後面階段的事，前面階段的按鈕就收起來。拖左邊的把手可以排順序，新的階段接在最後。</p>
+        <div class="add-bar"><button type="button" class="btn btn-add" data-stage-act="add">${PLUS}新增階段</button></div>
         <ol class="stage-list" role="list" aria-describedby="stage-note" data-drag-list="stages">
           ${sd.stages.map((st, k) => stageRow(st, k, sd.stages.length, stageLabels(sd, settings.template, st.id)))}
         </ol>
-        <div class="actions"><button type="button" class="btn" data-stage-act="add">新增階段</button></div>
         <div class="stage-any">
           <h3>不分先後</h3>
           <p>什麼時候做都可以，按鈕留到做過為止。</p>
@@ -279,14 +355,30 @@ export function renderSettings(): TemplateResult {
           <p id="repeat-note">做過之後按鈕還在，可以再按。在「每週範本」的浮動事項勾選。</p>
         </div>`)}
 
+      ${fold('types', '類型', html`
+        <p class="hint" id="type-note">活動的類型決定時間表上的螢光筆底色，以及完成時算哪個習慣。底色不夠用時，按色塊最後的「+」用調色盤挑。</p>
+        <div class="add-bar"><button type="button" class="btn btn-add" data-type-act="add">${PLUS}新增類型</button></div>
+        <ul class="type-list" role="list" aria-describedby="type-note">
+          ${sd.types.map((t, k) => typeRow(t, k, sd.habits, typeUsersOf(sd, t.id), sd.colors))}
+        </ul>`)}
+
+      ${fold('habits', '習慣與每週目標', html`
+        <p class="hint" id="habit-note">「本週」頁追蹤的習慣，目標是一週幾天達標。拖左邊的把手可以排順序。</p>
+        <div class="add-bar"><button type="button" class="btn btn-add" data-habit-act="add">${PLUS}新增習慣</button></div>
+        ${sd.habits.length
+          ? html`<ol class="stage-list" role="list" aria-describedby="habit-note" data-drag-list="habits">
+              ${sd.habits.map((h, k) => habitRow(h, k, sd.habits.length, habitUsers(sd, h.id)))}
+            </ol>`
+          : html`<p class="hint">還沒有習慣。</p>`}`)}
+
       ${fold('questions', '每週回顧的問題', html`
         <p class="hint" id="ques-note">「回顧」頁每週回答的問題。刪掉的問題，回答過的那幾週照樣看得到。拖左邊的把手可以排順序。</p>
+        <div class="add-bar"><button type="button" class="btn btn-add" data-ques-act="add">${PLUS}新增問題</button></div>
         ${sd.questions.length
           ? html`<ol class="stage-list" role="list" aria-describedby="ques-note" data-drag-list="questions">
               ${sd.questions.map((q, k) => questionRow(q, k, sd.questions.length))}
             </ol>`
-          : html`<p class="hint">還沒有回顧問題。</p>`}
-        <div class="actions"><button type="button" class="btn" data-ques-act="add">新增問題</button></div>`)}
+          : html`<p class="hint">還沒有回顧問題。</p>`}`)}
 
       <div class="adjust-bar set-bar" role="group" aria-label="儲存設定">
         <p class="set-status ${unsaved.length ? 'is-dirty' : ''}">${unsaved.length

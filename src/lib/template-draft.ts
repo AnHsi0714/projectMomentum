@@ -141,13 +141,15 @@ function order(acts: Activity[]): Activity[] {
 /**
  * 儲存前的檢查：名稱、時間格式、長度、就寢前結束；固定和任務都是排在時間表上的任務，彼此不能重疊；
  * 起床一天最多一個。浮動事項可以不填開始時間，填了是目標時間，但要選一個現有的先後階段（stageIds）或不分先後。
+ * 有給 typeIds（還在用的類型）時，類型也要是其中之一，例如還原成預設後用到已經刪掉的類型。
  */
-export function templateProblems(rows: ActRow[], stageIds: string[], sleep = SLEEP_MIN): RowProblem[] {
+export function templateProblems(rows: ActRow[], stageIds: string[], sleep = SLEEP_MIN, typeIds?: string[]): RowProblem[] {
   const out: RowProblem[] = [];
   const spans: { index: number; start: number; end: number }[] = [];
   rows.forEach((r, index) => {
     if (!r.label.trim()) out.push({ index, field: 'label', message: '請輸入名稱。' });
     if (!r.type) out.push({ index, field: 'type', message: '請選擇類型。' });
+    else if (typeIds && !typeIds.includes(r.type)) out.push({ index, field: 'type', message: '這個類型已經刪掉了，請改選別的類型。' });
     else if (r.type === 'rest' && r.mode !== 'float') {
       out.push({ index, field: 'type', message: '休息就是任務之間的空白，不用排成固定或任務。' });
     }
@@ -272,8 +274,8 @@ export function toActivities(rows: ActRow[]): Activity[] {
 }
 
 /** 儲存前檢查：問題記在草稿上，回傳有沒有問題 */
-export function checkTemplateDraft(d: TemplateDraft, stageIds: string[], sleep = SLEEP_MIN): boolean {
-  d.problems = templateProblems(d.rows, stageIds, sleep);
+export function checkTemplateDraft(d: TemplateDraft, stageIds: string[], sleep = SLEEP_MIN, typeIds?: string[]): boolean {
+  d.problems = templateProblems(d.rows, stageIds, sleep, typeIds);
   return d.problems.length === 0;
 }
 

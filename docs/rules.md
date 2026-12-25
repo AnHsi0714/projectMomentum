@@ -338,6 +338,13 @@ Momentum 只負責追蹤閱讀，不安排讀什麼。
 
 ## 異動紀錄
 
+- 2026-12-25：類型與習慣搬到「設定」頁，不再寫死在程式裡。
+  - 類型可以改名稱、螢光筆底色與算哪個習慣，也能新增、刪除，沒有不能刪的類型。刪掉起床或運動，起床達標與恢復模式就用不到。
+  - 底色先從內建色板選，選擇時只顯示色塊。不夠用時按色塊最後的「+」用調色盤挑，淺色與深色模式會各自調整亮度，讓上面的字符合對比要求。
+  - 設定頁的新增按鈕都改成「+」，放在清單上方，新的類型、習慣與回顧問題放在最上面。調整時間表的「插入」移到時間條下面。
+  - 圖例改成列出有上色的類型，「本週」頁的每日安排列的也是有上色的類型。
+  - 習慣可以新增、改名、改每週目標、刪除與排順序。刪掉的習慣，原本算它的類型改成不算習慣。
+  - 刪掉的類型，以前的紀錄照樣顯示名稱與顏色；每週範本還在用的類型要先改掉才能刪。
 - 2026-12-25：每週回顧的問題可以在「設定」頁新增、改字、刪除與排順序。
   - 回答改成照問題的 id 存，排順序或刪掉前面的題目，舊的回答不會對到錯的題目。
   - 刪掉的問題，回答過的那幾週照樣顯示當時的題目與回答。
@@ -465,16 +472,16 @@ Momentum 只負責追蹤閱讀，不安排讀什麼。
 ## 對應到程式
 
 - 時間表：「設定」頁，存在 `data/settings.json` 的 `template`，預設值在 `src/config/schedule.ts` 的 `DEFAULT_TEMPLATE`。
-- 習慣與每週目標、調整與恢復的說明：`src/config/habits.ts`。  
-  分別是 `HABITS`、`ADJUST_NOTE`、`RECOVER_NOTE`。
+- 習慣與每週目標：「設定」頁，存在 `data/settings.json` 的 `habits`，預設值在 `src/config/habits.ts` 的 `DEFAULT_HABITS`。
+- 調整與恢復的說明：`src/config/habits.ts` 的 `ADJUST_NOTE`、`RECOVER_NOTE`。
 - 回顧問題：「設定」頁，存在 `data/settings.json` 的 `questions`，預設值在 `src/config/habits.ts` 的 `DEFAULT_QUESTIONS`。
-- 任務對應哪個習慣：`src/config/habits.ts` 的 `TYPE_HABIT`，依類型對應。
+- 類型與任務對應哪個習慣：「設定」頁，存在 `data/settings.json` 的 `types`（類型的 `habit`），預設值在 `src/config/kinds.ts` 的 `DEFAULT_TYPES`。
 - 調整時間表與恢復模式的邏輯：`src/lib/schedule.ts`、`src/lib/blocks.ts` 與 `src/lib/draft.ts`。
 - 哪些活動是浮動事項：每週範本裡 `mode` 是 `float` 的活動。
 - 開始、結束與自動勾選習慣：`src/lib/log.ts`。
 - 調整時間表時改實際紀錄、「有做」與衝突的判斷：`src/lib/draft.ts`。
 - 資料：`data/momentum.json` 的 `schedules`、`pending`、`log` 與 `recover`。
-- 習慣的細項（教材、運動菜單等）決定後，填進 `HABITS` 的 `detail` 欄位。  
+- 習慣的細項（教材、運動菜單等）決定後，填進 `data/settings.json` 的 `habits` 的 `detail` 欄位。  
   這個欄位目前只是預留，畫面還沒有顯示它。
 
 規則若有改動，這份文件與上面這些檔案要一起改。

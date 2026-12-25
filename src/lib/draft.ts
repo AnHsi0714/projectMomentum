@@ -1,8 +1,9 @@
 import type { Block, Entry, Float } from '../types';
 import {
-  blanks, conflicts, copyBlock, dayProblems, durOf, isBlockType, isClock, LIFE_TYPES, mergeTouching, moveBlock, newId,
+  blanks, conflicts, copyBlock, dayProblems, durOf, isClock, LIFE_TYPES, mergeTouching, moveBlock, newId,
   resizeBlock, sameTask, SLEEP_MIN, sortBlocks, STEP_MIN, touches, withClock, type Conflict, type Problem,
 } from './blocks';
+import { isKnownType } from './kinds';
 import { contentLabel, logFor, plannedEnd, replaceLog } from './log';
 import { applyDay, baseBlocks, blocksFor, floatsFor, pendingFor, wakeFor } from './schedule';
 import { currentTime, dkey, elapsedMinutes, fmtTime, parseKey, toMin } from './time';
@@ -182,7 +183,7 @@ export function setField(d: Draft, index: number, field: 'label' | 'type', value
   for (const i of same) {
     const x = d.blocks[i];
     if (field === 'label') x.label = value;
-    else if (isBlockType(value) && (!LIFE_TYPES.has(value) || isClock(x))) d.blocks[i] = { ...x, type: value };
+    else if (isKnownType(value) && (!LIFE_TYPES.has(value) || isClock(x))) d.blocks[i] = { ...x, type: value };
   }
   // 這一列改過，之前標的問題先拿掉，下次儲存會重新檢查
   d.problems = d.problems.filter(p => !same.includes(p.index));

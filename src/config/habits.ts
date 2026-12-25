@@ -1,25 +1,10 @@
-import type { Block, BlockType, Habit, ReviewQuestion } from "../types";
+import type { Habit, ReviewQuestion } from "../types";
 
 /**
- * 每個類型的活動完成時算哪個習慣。沒寫的類型（上課、通勤、吃飯等）不算任何習慣。
- * 怎樣算完成依活動的 mode 而定，見 lib/log.ts 的 habitItems。
+ * 預設的習慣與每週目標。實際的在設定檔（settings.json 的 habits），在「設定」頁修改。
+ * 哪個類型算哪個習慣寫在類型上（config/kinds.ts 的 DEFAULT_TYPES 的 habit），怎樣算完成見 lib/log.ts 的 habitItems。
  */
-export const TYPE_HABIT: Partial<Record<BlockType, string>> = {
-  deep: "project",
-  english: "english",
-  reading: "reading",
-  exercise: "workout",
-  plan: "review",
-  wake: "sleep",
-};
-
-/**
- * 任務對應到哪個習慣，看類型（TYPE_HABIT）。任務按結束時自動勾選這個習慣；
- * 「今天」頁的今日達標也依這個對應列出。沒有對應的回傳 null。
- */
-export const habitOf = (b: Pick<Block, "type">): string | null => TYPE_HABIT[b.type] ?? null;
-
-export const HABITS: Habit[] = [
+export const DEFAULT_HABITS: Habit[] = [
   { id: "sleep", name: "固定時間起床與睡覺", target: 7, detail: "" },
   { id: "english", name: "英文學習", target: 5, detail: "" },
   { id: "reading", name: "閱讀", target: 4, detail: "" },

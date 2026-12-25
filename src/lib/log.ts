@@ -1,6 +1,6 @@
-import { habitOf } from '../config/habits';
 import type { Block, Entry, Float } from '../types';
 import { durOf, isClock, isWake, SLEEP_MIN } from './blocks';
+import { habitOf } from './kinds';
 import { blocksFor, floatsFor, isCanceled } from './schedule';
 import { data, save } from './store';
 import { elapsedMinutes, fmtTime, parseKey, toMin } from './time';
@@ -110,7 +110,7 @@ export const wokeAt = (dk: string, floats: Float[]): string | undefined => {
 };
 
 // 習慣
-// 有對應習慣（見 config/habits.ts 的 TYPE_HABIT）的活動，三種都用同一套規則算完成：
+// 有對應習慣（見類型的 habit，lib/kinds.ts 的 habitOf）的活動，三種都用同一套規則算完成：
 //   任務：按了結束（不是被打斷）才算完成。
 //   固定時段：照時鐘走，到了結束時間就算完成，恢復模式取消的不算。
 //   浮動事項、有目標時間（例如假日起床 08:30）：比目標晚 30 分鐘以內開始才算完成。

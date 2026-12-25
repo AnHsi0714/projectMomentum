@@ -1,6 +1,37 @@
-export type BlockType =
-  | 'commute' | 'class' | 'deep' | 'plan' | 'exercise' | 'english'
-  | 'reading' | 'rest' | 'meal' | 'wake' | 'prep' | 'event';
+/**
+ * 類型的 id，對應設定裡的一個類型（見 TypeDef）。內建的 id 有 commute、class、deep、plan、exercise、english、
+ * reading、rest、meal、wake、prep、event；使用者新增的類型是亂數。
+ */
+export type BlockType = string;
+
+/** 內建的螢光筆底色（見 config/kinds.ts 的 MARK_COLORS），none 是不上色 */
+export type PresetColor = 'none' | 'yellow' | 'blue' | 'coral' | 'green' | 'purple' | 'pink' | 'sand';
+
+/** 螢光筆底色：內建的顏色，或使用者用調色盤新增的顏色（CustomColor 的 id） */
+export type MarkColor = PresetColor | string;
+
+/**
+ * 使用者新增的螢光筆顏色。light、dark 是淺色與深色模式各自用的色碼，
+ * 由挑的顏色只調亮度算出來，兩個模式的對比都合格（見 lib/color.ts 的 fitMark）
+ */
+export interface CustomColor {
+  id: string;
+  light: string;
+  dark: string;
+}
+
+/**
+ * 時段的類型。id 建立後不變，活動與紀錄的 type 指向它，所以改名稱、顏色不用改紀錄。
+ * habit 是這個類型的活動完成時算哪個習慣（Habit 的 id），沒有就不算習慣。
+ * removed 是已經刪掉、但紀錄裡還有用到的類型：選單不列，舊紀錄照樣顯示名稱與顏色。
+ */
+export interface TypeDef {
+  id: BlockType;
+  label: string;
+  color: MarkColor;
+  habit?: string;
+  removed?: true;
+}
 
 /**
  * 活動怎麼開始、怎麼算完成：
@@ -91,10 +122,11 @@ export interface Entry {
   part?: true;
 }
 
+/** 習慣。id 建立後不變，類型的 habit 與紀錄的 checks 指向它 */
 export interface Habit {
   id: string;
   name: string;
-  /** 每週目標次數 */
+  /** 每週目標：一週要有幾天達標（1 到 7） */
   target: number;
   /** 內容細項（教材、菜單等），尚未決定 */
   detail: string;
@@ -112,7 +144,6 @@ export interface ReviewQuestion {
 
 /**
  * 設定，存在 data/settings.json，和紀錄（AppData）分開。在「設定」頁修改。
- * 之後就寢時間、習慣這些寫在程式裡的設定也會搬到這裡。
  */
 export interface Settings {
   /** 每週範本：每天原定的活動。設定檔裡沒有時用 config/schedule.ts 的 DEFAULT_TEMPLATE */
@@ -123,6 +154,12 @@ export interface Settings {
   sleep: string;
   /** 每週回顧的問題，依畫面上的順序。設定檔裡沒有時用 config/habits.ts 的 DEFAULT_QUESTIONS */
   questions: ReviewQuestion[];
+  /** 用調色盤新增的螢光筆顏色，依新增的先後 */
+  colors: CustomColor[];
+  /** 時段的類型，依選單的順序。設定檔裡沒有時用 config/kinds.ts 的 DEFAULT_TYPES */
+  types: TypeDef[];
+  /** 習慣與每週目標，依「本週」頁的順序。設定檔裡沒有時用 config/habits.ts 的 DEFAULT_HABITS */
+  habits: Habit[];
 }
 
 /** 紀錄，存在 data/momentum.json */

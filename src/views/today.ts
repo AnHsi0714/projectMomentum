@@ -62,9 +62,10 @@ export function renderToday(): TemplateResult {
         <div class="sec-head"><h2>時間表</h2>${legend()}</div>
         ${draft ? adjustHint() : adjustEntry(lockedNote, dk < dkey(now))}
         ${draft ? dayStrip(draft) : ''}
+        ${draft ? insertForm(defaultStart, floats) : ''}
         ${timeline(dk, blocks, now, draft)}
         ${pendingList(draft ? draft.pending : pendingFor(dk), !!draft)}
-        ${draft ? html`${insertForm(defaultStart, floats)}${applyForm()}${adjustBar()}` : ''}
+        ${draft ? html`${applyForm()}${adjustBar()}` : ''}
       </section>
       <div class="stack">
         ${showRecover

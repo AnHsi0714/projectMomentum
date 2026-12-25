@@ -1,9 +1,10 @@
 import { html, nothing, type TemplateResult } from 'lit-html';
 import { live } from 'lit-html/directives/live.js';
-import { habitOf } from '../config/habits';
-import { KIND_OF, KINDS, TYPE_LABEL } from '../config/kinds';
+import { MARK_COLORS } from '../config/kinds';
 import { LIFE_TYPES, isClock, SLEEP_MIN } from '../lib/blocks';
 import { draftConflicts, isRunningRow, rowContent, type Draft } from '../lib/draft';
+import { activeTypes, habitOf, markClass, typeLabel } from '../lib/kinds';
+import { settings } from '../lib/store';
 import { contentLabel, contentOf, logFor, plannedEnd, roman, statusOf, type Status } from '../lib/log';
 import { floatsFor, isCanceled } from '../lib/schedule';
 import { dkey, elapsedMinutes, fmtDur, fmtTime, isDone, parseKey, toMin } from '../lib/time';
@@ -13,11 +14,22 @@ import { timeRange } from './time-range';
 
 // 時間表：平常是唯讀的清單，左邊實際的時間、右邊計畫的時間；調整中（有草稿）每一列換成可編輯的欄位。
 
-/** 時間表上的螢光筆底色說明。「生活」類不上色，所以用一句話帶過 */
-export const legend = () =>
-  html`<ul class="legend" role="list" aria-label="底色說明">${KINDS.map(k =>
-    k.id === 'life' ? html`<li>其餘為${k.label}</li>` : html`<li><span class="mark kind-${k.id}">${k.label}</span></li>`,
-  )}</ul>`;
+/**
+ * 時間表上的螢光筆底色說明：照色板的順序（自訂色接在後面），同一個顏色的類型寫在一起，例如「深度工作、規劃與回顧」。
+ * 不上色的類型用一句話帶過；全部都有上色就不寫
+ */
+export function legend(): TemplateResult {
+  const types = activeTypes();
+  const ids = [...MARK_COLORS.filter(c => c.id !== 'none').map(c => c.id as string), ...settings.colors.map(c => c.id)];
+  const groups = ids.flatMap(id => {
+    const names = types.filter(t => t.color === id).map(t => t.label);
+    return names.length ? [{ cls: `hl-${id}`, text: names.join('、') }] : [];
+  });
+  const plain = types.some(t => t.color === 'none');
+  return html`<ul class="legend" role="list" aria-label="底色說明">${groups.map(
+    g => html`<li><span class="mark ${g.cls}">${g.text}</span></li>`,
+  )}${plain ? html`<li>${groups.length ? '其餘不上色' : '目前都不上色'}</li>` : ''}</ul>`;
+}
 
 /**
  * 調整時一列可編輯的任務：時間與名稱，再來是類型、有做、固定、移到暫待區與刪除。
@@ -44,7 +56,8 @@ function editRow(d: Draft, i: number, now: Date, clash: boolean): TemplateResult
   const badge = running ? '進行中' : b.rec ? (b.rec.float ? '浮動' : '') : past ? (locked ? '已過' : '沒做') : '';
   const canDone = !locked && !b.rec?.float && (!!b.rec || toMin(b.start) <= elapsed);
   const dur = fmtDur(toMin(b.end) - toMin(b.start));
-  const types = (Object.keys(TYPE_LABEL) as BlockType[]).filter(t => !LIFE_TYPES.has(t) || t === b.type);
+  const types: BlockType[] = activeTypes().map(t => t.id).filter(t => !LIFE_TYPES.has(t) || t === b.type);
+  if (!types.includes(b.type)) types.push(b.type);
   return html`<li class="slot slot-edit ${past ? 'is-past' : ''} ${mine.length ? 'has-error' : ''} ${locked ? 'is-locked' : ''} ${clash ? 'is-clash' : ''}" data-i=${i}>
     <span class="edit-time"><span class="edit-when">${timeRange(b.start, b.end)}</span><span class="edit-dur">${dur}</span>${badge
         ? html`<span class="badge ${running ? 'badge-now' : ''}">${badge}</span>`
@@ -53,7 +66,7 @@ function editRow(d: Draft, i: number, now: Date, clash: boolean): TemplateResult
       aria-invalid=${bad('label') ? 'true' : nothing} aria-describedby=${bad('label') ? `r${i}-err` : nothing}
       maxlength="40" autocomplete="off" placeholder="任務名稱" .value=${live(b.label)}></span>
     <span class="edit-type"><label class="sr-only" for="r${i}-type">類型</label><select id="r${i}-type" data-f="type" data-i=${i}>
-      ${types.map(t => html`<option value=${t} .selected=${live(t === b.type)}>${TYPE_LABEL[t]}</option>`)}
+      ${types.map(t => html`<option value=${t} .selected=${live(t === b.type)}>${typeLabel(t)}</option>`)}
     </select></span>
     <span class="edit-tools">
       ${canDone
@@ -148,7 +161,7 @@ function planItem(dk: string, b: Block, now: Date, today: boolean, elapsed: numb
 
 /** 平常的一列：左邊時間、中間名稱、右邊計畫與標記。current 是現在進行中的，past 是已經結束或沒做，底色下沉 */
 function viewRow(it: ViewItem): TemplateResult {
-  const cls = ['slot', `kind-${KIND_OF[it.type]}`, it.current && 'is-current', it.past && 'is-past', it.canceled && 'is-canceled']
+  const cls = ['slot', markClass(it.type), it.current && 'is-current', it.past && 'is-past', it.canceled && 'is-canceled']
     .filter(Boolean)
     .join(' ');
   return html`<li class=${cls} aria-current=${it.current ? 'time' : nothing} data-entry=${it.entry ?? nothing}>

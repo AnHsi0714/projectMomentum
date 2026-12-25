@@ -1,6 +1,6 @@
 import { html, svg, type TemplateResult } from 'lit-html';
 import { DAY_NAMES } from '../config/schedule';
-import { HABITS } from '../config/habits';
+import { habits } from '../lib/kinds';
 import { achievedCount } from '../lib/habits';
 import { addDays, currentTime, dkey, fmtMD, isToday, mondayOf } from '../lib/time';
 import { state } from '../state';
@@ -43,7 +43,7 @@ function dayCell(d: Date, selected: string, focusKey: string, now: Date): Templa
   return html`<td role="gridcell" aria-selected=${k === selected ? 'true' : 'false'}>
     <button type="button" class=${cls} data-d=${k} tabindex=${k === focusKey ? '0' : '-1'} aria-current=${today ? 'date' : 'false'}>
       <span class="cal-dom">${d.getDate()}</span>
-      ${n ? html`<span class="cal-done" aria-hidden="true">${n}/${HABITS.length}</span>` : ''}
+      ${n ? html`<span class="cal-done" aria-hidden="true">${n}/${habits().length}</span>` : ''}
       <span class="sr-only">，${fmtMD(d)}週${DAY_NAMES[d.getDay()]}${today ? '，今天' : ''}${n === null ? '' : n ? `，完成 ${n} 個習慣` : '，沒有完成的習慣'}</span>
     </button>
   </td>`;
@@ -66,6 +66,6 @@ export function monthCal(): TemplateResult {
       <thead><tr>${WEEK_ORDER.map(w => html`<th scope="col" abbr="週${DAY_NAMES[w]}">${DAY_NAMES[w]}</th>`)}</tr></thead>
       <tbody>${monthWeeks(first).map(week => html`<tr>${week.map(d => (d ? dayCell(d, selected, focusKey, now) : html`<td role="gridcell"></td>`))}</tr>`)}</tbody>
     </table>
-    <p class="hint" id="cal-hint">數字是那天完成了幾個習慣，共 ${HABITS.length} 個。方向鍵移動，Page Up／Page Down 換月份。</p>
+    <p class="hint" id="cal-hint">數字是那天完成了幾個習慣，共 ${habits().length} 個。方向鍵移動，Page Up／Page Down 換月份。</p>
   </div>`;
 }

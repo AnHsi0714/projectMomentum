@@ -1,6 +1,7 @@
-import { TYPE_LABEL } from '../config/kinds';
+import { MARK_COLORS } from '../config/kinds';
 import { ANY_STAGE, DEFAULT_STAGES, setSleepTime, SLEEP_TIME } from '../config/schedule';
-import type { Activity, Block, BlockType, Float, ReviewQuestion, Stage, WeekTemplate } from '../types';
+import type { Activity, Block, BlockType, CustomColor, Float, Habit, ReviewQuestion, Stage, TypeDef, WeekTemplate } from '../types';
+import { fitMark, isHex } from './color';
 import { fmtTime, toMin } from './time';
 
 // 這個檔案只放時段的純運算（驗證、分類、拖動、衝突），不碰儲存，方便單獨測試。
@@ -30,7 +31,11 @@ export function applySleepTime(t: string): void {
 /** 拖動時間條時一格 5 分鐘，每個任務也至少這麼長 */
 export const STEP_MIN = 5;
 
-export const isBlockType = (v: unknown): v is BlockType => typeof v === 'string' && Object.hasOwn(TYPE_LABEL, v);
+/**
+ * 讀取紀錄與範本時，類型只檢查是不是 id 的樣子，不檢查設定裡有沒有：
+ * 設定檔壞掉退回預設類型時，用到自訂類型的紀錄才不會被丟掉。設定裡找不到的類型照 id 顯示、不上色（見 lib/kinds.ts）
+ */
+export const isBlockType = (v: unknown): v is BlockType => typeof v === 'string' && v.length > 0;
 
 export const isTime = (v: unknown): v is string => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
 
@@ -127,6 +132,70 @@ export function parseStages(raw: unknown, fallback: Stage[]): Stage[] {
     : [];
   const ok = list.length > 0 && list.every(s => s !== null) && new Set(list.map(s => s!.id)).size === list.length;
   return ok ? (list as Stage[]) : fallback.map(s => ({ ...s }));
+}
+
+const PRESET_IDS: ReadonlySet<unknown> = new Set(MARK_COLORS.map(c => c.id));
+
+/**
+ * 讀取自訂顏色。格式不對或 id 重複的那一個丟掉（用到它的類型會變成不上色）。
+ * 色碼重新檢查一次對比，被手改成不合格的會調到合格
+ */
+export function parseColors(raw: unknown): CustomColor[] {
+  if (!Array.isArray(raw)) return [];
+  const out: CustomColor[] = [];
+  for (const c of raw) {
+    if (!isRecord(c) || typeof c.id !== 'string' || !c.id || PRESET_IDS.has(c.id) || !isHex(c.light) || !isHex(c.dark)) continue;
+    if (out.some(o => o.id === c.id)) continue;
+    out.push({ id: c.id, light: fitMark(c.light, 'light'), dark: fitMark(c.dark, 'dark') });
+  }
+  return out;
+}
+
+/** 每週目標的天數範圍 */
+export const TARGET_RANGE: [number, number] = [1, 7];
+
+/**
+ * 讀取習慣。不是陣列（設定檔裡沒有）時用 fallback；有一個格式不對或 id 重複，也整份用 fallback。
+ * 空陣列是刪光了，照樣是空的。
+ */
+export function parseHabits(raw: unknown, fallback: Habit[]): Habit[] {
+  const copy = () => fallback.map(h => ({ ...h }));
+  if (!Array.isArray(raw)) return copy();
+  const list = raw.map(h => {
+    if (!isRecord(h) || typeof h.id !== 'string' || !h.id || typeof h.name !== 'string' || !h.name.trim()) return null;
+    const { target } = h;
+    if (typeof target !== 'number' || !Number.isInteger(target) || target < TARGET_RANGE[0] || target > TARGET_RANGE[1]) return null;
+    return { id: h.id, name: h.name.trim(), target, detail: typeof h.detail === 'string' ? h.detail : '' };
+  });
+  const ok = list.every(h => h !== null) && new Set(list.map(h => h!.id)).size === list.length;
+  return ok ? (list as Habit[]) : copy();
+}
+
+/**
+ * 讀取類型。不是陣列或有一個格式不對、id 重複時整份用 fallback。顏色不是內建色也不是自訂色（colors）的當成不上色，
+ * 對應到不存在的習慣（habits 裡沒有）就不算習慣。空陣列是刪光了，照樣是空的
+ */
+export function parseTypes(raw: unknown, fallback: TypeDef[], habits: Habit[], colors: CustomColor[] = []): TypeDef[] {
+  const habitIds = new Set(habits.map(h => h.id));
+  const colorIds = new Set([...PRESET_IDS, ...colors.map(c => c.id)]);
+  const clean = (t: TypeDef): TypeDef => {
+    const out: TypeDef = { id: t.id, label: t.label, color: colorIds.has(t.color) ? t.color : 'none' };
+    if (t.habit && habitIds.has(t.habit)) out.habit = t.habit;
+    if (t.removed) out.removed = true;
+    return out;
+  };
+  const list = Array.isArray(raw)
+    ? raw.map(t => {
+        if (!isRecord(t) || !isBlockType(t.id) || typeof t.label !== 'string' || !t.label.trim()) return null;
+        return clean({
+          id: t.id, label: t.label.trim(), color: typeof t.color === 'string' ? t.color : 'none',
+          ...(typeof t.habit === 'string' ? { habit: t.habit } : {}),
+          ...(t.removed === true ? { removed: true as const } : {}),
+        });
+      })
+    : null;
+  const ok = list && list.every(t => t !== null) && new Set(list.map(t => t!.id)).size === list.length;
+  return ok ? (list as TypeDef[]) : fallback.map(clean);
 }
 
 /**

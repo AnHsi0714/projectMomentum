@@ -1,7 +1,7 @@
 import { html, type TemplateResult } from 'lit-html';
 import { ifDefined } from 'lit-html/directives/if-defined.js';
-import { KIND_OF } from '../config/kinds';
 import { blanks, lanes, STEP_MIN } from '../lib/blocks';
+import { markClass } from '../lib/kinds';
 import { fmtDur, fmtTime, pad } from '../lib/time';
 import type { Block } from '../types';
 
@@ -55,6 +55,8 @@ export interface StripOptions {
   /** 時間條上方與下方另外放的內容，例如標題、衝突清單 */
   head?: TemplateResult;
   foot?: TemplateResult;
+  /** 類型的螢光筆 class，沒給就照存好的設定（設定頁傳草稿裡的顏色） */
+  markOf?: (type: string) => string;
 }
 
 const nameOf = (label: string) => label.trim() || '未命名的任務';
@@ -66,13 +68,15 @@ const nameOf = (label: string) => label.trim() || '未命名的任務';
 const stripLabel = (text: string, minutes: number): TemplateResult =>
   html`<span class="seg-label ${minutes < WRAP_MIN ? 'is-short' : ''}">${text}</span>`;
 
-function segment(seg: StripSeg, lane: number, lo: number, hi: number, at: (m: number) => string, clashText: string): TemplateResult {
+function segment(
+  seg: StripSeg, lane: number, lo: number, hi: number, at: (m: number) => string, clashText: string, markOf: (type: string) => string,
+): TemplateResult {
   const { block: b, start: s, end: e, drag } = seg;
   const name = nameOf(b.label);
   const time = `${fmtTime(s)}–${fmtTime(e)}`;
   // 任務左右各內縮 1px，相鄰的兩塊之間留一條縫，看得出是兩個任務
   const pos = `left: calc(${at(s)} + 1px); width: calc(${at(e)} - ${at(s)} - 2px); --lane: ${lane}`;
-  const cls = ['seg', `kind-${KIND_OF[b.type]}`, seg.fixed && 'is-fixed', !drag && 'is-locked', seg.clash && 'is-clash']
+  const cls = ['seg', markOf(b.type), seg.fixed && 'is-fixed', !drag && 'is-locked', seg.clash && 'is-clash']
     .filter(Boolean)
     .join(' ');
   // 浮出的完整名稱與時間蓋在下方；後半天的任務靠右對齊，才不會超出時間條
@@ -108,7 +112,7 @@ export function timeStrip(o: StripOptions): TemplateResult {
             const s = Math.max(s0, lo);
             return html`<span class="blank" style=${span(s, e)} aria-hidden="true">${e - s >= LABEL_MIN ? stripLabel('休息', e - s) : ''}</span>`;
           })}
-        ${segs.map((seg, k) => segment(seg, lane[k], lo, hi, at, o.clashText))}
+        ${segs.map((seg, k) => segment(seg, lane[k], lo, hi, at, o.clashText, o.markOf ?? markClass))}
         <div class="strip-hours" aria-hidden="true">
           ${hours.map(h => html`<span class="strip-hour" style="left: ${at(h * 60)}">${pad(h)}:00</span>`)}
           ${hours.filter(h => h * 60 + 30 < hi).map(h => html`<span class="strip-half" style="left: ${at(h * 60 + 30)}"></span>`)}

@@ -1,7 +1,7 @@
 // 設計 token：顏色以 CSS 變數輸出，淺色為預設，深色跟隨系統設定。
 // 配色走「清醒專注」：白色的底（深色模式是深灰色）、藍黑色的墨，整頁只有一個亮青色，
 // 專門用來標示「現在」與「今天」，其餘狀態靠墨色的深淺與形狀區分。
-// 唯一的暖色是螢光筆的黃，所以「專注」類的時段在畫面上最先被看到。
+// 螢光筆的黃最亮，預設給深度工作這類專注的時段，在畫面上最先被看到。
 // 所有配對須通過 npm run check:contrast（WCAG 2.2 AA）。
 // 色票命名：
 //   bg、surface、surface-2    頁面底色、內容面（現在的時段、輸入欄位、主視覺）、較深的底色（已過的時段）。
@@ -12,7 +12,8 @@
 //   accent 系列                亮青色，只用在「現在」「今天」與連結
 //   focus                      鍵盤焦點框
 //   ok、warn、danger           達標、僅存在瀏覽器、儲存失敗
-//   mark-*                     時段類型的螢光筆底色，只當輔助，意義另有文字說明
+//   mark-*                     時段類型的螢光筆色板，類型從這裡選（config/kinds.ts 的 MARK_COLORS）。
+//                              只當輔助，意義另有文字說明。新增顏色時兩個模式都要加，check-contrast 會自動檢查
 
 $light: (
   'bg': #ffffff,
@@ -31,10 +32,13 @@ $light: (
   'ok': #16703f,
   'warn': #80500a,
   'danger': #b3261e,
-  'mark-focus': #f6df72,
-  'mark-class': #a9c4de,
-  'mark-move': #f5b8a2,
-  'mark-learn': #b4e0c6,
+  'mark-yellow': #f6df72,
+  'mark-blue': #a9c4de,
+  'mark-coral': #f5b8a2,
+  'mark-green': #b4e0c6,
+  'mark-purple': #d3c5ec,
+  'mark-pink': #f4c2d7,
+  'mark-sand': #e2d3b5,
 );
 
 $dark: (
@@ -54,10 +58,13 @@ $dark: (
   'ok': #6fd8a0,
   'warn': #f0b95e,
   'danger': #ff8f85,
-  'mark-focus': #6b5c14,
-  'mark-class': #2f4b66,
-  'mark-move': #7f402d,
-  'mark-learn': #2f5f4a,
+  'mark-yellow': #6b5c14,
+  'mark-blue': #2f4b66,
+  'mark-coral': #7f402d,
+  'mark-green': #2f5f4a,
+  'mark-purple': #4e3f72,
+  'mark-pink': #6e3352,
+  'mark-sand': #5c4d33,
 );
 
 @mixin emit($map) {

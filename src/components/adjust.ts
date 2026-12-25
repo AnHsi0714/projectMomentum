@@ -1,8 +1,8 @@
 import { html } from 'lit-html';
 import { ADJUST_NOTE, FIX_NOTE } from '../config/habits';
-import { TYPE_LABEL } from '../config/kinds';
 import { LIFE_TYPES } from '../lib/blocks';
-import type { BlockType, Float } from '../types';
+import { activeTypes } from '../lib/kinds';
+import type { Float } from '../types';
 import { tourButton } from './view-head';
 
 // 調整時間表的入口、操作說明與底部按鈕。按鈕的動作由 main.ts 依 data-act 處理。
@@ -26,15 +26,21 @@ export const adjustHint = () => html`<div class="adjust-entry">
   <p class="form-msg" id="adjust-msg" role="status"></p>`;
 
 /** 插入時可以選的類型：起床、吃飯、休息是浮動事項或空白，不能插入成任務 */
-const INSERT_TYPES = (Object.keys(TYPE_LABEL) as BlockType[]).filter(t => !LIFE_TYPES.has(t));
+const insertTypes = () => activeTypes().filter(t => !LIFE_TYPES.has(t.id));
+
+/** 插入時預先選的類型：臨時行程，被刪掉了就選第一個 */
+const DEFAULT_INSERT_TYPE = 'event';
 
 /**
  * 插入的表單。開始時間用文字欄位，24 小時制，打「1400」或「14:00」都可以，沒有上午、下午。
  * 「項目」預設是新任務；選浮動事項時是補記忘了按的吃飯、洗澡，名稱、類型與固定照那個浮動事項。
  * 欄位沒有綁定值（預設值除外），重畫不會清掉使用者填到一半的內容；按下插入後由 main.ts 讀取。
  */
-export const insertForm = (defaultStart: string, floats: Float[]) => html`<fieldset class="insert-form" id="insert-form">
-    <legend>插入</legend>
+export const insertForm = (defaultStart: string, floats: Float[]) => {
+  const types = insertTypes();
+  const pick = types.some(t => t.id === DEFAULT_INSERT_TYPE) ? DEFAULT_INSERT_TYPE : types[0]?.id;
+  return html`<fieldset class="insert-form" id="insert-form">
+    <legend><span class="add-mark" aria-hidden="true">+</span>插入</legend>
     <p class="hint" id="insert-note">不方便按開始時，插入固定時段。名稱、類型和原本的任務一樣，就算同一次。</p>
     <div class="insert-fields">
       <label class="field-label" for="new-item">項目<select id="new-item">
@@ -45,12 +51,13 @@ export const insertForm = (defaultStart: string, floats: Float[]) => html`<field
       <label class="field-label" for="new-start">開始（24 小時制）<input type="text" id="new-start" inputmode="numeric" autocomplete="off" placeholder="例如 1400" value=${defaultStart}></label>
       <label class="field-label" for="new-len">長度（分鐘）<input type="number" id="new-len" min="5" max="600" step="5" value="60"></label>
       <label class="field-label" for="new-type">類型<select id="new-type">
-        ${INSERT_TYPES.map(t => html`<option value=${t} ?selected=${t === 'event'}>${TYPE_LABEL[t]}</option>`)}
+        ${types.map(t => html`<option value=${t.id} ?selected=${t.id === pick}>${t.label}</option>`)}
       </select></label>
     </div>
     <label class="check-label" for="new-lock"><input type="checkbox" id="new-lock" checked><span>固定時間（不用按開始）</span></label>
     <div class="actions"><button type="button" class="btn" data-act="insert">插入</button></div>
   </fieldset>`;
+};
 
 /**
  * 套用其他日期的時間表：選一個日期，把那天的計畫帶進這一天的草稿，按確認後才儲存。

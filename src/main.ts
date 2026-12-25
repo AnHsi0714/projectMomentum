@@ -2,7 +2,7 @@ import './styles/main.scss';
 import { render as paint, type TemplateResult } from 'lit-html';
 import { DAY_NAMES } from './config/schedule';
 import { initStripDrag, isStripDragging } from './strip-drag';
-import { isBlockType, parseTimeInput, SLEEP_MIN, STEP_MIN } from './lib/blocks';
+import { parseTimeInput, SLEEP_MIN, STEP_MIN } from './lib/blocks';
 import {
   applyPlan, confirmDraft, draftConflicts, dropPending, insertRow, isDirty, moveRow, parkRow, removeRow, resetRows, resizeRow, restorePending,
   setField, sortDraft, startDraft, toggleDone, toggleLock, type Draft, type Result,
@@ -11,9 +11,10 @@ import {
   currentContent, endRunning, entryName, keepRunning, lateFloatSpan, lateStartProblem, logFor, nextContent, pauseRunning, remainingOf, restoreDay, running,
   snapshotDay, startFloat, startFloatAt, startTask, startTaskAt,
 } from './lib/log';
+import { isKnownType, syncMarkStyles } from './lib/kinds';
 import { reducedMotion, shake } from './lib/motion';
 import { blocksFor, floatsFor, setRecover } from './lib/schedule';
-import { data, exportJson, importJson, load, save, setStatusListener, type SaveStatus } from './lib/store';
+import { data, exportJson, importJson, load, save, settings, setStatusListener, type SaveStatus } from './lib/store';
 import { addDays, currentTime, dkey, elapsedMinutes, fmtDur, fmtMD, fmtTime, isDone, isToday, mondayOf, pad, parseKey, toMin } from './lib/time';
 import { currentRoute, isRouteHash, state, type ViewId } from './state';
 import { calMonth } from './components/month-cal';
@@ -78,6 +79,9 @@ function render(navigated = false) {
 
   // 訊息區沒有綁定內容，lit-html 不會清它；照原本的習慣，每次重畫先清掉上一次的訊息
   main.querySelectorAll('.form-msg').forEach(el => (el.textContent = ''));
+  // 自訂的螢光筆顏色：存好的加上設定頁草稿裡新增的（id 不會重複）
+  const drafted = state.sdraft?.colors.filter(c => !settings.colors.some(s => s.id === c.id)) ?? [];
+  syncMarkStyles([...settings.colors, ...drafted]);
   paint(VIEWS[view].render(), main);
 
   document.querySelectorAll<HTMLAnchorElement>('#nav a').forEach(a => {
@@ -383,7 +387,7 @@ function insert(d: Draft) {
   if (!float && !label) return fail('new-label', '請輸入要插入的任務名稱。');
   if (!start) return fail('new-start', '開始時間請用 24 小時制，例如 1400 或 14:00。');
   if (!Number.isInteger(minutes) || minutes < STEP_MIN) return fail('new-len', `長度至少 ${STEP_MIN} 分鐘，請填整數。`);
-  if (!isBlockType(type)) return fail('new-type', '請選擇類型。');
+  if (!isKnownType(type)) return fail('new-type', '請選擇類型。');
   const r = insertRow(d, { label, type, start, minutes, clock: field('new-lock').checked, float }, now);
   if (!r.ok) return fail('new-start', r.error);
   field('new-label').value = '';

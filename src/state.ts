@@ -2,8 +2,8 @@ import type { Draft } from './lib/draft';
 import type { DaySnapshot } from './lib/log';
 import type { SettingsDraft } from './lib/settings-draft';
 
-/** 設定頁可以收合的節：就寢時間、每週範本、複製到其他天、浮動事項的先後階段、回顧問題 */
-export type FoldKey = 'sleep' | 'template' | 'copy' | 'stages' | 'questions';
+/** 設定頁可以收合的節：就寢時間、每週範本、複製到其他天、浮動事項的先後階段、類型、習慣、回顧問題 */
+export type FoldKey = 'sleep' | 'template' | 'copy' | 'stages' | 'types' | 'habits' | 'questions';
 
 export type ViewId = 'today' | 'week' | 'review' | 'terms' | 'settings';
 
@@ -45,7 +45,7 @@ export const state: {
   undo: null,
   calOpen: false,
   calMonth: null,
-  setOpen: { sleep: false, template: false, copy: false, stages: false, questions: false },
+  setOpen: { sleep: false, template: false, copy: false, stages: false, types: false, habits: false, questions: false },
   setDay: new Date().getDay(),
   sdraft: null,
   copyFrom: null,

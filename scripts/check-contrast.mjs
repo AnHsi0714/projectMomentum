@@ -2,6 +2,7 @@
 // 用法：npm run check:contrast
 // 有任何一項不合格就以非 0 結束。新增或更換顏色、字體時須先通過這支檢查。
 import * as sass from 'sass';
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -32,10 +33,6 @@ const PAIRS = [
   ['warn', 'bg', TEXT, '警告文字在頁面底色'],
   ['danger', 'bg', TEXT, '錯誤文字在頁面底色'],
   ['danger', 'surface', TEXT, '錯誤文字在內容面（編輯任務的表單裡）'],
-  ['text', 'mark-focus', TEXT, '螢光筆底色上的字：專注'],
-  ['text', 'mark-class', TEXT, '螢光筆底色上的字：上課'],
-  ['text', 'mark-move', TEXT, '螢光筆底色上的字：運動'],
-  ['text', 'mark-learn', TEXT, '螢光筆底色上的字：英文與閱讀'],
   ['line-strong', 'bg', UI, '表單元件邊框在頁面底色'],
   ['line-strong', 'surface', UI, '表單元件邊框在內容面'],
   ['line-strong', 'surface-2', UI, '表單元件邊框在較深的底色'],
@@ -45,15 +42,7 @@ const PAIRS = [
   ['ink', 'bg', UI, '選中與完成的實心格對頁面底色'],
   ['ink', 'surface', UI, '選中的實心格對內容面（進度條填色對主視覺）'],
   ['ink', 'surface-2', UI, '進度條填色對軌道'],
-  ['ink', 'mark-focus', UI, '時間條把手與改長度的線對螢光筆底色：專注'],
-  ['ink', 'mark-class', UI, '時間條把手與改長度的線對螢光筆底色：上課'],
-  ['ink', 'mark-move', UI, '時間條把手與改長度的線對螢光筆底色：運動'],
-  ['ink', 'mark-learn', UI, '時間條把手與改長度的線對螢光筆底色：英文與閱讀'],
   ['danger', 'surface-2', UI, '重疊的外框在已過的列'],
-  ['danger', 'mark-focus', UI, '時間條上重疊任務的框對螢光筆底色：專注'],
-  ['danger', 'mark-class', UI, '時間條上重疊任務的框對螢光筆底色：上課'],
-  ['danger', 'mark-move', UI, '時間條上重疊任務的框對螢光筆底色：運動'],
-  ['danger', 'mark-learn', UI, '時間條上重疊任務的框對螢光筆底色：英文與閱讀'],
   ['text-muted', 'line', TEXT, '空白的斜線底紋上的次要文字'],
   ['text', 'line', TEXT, '空白的斜線底紋上的內文'],
 ];
@@ -75,6 +64,31 @@ const declarations = body =>
 const light = declarations(blockAt(css, css.indexOf(':root')));
 const darkMedia = blockAt(css, css.indexOf('@media (prefers-color-scheme: dark)'));
 const dark = { ...light, ...declarations(blockAt(darkMedia, darkMedia.indexOf(':root'))) };
+
+// 自訂螢光筆顏色在瀏覽器裡依 config/kinds.ts 的 MARK_CONTRAST 算對比，那裡的色碼要和 token 一樣
+const kindsSrc = fs.readFileSync(path.join(root, 'src/config/kinds.ts'), 'utf8');
+let drift = 0;
+for (const [mode, vars] of [['light', light], ['dark', dark]]) {
+  const m = kindsSrc.match(new RegExp(`${mode}: \\{([^}]*)\\}`));
+  if (!m) throw new Error(`kinds.ts 找不到 MARK_CONTRAST.${mode}`);
+  for (const [, key, hex] of m[1].matchAll(/(\w+): '(#[0-9a-f]{6})'/gi)) {
+    const token = resolve(vars, key).toLowerCase();
+    if (token !== hex.toLowerCase()) {
+      drift++;
+      console.log(`FAIL MARK_CONTRAST.${mode}.${key} 是 ${hex}，token --${key} 是 ${token}`);
+    }
+  }
+}
+
+// 螢光筆色板（mark-*）的每個顏色都檢查同樣三組，新增顏色不用另外加進 PAIRS
+for (const name of Object.keys(light).filter(n => n.startsWith('mark-'))) {
+  const color = name.slice('mark-'.length);
+  PAIRS.push(
+    ['text', name, TEXT, `螢光筆底色上的字：${color}`],
+    ['ink', name, UI, `時間條把手與改長度的線對螢光筆底色：${color}`],
+    ['danger', name, UI, `時間條上重疊任務的框對螢光筆底色：${color}`],
+  );
+}
 
 function resolve(vars, name) {
   const value = vars[name];
@@ -103,7 +117,7 @@ function ratio(a, b) {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-let failures = 0;
+let failures = drift;
 for (const [label, vars] of [['淺色', light], ['深色', dark]]) {
   console.log(`\n${label}模式`);
   for (const [fg, bg, min, note] of PAIRS) {

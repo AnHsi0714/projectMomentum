@@ -77,7 +77,7 @@ button {
 
 // 選取文字時用螢光筆的黃色，跟時間表的標記同一套語言
 ::selection {
-  background: var(--mark-focus);
+  background: var(--mark-yellow);
   color: var(--text);
 }
 

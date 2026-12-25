@@ -593,26 +593,18 @@
 
 // 時間表
 
-.kind-focus {
-  --mark: var(--mark-focus);
+// 類型的螢光筆底色：hl-黃 這類 class 由 lib/kinds.ts 的 markClass 依類型的顏色給，不上色的類型沒有 class
+@each $color in ('yellow', 'blue', 'coral', 'green', 'purple', 'pink', 'sand') {
+  .hl-#{$color} {
+    --mark: var(--mark-#{$color});
+  }
 }
 
-.kind-class {
-  --mark: var(--mark-class);
-}
-
-.kind-move {
-  --mark: var(--mark-move);
-}
-
-.kind-learn {
-  --mark: var(--mark-learn);
-}
-
-// 螢光筆：一條粗底線畫在字的下半部，字疊在上面。「生活」類不上色。
+// 螢光筆：一條粗底線畫在字的下半部，字疊在上面。不上色的類型沒有底線。
 // 底色只是輔助，時段類型一律由文字說明；文字與底色的對比由 check-contrast 把關
 .slot-label,
 .legend .mark,
+.type-sample .mark,
 .term-name,
 .hero-title {
   text-decoration: underline;
@@ -1111,6 +1103,11 @@
 
 // Windows 高對比模式：漸層與底色會被拿掉，空白改用虛線框、把手改用系統色
 @media (forced-colors: active) {
+  // 色塊本身就是要選的顏色，照實際顏色畫；打勾與粗框照樣看得出選了哪個
+  .swatch {
+    forced-color-adjust: none;
+  }
+
   .blank {
     border: 1px dotted CanvasText;
   }
@@ -1843,6 +1840,7 @@ select {
   // 螢光筆底線在高對比模式會被改成文字色的粗線，蓋住字，所以整個關掉
   .slot-label,
   .legend .mark,
+  .type-sample .mark,
   .term-name,
   .hero-title {
     text-decoration: none;
@@ -2048,6 +2046,124 @@ select {
   p {
     margin-top: 0.25rem;
   }
+}
+
+// 習慣：把手、名稱、每週目標、順序與刪除，窄螢幕名稱獨佔一行
+.habit-row {
+  grid-template-columns: auto minmax(0, 1fr) 6rem 5rem auto;
+
+  @media (max-width: 30rem) {
+    grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr) auto;
+  }
+}
+
+// 類型：名稱、底色、習慣與刪除排一列，樣本與用到的活動寫在下面；窄螢幕每個欄位一行
+.type-list {
+  display: grid;
+  gap: 0.5rem;
+  margin: 1rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.type-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 0.5rem 0.75rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--line);
+
+  @media (max-width: 30rem) {
+    grid-template-columns: minmax(0, 1fr) auto;
+
+    > label:first-of-type {
+      grid-column: 1 / -1;
+    }
+  }
+}
+
+// 底色：一排色塊，每塊是一個單選鈕。只看得到顏色，名稱給閱讀器與滑鼠提示
+.swatches {
+  grid-column: 1 / -1;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.swatches-legend {
+  margin-bottom: 0.25rem;
+  padding: 0;
+  font-weight: 700;
+}
+
+.swatch-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+
+// 色塊 2rem 見方，邊框用表單邊框色，淺的顏色在白底上也看得出範圍
+.swatch {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border: 1px solid var(--line-strong);
+  background: var(--mark, var(--surface));
+  color: var(--text);
+  cursor: pointer;
+
+  // 選中：墨色粗框加打勾，不只靠顏色
+  &:has(:checked) {
+    outline: 3px solid var(--ink);
+    outline-offset: 1px;
+
+    &::after {
+      content: '✓';
+      font-weight: 700;
+    }
+  }
+
+  &:has(:focus-visible) {
+    outline: 3px solid var(--focus);
+    outline-offset: 4px;
+  }
+}
+
+// 不上色：白底加一條斜線
+.swatch-none {
+  background: linear-gradient(to top right, transparent calc(50% - 1px), var(--line-strong) 50%, transparent calc(50% + 1px)), var(--surface);
+}
+
+// 單選鈕本身藏起來，但還在 Tab 順序裡，方向鍵照樣能選
+.swatch-input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+// 色塊最後的「+」：裡面是藏起來的調色盤，按了打開調色盤
+.swatch-add {
+  font-weight: 700;
+  font-size: 1.25rem;
+  line-height: 1;
+}
+
+// 新增的按鈕放在清單上方，前面一個「+」
+.add-bar {
+  margin-top: 0.75rem;
+}
+
+.add-mark {
+  margin-right: 0.375rem;
+  font-weight: 700;
+  font-size: 1.125em;
+  line-height: 1;
 }
 
 // 拖曳把手：兩排點，按住上下拖（見 list-drag.ts）。觸控時不捲動頁面，拖曳才接得住

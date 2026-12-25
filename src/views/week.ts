@@ -4,8 +4,8 @@ import { dayCard } from '../components/day-card';
 import { viewHead } from '../components/view-head';
 import { weekNav, weekTitle } from '../components/week-nav';
 import { DAY_NAMES } from '../config/schedule';
-import { HABITS } from '../config/habits';
 import { achieved, weeklyAmount, weeklyCount } from '../lib/habits';
+import { habits } from '../lib/kinds';
 import { currentTime, dkey, fmtDur, isToday, weekDates } from '../lib/time';
 import { state } from '../state';
 
@@ -14,7 +14,7 @@ export function renderWeek(): TemplateResult {
   const now = currentTime();
 
   // 每個習慣一列：七個方格代表七天。完成是墨色實心加反白字，未完成是空心，不只靠顏色區分
-  const rows = HABITS.map(h => {
+  const rows = habits().map(h => {
     const n = weeklyCount(h.id, week, now);
     const done = n >= h.target;
     // 目標算天數；次數與總時數只是補充，看得出同一天做了好幾次、一共做了多久。沒有時數的（例如起床）不寫

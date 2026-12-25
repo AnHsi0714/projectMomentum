@@ -1,5 +1,5 @@
-import { HABITS, habitOf } from '../config/habits';
 import { durOf } from './blocks';
+import { habitOf, habits } from './kinds';
 import { doneParts, habitItems, logFor } from './log';
 import { blocksFor } from './schedule';
 import { data } from './store';
@@ -53,5 +53,5 @@ export const weeklyCount = (habitId: string, week: Date[], now: Date): number =>
 /** 某一天完成了幾個習慣（規則同 achieved），月曆用。habitItems 只算一次 */
 export function achievedCount(dk: string, now: Date): number {
   const items = habitItems(dk, now);
-  return HABITS.filter(h => data.checks[dk]?.[h.id] || items.get(h.id)?.some(i => i.anyDone)).length;
+  return habits().filter(h => data.checks[dk]?.[h.id] || items.get(h.id)?.some(i => i.anyDone)).length;
 }

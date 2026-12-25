@@ -1,8 +1,9 @@
 import { DAY_NAMES, DEFAULT_TEMPLATE } from './config/schedule';
 import { applySleepTime, parseTimeInput } from './lib/blocks';
 import {
-  addDraftQuestion, addDraftStage, checkSettingsDraft, commitSettingsDraft, dayDraft, draftSleep, isSettingsDirty, moveDraftQuestion,
-  moveDraftStage, pushUndo, questionsToSave, reassignStage, stageUsers, undo,
+  addDraftColor, addDraftHabit, addDraftQuestion, addDraftStage, addDraftType, checkSettingsDraft, commitSettingsDraft, dayDraft, draftSleep, habitUsers,
+  isSettingsDirty, moveDraftHabit, moveDraftQuestion, moveDraftStage, pushUndo, questionsToSave, reassignStage, stageUsers, typesToSave,
+  typeUsers, undo,
 } from './lib/settings-draft';
 import { data, saveSettings, settings } from './lib/store';
 import {
@@ -14,7 +15,7 @@ import { fmtTime } from './lib/time';
 import { currentRoute, state, type FoldKey } from './state';
 import { currentSettingsDraft, currentTemplateDraft, stripFrom } from './views/settings';
 
-// 設定頁的事件：選星期、改欄位、新增、刪除、還原、複製、先後階段、回顧問題、儲存與復原。main.ts 只負責呼叫 initSettingsPage。
+// 設定頁的事件：選星期、改欄位、新增、刪除、還原、複製、先後階段、類型、習慣、回顧問題、儲存與復原。main.ts 只負責呼叫 initSettingsPage。
 // 所有改動先進整份設定的草稿（state.sdraft），按一次儲存全部寫進設定檔。每一步改動前記一份快照，可以復原。
 // 訊息都寫在貼在視窗底部的儲存列（#set-msg、#set-error），捲到哪裡都看得到。
 
@@ -40,6 +41,14 @@ export const hasTemplateChanges = (): boolean => !!state.sdraft && isSettingsDir
 /** 有回答的回顧問題 id（任何一週）。刪掉的問題有回答才留著，見 questionsToSave */
 const answeredIds = (): Set<string> =>
   new Set(Object.values(data.reviews).flatMap(week => Object.keys(week).filter(id => week[id]?.trim())));
+
+/** 紀錄（調整過的時間表、暫待區、實際紀錄）用到的類型 id。刪掉的類型有用到才留著，見 typesToSave */
+const usedTypeIds = (): Set<string> =>
+  new Set([
+    ...Object.values(data.schedules).flat().map(b => b.type),
+    ...Object.values(data.pending).flat().map(b => b.type),
+    ...Object.values(data.log).flat().map(e => e.type),
+  ]);
 
 /** 回答過這一題的有幾週 */
 const answeredWeeks = (id: string): number => Object.values(data.reviews).filter(week => week[id]?.trim()).length;
@@ -70,6 +79,8 @@ export function initSettingsPage(main: HTMLElement, { render, setMessage, focusS
     const act = t.closest<HTMLElement>('[data-set-act]');
     const stageAct = t.closest<HTMLElement>('[data-stage-act]');
     const quesAct = t.closest<HTMLElement>('[data-ques-act]');
+    const typeAct = t.closest<HTMLElement>('[data-type-act]');
+    const habitAct = t.closest<HTMLElement>('[data-habit-act]');
     const foldBtn = t.closest<HTMLElement>('[data-fold]');
     if (foldBtn) {
       // 標題按鈕還是同一個元素，重畫後焦點留在它上面
@@ -85,6 +96,8 @@ export function initSettingsPage(main: HTMLElement, { render, setMessage, focusS
     }
     if (stageAct) return handleStage(stageAct.dataset.stageAct!, Number(stageAct.dataset.k));
     if (quesAct) return handleQuestion(quesAct.dataset.quesAct!, Number(quesAct.dataset.k));
+    if (typeAct) return handleType(typeAct.dataset.typeAct!, Number(typeAct.dataset.k));
+    if (habitAct) return handleHabit(habitAct.dataset.habitAct!, Number(habitAct.dataset.k));
     if (dayBtn) {
       // 換星期不會丟掉改到一半的內容，所以不用問
       const day = Number(dayBtn.dataset.setDay);
@@ -196,11 +209,17 @@ export function initSettingsPage(main: HTMLElement, { render, setMessage, focusS
       focusBad(`s${p.index}-${p.field}`);
       return;
     }
-    const { days, stages, sleep } = commitSettingsDraft(sd);
+    // 類型要在 commit 前算：commit 之後草稿就當成存好的樣子
+    const types = typesToSave(sd, settings.types, usedTypeIds());
+    const { days, stages, sleep, habits, colors } = commitSettingsDraft(sd);
     for (const [day, acts] of Object.entries(days)) settings.template[Number(day)] = acts;
     settings.stages = stages;
     settings.sleep = sleep;
     settings.questions = questionsToSave(sd, settings.questions, answeredIds());
+    settings.habits = habits;
+    // 沒有類型在用的自訂色不留（包括刪掉、但紀錄還用到的類型）
+    settings.colors = colors.filter(c => types.some(t => t.color === c.id));
+    settings.types = types;
     applySleepTime(sleep);
     saveSettings();
     render();
@@ -251,7 +270,8 @@ export function initSettingsPage(main: HTMLElement, { render, setMessage, focusS
     const t = e.target as HTMLElement;
     if (currentRoute() !== 'settings') return;
     const d = t.dataset;
-    if (d.sf !== undefined || d.stageLabel !== undefined || d.stageOrder !== undefined || d.quesText !== undefined || d.quesOrder !== undefined || t.id === 'set-sleep') {
+    const keys = ['sf', 'stageLabel', 'stageOrder', 'quesText', 'quesOrder', 'typeLabel', 'typeColor', 'typeHabit', 'typePick', 'habitName', 'habitTarget', 'habitOrder'];
+    if (keys.some(k => d[k] !== undefined) || t.id === 'set-sleep') {
       remember();
     }
   });
@@ -367,7 +387,7 @@ export function initSettingsPage(main: HTMLElement, { render, setMessage, focusS
       remember();
       const q = addDraftQuestion(sd);
       render();
-      say(`已新增第 ${list.length} 題，請把題目改成想問的問題。按儲存後才會生效。`);
+      say('已在最上面新增一題，請把題目改成想問的問題，拖把手可以換位置。按儲存後才會生效。');
       focusId(`qu-${q.id}-text`);
     } else if (act === 'delete') {
       const q = list[k];
@@ -410,9 +430,145 @@ export function initSettingsPage(main: HTMLElement, { render, setMessage, focusS
     }
   });
 
-  // 拖曳把手排階段與回顧問題的順序，和順序選單做的事一樣
+  /** 類型的新增與刪除。先進草稿，按儲存才生效；每週範本還在用的不能刪，紀錄用到的照樣顯示 */
+  function handleType(act: string, k: number) {
+    const sd = currentSettingsDraft();
+    const list = sd.types;
+    if (act === 'add') {
+      remember();
+      const ty = addDraftType(sd);
+      render();
+      say(`已在最上面新增類型「${ty.label}」，可以直接改名稱、選底色與習慣。按儲存後才會生效。`);
+      focusId(`ty-${ty.id}-label`);
+    } else if (act === 'delete') {
+      const ty = list[k];
+      if (!ty) return;
+      const users = typeUsers(sd, settings.template, ty.id);
+      if (users.length) return fail(`「${ty.label}」還有 ${users.join('、')} 在用，先把它們改成別的類型再刪除。`);
+      remember();
+      list.splice(k, 1);
+      render();
+      say(`已刪除類型「${ty.label}」，以前的紀錄照樣顯示。按儲存後才會生效，按「復原上一步」可以救回來。`);
+      const next = list[Math.min(k, list.length - 1)];
+      if (!next || !focusId(`ty-${next.id}-label`)) focusStill(main.querySelector<HTMLElement>('[data-type-act="add"]')!);
+    }
+  }
+
+  // 類型色塊最後的「+」：調色盤挑好（關掉調色盤時才觸發 change）就新增成自訂色，套用到這個類型
+  main.addEventListener('change', e => {
+    const t = e.target as HTMLInputElement;
+    if (currentRoute() !== 'settings' || !state.sdraft || t.dataset.typePick === undefined) return;
+    const sd = state.sdraft;
+    const ty = sd.types[Number(t.dataset.typePick)];
+    if (!ty) return;
+    remember();
+    const { color } = addDraftColor(sd, t.value);
+    ty.color = color.id;
+    render();
+    const changed = color.light !== t.value.toLowerCase();
+    say(`「${ty.label}」改用挑的顏色${changed ? '，為了讓字看得清楚，亮度調整過' : ''}。深色模式會自動換成較深的版本。按儲存後才會生效。`);
+    // 焦點移到剛選中的色塊上
+    const radio = main.querySelector<HTMLElement>(`input[name="ty-${ty.id}-color"][value="${color.id}"]`);
+    if (radio) focusStill(radio);
+  });
+
+  /** 習慣的新增與刪除。刪掉的習慣，原本算它的類型改成不算習慣，問過再做 */
+  function handleHabit(act: string, k: number) {
+    const sd = currentSettingsDraft();
+    const list = sd.habits;
+    if (act === 'add') {
+      remember();
+      const h = addDraftHabit(sd);
+      render();
+      say(`已在最上面新增習慣「${h.name}」，可以直接改名稱與每週目標，再到「類型」選哪些類型算這個習慣。按儲存後才會生效。`);
+      focusId(`hb-${h.id}-name`);
+    } else if (act === 'delete') {
+      const h = list[k];
+      if (!h) return;
+      const users = habitUsers(sd, h.id);
+      if (users.length && !confirm(`類型 ${users.join('、')} 算「${h.name}」。刪除後這些類型不再算任何習慣，要刪除嗎？`)) return;
+      remember();
+      list.splice(k, 1);
+      for (const ty of sd.types) if (ty.habit === h.id) delete ty.habit;
+      render();
+      say(`已刪除習慣「${h.name}」${users.length ? `，${users.join('、')} 改成不算習慣` : ''}。按儲存後才會生效，按「復原上一步」可以救回來。`);
+      const next = list[Math.min(k, list.length - 1)];
+      if (!next || !focusId(`hb-${next.id}-name`)) focusStill(main.querySelector<HTMLElement>('[data-habit-act="add"]')!);
+    }
+  }
+
+  // 類型的名稱、底色與習慣：名稱打完離開欄位才改（空白或和別的類型同名就退回原本的名稱），選單選了就改
+  main.addEventListener('change', e => {
+    const t = e.target as HTMLInputElement;
+    if (currentRoute() !== 'settings' || !state.sdraft) return;
+    const list = state.sdraft.types;
+    const d = t.dataset;
+    const ty = list[Number(d.typeLabel ?? d.typeColor ?? d.typeHabit)];
+    if (!ty) return;
+    if (d.typeLabel !== undefined) {
+      const label = t.value.trim();
+      const reason = !label ? '類型名稱不能空白' : list.some(o => o !== ty && o.label === label) ? `已經有叫「${label}」的類型` : '';
+      if (reason) {
+        t.value = ty.label;
+        shake(t);
+        return fail(`${reason}，已退回原本的名稱。`);
+      }
+      ty.label = label;
+    } else if (d.typeColor !== undefined) {
+      ty.color = t.value as typeof ty.color;
+    } else if (d.typeHabit !== undefined) {
+      if (t.value) ty.habit = t.value;
+      else delete ty.habit;
+    }
+    render();
+  });
+
+  // 習慣的名稱、目標與順序：名稱打完離開欄位才改（空白或同名就退回），目標與順序選了就改
+  main.addEventListener('change', e => {
+    const t = e.target as HTMLInputElement;
+    if (currentRoute() !== 'settings' || !state.sdraft) return;
+    const list = state.sdraft.habits;
+    const d = t.dataset;
+    if (d.habitName !== undefined) {
+      const h = list[Number(d.habitName)];
+      if (!h) return;
+      const name = t.value.trim();
+      const reason = !name ? '習慣名稱不能空白' : list.some(o => o !== h && o.name === name) ? `已經有叫「${name}」的習慣` : '';
+      if (reason) {
+        t.value = h.name;
+        shake(t);
+        return fail(`${reason}，已退回原本的名稱。`);
+      }
+      h.name = name;
+      render();
+    } else if (d.habitTarget !== undefined) {
+      const h = list[Number(d.habitTarget)];
+      if (!h) return;
+      h.target = Number(t.value);
+      render();
+    } else if (d.habitOrder !== undefined) {
+      const from = Number(d.habitOrder);
+      const h = list[from];
+      if (!h) return;
+      moveDraftHabit(state.sdraft, from, Number(t.value));
+      render();
+      say(`「${h.name}」移到第 ${list.indexOf(h) + 1} 個。按儲存後才會生效。`);
+      focusId(`hb-${h.id}-order`);
+    }
+  });
+
+  // 拖曳把手排階段、習慣與回顧問題的順序，和順序選單做的事一樣
   initListDrag(main, (from, to, which) => {
     if (currentRoute() !== 'settings' || !state.sdraft) return;
+    if (which === 'habits') {
+      const h = state.sdraft.habits[from];
+      if (!h) return;
+      remember();
+      moveDraftHabit(state.sdraft, from, to);
+      render();
+      say(`「${h.name}」移到第 ${state.sdraft.habits.indexOf(h) + 1} 個。按儲存後才會生效。`);
+      return;
+    }
     if (which === 'questions') {
       const q = state.sdraft.questions[from];
       if (!q) return;

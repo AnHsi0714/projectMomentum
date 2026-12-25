@@ -40,7 +40,10 @@
   "template": { "1": [{ "id": "wake", "label": "起床、盥洗、準備", "type": "wake", "mode": "clock", "start": "07:20", "minutes": 40 }, { "id": "dinner", "label": "晚餐", "type": "meal", "mode": "float", "minutes": 70, "stage": "evening" }] },
   "stages": [{ "id": "wake", "label": "起床" }, { "id": "brunch", "label": "早午餐" }, { "id": "evening", "label": "洗澡與晚餐" }],
   "sleep": "23:30",
-  "questions": [{ "id": "q1", "text": "本週完成了什麼？有沒有達成原定的目標？" }, { "id": "t5x2k9ab", "text": "舊的問題", "removed": true }]
+  "questions": [{ "id": "q1", "text": "本週完成了什麼？有沒有達成原定的目標？" }, { "id": "t5x2k9ab", "text": "舊的問題", "removed": true }],
+  "types": [{ "id": "deep", "label": "深度工作", "color": "yellow", "habit": "project" }, { "id": "t8f2m1qz", "label": "社團", "color": "purple", "removed": true }],
+  "habits": [{ "id": "project", "name": "深度工作", "target": 4, "detail": "" }],
+  "colors": [{ "id": "c8k2m1qz", "light": "#8fd3e0", "dark": "#206573" }]
 }
 ```
 
@@ -74,6 +77,21 @@
 - `questions` 是每週回顧的問題，依畫面上的順序。沒有時用 `src/config/habits.ts` 的 `DEFAULT_QUESTIONS`（id 是 `q1` 到 `q6`）。
   - `id` 建立後不變，回答照 id 存，所以改字、排順序不會對錯題目。
   - `removed` 是刪掉、但還有回答的問題：設定頁不列，舊的週回顧照樣顯示當時的題目與回答。沒有回答的刪掉就直接拿掉。
+- `types` 是時段的類型，順序就是類型選單的順序。沒有時用 `src/config/kinds.ts` 的 `DEFAULT_TYPES`。
+  - `id` 建立後不變，活動與紀錄的 `type` 照 id 存，所以改名稱、顏色不用改紀錄。內建的 id 是英文（`deep`、`wake`），新增的是亂數。
+  - `color` 是 `kinds.ts` 的 `MARK_COLORS` 裡的一個（`none` 是不上色），或 `colors` 裡某個自訂色的 id。都不是的讀進來當成不上色。
+  - `habit` 是這個類型的活動完成時算哪個習慣（`habits` 的 id），沒有就不算。
+  - `removed` 是刪掉、但紀錄（`schedules`、`pending`、`log`）還用到的類型：選單不列，舊紀錄照樣顯示名稱與顏色。沒用到的刪掉就直接拿掉。
+  - 所有類型都能刪，空陣列就是刪光了。程式裡依 id 判斷的功能（`wake` 起床達標、`prep`／`meal`／`rest` 不能插入成任務、`exercise` 恢復模式），類型刪掉之後就用不到。
+  - 紀錄裡的類型讀取時只檢查是不是文字，不檢查設定裡有沒有：設定檔壞掉退回預設時，用到自訂類型的紀錄才不會不見，找不到的照 id 顯示、不上色。
+- `colors` 是在設定頁用調色盤新增的螢光筆顏色，`light`、`dark` 是淺色與深色模式各用的色碼。
+  - 由挑的顏色只調亮度算出來，兩個模式的文字 4.5:1、把手與重疊框 3:1 都合格（`lib/color.ts` 的 `fitMark`）。讀進來時再算一次，被手改成不合格的會調回合格。
+  - 算對比用的文字、墨色與錯誤色在 `kinds.ts` 的 `MARK_CONTRAST`，要和 `_tokens.scss` 一樣，`check:contrast` 會比對。
+  - 畫面上的 `.hl-id` 規則由 `lib/kinds.ts` 的 `syncMarkStyles` 每次重畫時寫進 `<head>`。
+  - 在類型的色塊列最後按「+」用調色盤挑，挑好直接套用到那個類型。沒有類型在用的自訂色，儲存時拿掉。
+- `habits` 是習慣與每週目標，依「本週」頁的順序。沒有時用 `src/config/habits.ts` 的 `DEFAULT_HABITS`。
+  - `target` 是一週幾天達標，1 到 7。`detail` 是習慣的細項說明，目前畫面還沒有顯示。
+  - 刪掉的習慣直接拿掉，原本算它的類型改成不算習慣。
 - `reviews` 的 key 是該週週一的日期，值是問題 id 對應的回答，空白的回答不存。
   - 舊資料用問題序號（`"0"` 起），讀進來時換成預設問題的 id（`0` 是 `q1`）。
 - `schedules` 只存調整過的日子，內容是那一天完整的時間表，只有固定與任務。
@@ -122,14 +140,14 @@ src/
   state.ts               目前檢視的日期與路由
   tour.ts                導覽：一步一步框出區塊並說明，按「導覽」從第一步開始
   strip-drag.ts          時間條上拖動任務：整塊移動與改長度，放開時重排
-  list-drag.ts           清單的拖曳排序：按住把手上下拖，放開才改順序（設定頁的先後階段與回顧問題）
+  list-drag.ts           清單的拖曳排序：按住把手上下拖，放開才改順序（設定頁的先後階段、習慣與回顧問題）
   types.ts               型別定義
   config/
     schedule.ts          預設的每週範本、就寢時間、每天的主題
-    habits.ts            習慣目標、調整與恢復的說明、預設的回顧問題
+    habits.ts            預設的習慣與每週目標、調整與恢復的說明、預設的回顧問題
     terms.ts             「規則」頁：時段的種類、取捨順序、開始與結束、完成與次數的判斷規則
     tour.ts              每頁導覽的內容
-    kinds.ts             時段類型對應到的視覺分類、圖例與類型選單名稱
+    kinds.ts             內建的螢光筆色板與算對比用的顏色、內建類型、預設的類型
   lib/
     time.ts              時間計算、判斷目前時段與已完成
     blocks.ts            時段的純運算：範本轉成時段與浮動事項、驗證、分類、拖動、衝突與分排
@@ -137,6 +155,8 @@ src/
     draft.ts             調整時間表時的草稿：做過的照實際、有做切換、插入、刪除、設成固定、拖動、暫待區、衝突、確認
     schedule.ts          讀取每週範本與某天實際的時間表、恢復模式、儲存調整
     habits.ts            每週完成次數
+    kinds.ts             類型與習慣的查詢：名稱、螢光筆 class、對應的習慣（照設定檔），自訂色的 CSS
+    color.ts             自訂螢光筆顏色的對比計算：調亮度到淺色、深色模式都合格
     store.ts             載入、儲存、舊資料轉換
     motion.ts            動態工具：是否減少動態、填錯時搖晃欄位
   components/            元件：傳入資料、回傳 lit-html 模板的函式
@@ -184,16 +204,18 @@ src/
   - 自由時間與彈性時間不用寫，活動之間留空就是空白。
   - 就寢時間在「設定」頁改，時段名稱照 `src/config/terms.ts` 的用詞。
   - 只想臨時改某一天，用畫面上的「調整時間表」。
-- **改任務對應的習慣**：編輯 `src/config/habits.ts` 的 `TYPE_HABIT`，依類型對應。
-- **改習慣或每週目標**：編輯 `src/config/habits.ts` 的 `HABITS`。  
-  `detail` 欄位是習慣的細項說明，目前畫面還沒有顯示。
+- **改類型或任務對應的習慣**：在「設定」頁改，存在 `data/settings.json` 的 `types`。`kinds.ts` 的 `DEFAULT_TYPES` 只是第一次執行時的預設值。
+- **改習慣或每週目標**：在「設定」頁改，存在 `data/settings.json` 的 `habits`。`habits.ts` 的 `DEFAULT_HABITS` 只是第一次執行時的預設值。
 - **改回顧問題**：在「設定」頁改，存在 `data/settings.json` 的 `questions`。`habits.ts` 的 `DEFAULT_QUESTIONS` 只是第一次執行時的預設值。
 - **改名詞、取捨順序或規則頁的說明**：編輯 `src/config/terms.ts`。判斷規則改了，`docs/rules.md` 也要一起改。
+- **新增的按鈕**：一律放在清單上方，按鈕前面一個「+」（`.add-mark`），新的項目放在最上面（先後階段例外，新的階段接在最後）。  
+  和某個項目有關的新增（例如類型的底色）放在那個項目上，不另外開一區。
 - **改說明文字**：畫面上只留當下要用到的一兩句，操作方法寫在 `src/config/tour.ts` 的導覽。  
   每一步用選擇器指向一個區塊，區塊不在畫面上就自動跳過。改了區塊的 id 或 class 要一起改。
 - **改顏色**：編輯 `src/styles/_tokens.scss`，改完跑 `npm run check:contrast`。
+  - 螢光筆色板要加顏色：`_tokens.scss` 淺色、深色各加一個 `mark-名稱`，`kinds.ts` 的 `MARK_COLORS` 與 `types.ts` 的 `MarkColor` 加上它，`_components.scss` 的 `.hl-*` 清單也加上。對比檢查會自動涵蓋新顏色。
 - **改規則**：編輯 `docs/rules.md`。規則若影響程式要同步改：
-  - 每週目標、調整與恢復的說明：`habits.ts`
+  - 調整與恢復的說明：`habits.ts`
   - 就寢時間：`schedule.ts` 的 `SLEEP_TIME`
   - 名詞、取捨順序與規則頁：`terms.ts`
 - **記待辦**：還沒完成的工作寫在根目錄的 `plan.md`，這份不提交（列在 `.gitignore`）。  
@@ -208,7 +230,7 @@ src/
 - **配色**：色票全部在 `src/styles/_tokens.scss`。
   - 底色是白色（深色模式是深灰色），文字是藍黑色的墨。
   - 整頁只有一個亮青色，專門標示「現在」與「今天」。
-  - 螢光筆的黃是唯一的暖色，所以「專注」類的時段最先被看到。
+  - 螢光筆的黃最亮，預設給深度工作這類專注的時段，所以最先被看到。類型的底色先從內建色板選（`kinds.ts` 的 `MARK_COLORS`），不夠再用調色盤新增；設定頁只顯示色塊，名稱給閱讀器。內建色由 `check:contrast` 檢查，自訂色新增時自動調到合格。
   - 淺色模式的底色與內容面同為白色，物件的分界靠邊框。
 - **字型**：全部是系統字型，不下載網路字型，所以不同電腦上的字形會略有差異。
   - 內文用無襯線字體。
@@ -223,7 +245,7 @@ src/
   - 一般文字至少 4.5:1（螢光筆底色上的文字也一樣），邊框、焦點框、進度條至少 3:1。
   - 任何文字不小於 14px，字級與間距一律用 rem。
   - `check:contrast` 會編譯 SCSS，淺色與深色各檢查一遍，任何一組不合格就失敗。
-  - 新增顏色配對時加進 `scripts/check-contrast.mjs` 的 `PAIRS`，字級門檻是 `MIN_FONT_PX`。
+  - 新增顏色配對時加進 `scripts/check-contrast.mjs` 的 `PAIRS`，字級門檻是 `MIN_FONT_PX`。螢光筆色板（`mark-*`）的每個顏色自動檢查，不用另外加。
 - **不只靠顏色**：螢光筆底色只是輔助，時段類型本來就寫在文字裡。
   - 現在的時段有青色外框與「現在」標記。
   - 已過的時段有底色，任務另外有 ✓、「沒做」這類狀態標記，沒有標記的固定時段補上只給閱讀器的「已過」。
@@ -242,7 +264,7 @@ src/
   - 動態只用在完成的回饋：結束任務時，「現在」的任務名稱移進時間表那一列（View Transitions API，不支援的瀏覽器直接換畫面）；今天的習慣變成完成時，打勾像蓋章一樣蓋上去。  
     填錯的欄位會左右輕搖一下（`lib/motion.ts` 的 `shake`），錯誤原因照樣寫在訊息區。  
     要求減少動態時這些都不播放。
-  - 設定頁的先後階段可以按住把手上下拖來排順序（`list-drag.ts`）。把手對閱讀器隱藏，鍵盤與閱讀器用每一列的順序選單。
+  - 設定頁的先後階段、習慣與回顧問題可以按住把手上下拖來排順序（`list-drag.ts`）。把手對閱讀器隱藏，鍵盤與閱讀器用每一列的順序選單。
   - 設定頁的每一節可以收合：標題是按鈕（`aria-expanded`），一開始都收起來，展開與否在換頁後保留。儲存時有錯，會自動展開出錯的那一節。
   - Windows 高對比模式下，選中、完成與目前時段改用系統色。  
     螢光筆底線會關閉，避免變成蓋住文字的粗線。

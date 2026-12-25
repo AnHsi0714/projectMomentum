@@ -1,5 +1,5 @@
 import { html, nothing, type TemplateResult } from 'lit-html';
-import { HABITS } from '../config/habits';
+import { habits } from '../lib/kinds';
 import { doneParts, habitItems } from '../lib/log';
 import { dkey } from '../lib/time';
 import { checkMark } from './check';
@@ -30,7 +30,7 @@ function isStamping(dk: string, habitId: string, doneIds: Set<string>, now: Date
  */
 export function habitList(dk: string, now: Date): TemplateResult {
   const byHabit = habitItems(dk, now);
-  const items = HABITS.flatMap(h => {
+  const items = habits().flatMap(h => {
     const list = byHabit.get(h.id);
     if (!list?.length) return [];
     const n = list.reduce((sum, i) => sum + i.parts, 0);
