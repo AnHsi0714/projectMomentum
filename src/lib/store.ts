@@ -30,6 +30,7 @@ export const settings: Settings = {
   habits: parseHabits(DEFAULT_HABITS, DEFAULT_HABITS),
   colors: [],
   types: parseTypes(DEFAULT_TYPES, DEFAULT_TYPES, DEFAULT_HABITS),
+  welcomed: false,
 };
 
 /** 兩個檔案：存檔時只寫有變動的那個 */
@@ -104,6 +105,8 @@ function mergeSettings(src: Partial<Record<keyof Settings, unknown>>) {
   settings.habits = parseHabits(src.habits, DEFAULT_HABITS);
   settings.colors = parseColors(src.colors);
   settings.types = parseTypes(src.types, DEFAULT_TYPES, settings.habits, settings.colors);
+  // 已經有每週範本的設定檔是用過一陣子的，不再顯示第一次開啟的歡迎卡
+  settings.welcomed = src.welcomed === true || src.template !== undefined;
 }
 
 /**

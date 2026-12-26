@@ -524,6 +524,30 @@ function handleAction(act: string, index?: number, k?: number) {
   }
 }
 
+/**
+ * 第一次開啟的歡迎卡（components/welcome.ts）：記下選過了，之後不再出現。
+ *   adjust：到設定頁、展開每週範本，換頁畫完後開始設定頁的導覽。
+ *   default：照範例作息開始，卡片收起後開始今天頁的導覽。
+ * 導覽關掉後焦點回到那一頁的「導覽」按鈕
+ */
+function handleWelcome(choice: string | undefined): void {
+  settings.welcomed = true;
+  saveSettings();
+  const tourOf = (id: TourId) => {
+    const btn = main.querySelector<HTMLElement>(`[data-tour="${id}"]`);
+    if (btn) startTour(id, btn);
+  };
+  if (choice === 'adjust') {
+    state.setOpen.template = true;
+    // 換頁由 hashchange 重畫，這個監聽排在後面，執行時設定頁已經畫好
+    window.addEventListener('hashchange', () => tourOf('settings'), { once: true });
+    location.hash = '#/settings';
+    return;
+  }
+  render();
+  tourOf('today');
+}
+
 /** 新增待辦事項：沒填文字就搖晃欄位並說明；新增後清空文字，焦點留在欄位上，可以接著打下一項。類別照上次選的 */
 function submitTodo(): void {
   const input = $<HTMLInputElement>('#todo-text');
@@ -591,6 +615,7 @@ main.addEventListener('click', e => {
   const action = t.closest<HTMLElement>('[data-act]');
   const run = t.closest<HTMLElement>('[data-run]');
   const tour = t.closest<HTMLElement>('[data-tour]');
+  const welcome = t.closest<HTMLElement>('[data-welcome]');
   const calMonthBtn = t.closest<HTMLElement>('[data-cal-month]');
 
   // 調整時間表的時間條：點一下（拖動過的 click 已在 strip-drag.ts 擋掉）跳到下方那一列
@@ -606,6 +631,8 @@ main.addEventListener('click', e => {
     render();
   } else if (stripRow && state.draft && currentRoute() === 'today') {
     gotoRow(Number(stripRow.dataset.row));
+  } else if (welcome) {
+    handleWelcome(welcome.dataset.welcome);
   } else if (tour) {
     startTour(tour.dataset.tour as TourId, tour);
   } else if (chip) {

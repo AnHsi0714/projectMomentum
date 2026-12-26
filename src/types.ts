@@ -182,6 +182,11 @@ export interface Settings {
   types: TypeDef[];
   /** 習慣與每週目標，依「本週」頁的順序。設定檔裡沒有時用 config/habits.ts 的 DEFAULT_HABITS */
   habits: Habit[];
+  /**
+   * 第一次開啟的歡迎卡選過了沒（先調整作息，或套用範例作息）。
+   * 設定檔裡沒有這一項、但已經有每週範本的（舊版），當作選過了
+   */
+  welcomed: boolean;
 }
 
 /**

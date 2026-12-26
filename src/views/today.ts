@@ -11,6 +11,7 @@ import { todoList } from '../components/todo-list';
 import { legend, timeline } from '../components/timeline';
 import { viewHead } from '../components/view-head';
 import { weekNav } from '../components/week-nav';
+import { welcomeCard } from '../components/welcome';
 import { DAY_NAMES } from '../config/schedule';
 import { settle } from '../lib/log';
 import { blocksFor, floatsFor, isConfirmed, pendingFor, themeFor } from '../lib/schedule';
@@ -46,6 +47,7 @@ export function renderToday(): TemplateResult {
   const title = html`${fmtMD(sel)} 週${DAY_NAMES[day]}${today ? html`<span class="badge badge-today">今天</span>` : ''}`;
 
   return html`${viewHead(title, themeFor(day), draft ? 'adjust' : 'today')}
+    ${welcomeCard()}
     <div class="stack">
       ${weekNav()}
       ${dayChips(week, dk)}

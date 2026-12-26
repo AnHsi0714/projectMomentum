@@ -46,7 +46,8 @@
   "types": [{ "id": "deep", "label": "深度工作", "color": "yellow", "habit": "project" }, { "id": "t8f2m1qz", "label": "社團", "color": "purple", "removed": true }],
   "habits": [{ "id": "project", "name": "深度工作", "target": 4, "detail": "" }],
   "colors": [{ "id": "c8k2m1qz", "light": "#8fd3e0", "dark": "#206573" }],
-  "presets": [{ "id": "t9a1b2cd", "name": "考試日", "acts": [{ "id": "exam", "label": "期末考", "type": "class", "mode": "clock", "start": "09:00", "minutes": 120 }] }]
+  "presets": [{ "id": "t9a1b2cd", "name": "考試日", "acts": [{ "id": "exam", "label": "期末考", "type": "class", "mode": "clock", "start": "09:00", "minutes": 120 }] }],
+  "welcomed": true
 }
 ```
 
@@ -112,6 +113,9 @@
 - `habits` 是習慣與每週目標，依「本週」頁的順序。沒有時用 `src/config/habits.ts` 的 `DEFAULT_HABITS`。
   - `target` 是一週幾天達標，1 到 7。`detail` 是習慣的細項說明，目前畫面還沒有顯示。
   - 刪掉的習慣直接拿掉，原本算它的類型改成不算習慣。
+- `welcomed` 是第一次開啟的歡迎卡選過了沒（先調整成自己的作息，或套用範例作息），選過就不再出現。
+  - 沒有這一項、但已經有 `template` 的設定檔（舊版）讀進來當成 `true`，用過一陣子的人不會看到歡迎卡。
+  - 歡迎卡在 `components/welcome.ts`，按鈕由 `main.ts` 的 `handleWelcome` 處理：調整作息會到設定頁、展開每週範本並開始設定頁的導覽；套用範例作息則開始今天頁的導覽。
 - `todos` 是待辦事項，key 是日期，依新增的先後，沒有待辦的日子不存。程式在 `lib/todos.ts`。
   - `type` 是類別（`types` 的 id），沒有就是不分類；`done` 是勾了完成。
   - 勾了完成時，在那天的 `notes` 最後加一行 `✓ 文字（類別）`；取消勾選就拿掉最後一個完全相同的那一行，自己改過的不動。刪掉待辦不動筆記。
@@ -202,6 +206,7 @@ src/
     week-nav.ts          週導覽與週標題，含跳到日期與月曆開關
     month-cal.ts         週導覽下面展開的月曆
     view-head.ts         每個畫面的頂端標題與導覽按鈕
+    welcome.ts           第一次開啟的歡迎卡：先調整作息，或套用範例作息
     time-range.ts        時間範圍（09:00–10:30）
     pending.ts           暫待區
   views/                 每個畫面一個檔案，只負責把元件組起來
