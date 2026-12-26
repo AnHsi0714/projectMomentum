@@ -1,4 +1,5 @@
 import { html, render as paint } from 'lit-html';
+import { CLOSE } from './components/icons';
 import { TOURS, type TourId, type TourStep } from './config/tour';
 
 // 導覽：一步一步框出畫面上的區塊，旁邊一張卡片說明怎麼用。按「導覽」就從第一步開始，想看幾次都可以。
@@ -65,9 +66,9 @@ function show(): void {
         </div>
         <div class="actions">
           <button type="button" class="btn btn-primary" data-tour-go="next">${last ? '完成' : '下一步'}</button>
-          <button type="button" class="btn btn-text" data-tour-go="prev" ?hidden=${index === 0}>上一步</button>
-          ${last ? '' : html`<button type="button" class="btn btn-text" data-tour-go="close">關閉</button>`}
+          <button type="button" class="btn" data-tour-go="prev" ?hidden=${index === 0}>上一步</button>
         </div>
+        <button type="button" class="btn icon-btn tour-close" data-tour-go="close" aria-label="關閉導覽" title="關閉">${CLOSE}</button>
       </div>`,
     dialog,
   );

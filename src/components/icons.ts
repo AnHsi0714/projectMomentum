@@ -28,5 +28,8 @@ export const HELP = icon('icon-line', svg`<circle cx="8" cy="8" r="6"/><path d="
 /** 月曆：一頁月曆，上面兩個掛環 */
 export const CALENDAR = icon('icon-line', svg`<path d="M2.5 4h11v9.5h-11zM2.5 7h11M5.5 2v3M10.5 2v3"/>`);
 
+/** 關閉：叉叉 */
+export const CLOSE = icon('icon-line', svg`<path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/>`);
+
 /** 新增：十字 */
 export const PLUS_ICON = icon('icon-line', svg`<path d="M8 2.5v11M2.5 8h11"/>`);

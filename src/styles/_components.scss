@@ -1950,6 +1950,11 @@ select {
     transition: width 0.6s ease;
   }
 
+  // 導覽的關閉：叉叉變紅、放大的過渡
+  .tour-close .icon {
+    transition: transform 0.14s ease-out;
+  }
+
   // 達標蓋章：從大而斜落下，壓過頭再彈回原位（見 habit-list.ts）
   .habit-count.is-stamped {
     display: inline-block;
@@ -2562,10 +2567,31 @@ select {
 
   h2 {
     margin-top: 0.125rem;
+    padding-right: 2.5rem;
   }
 
   #tour-text {
     margin-top: 0.25rem;
+  }
+}
+
+// 關閉：卡片右上角的叉叉，每一步都在。沒有框，懸停才出現淺底；在程式順序裡排在最後，Tab 先到下一步、上一步
+.tour-close {
+  position: absolute;
+  top: 0.25rem;
+  right: 0.25rem;
+  border-color: transparent;
+
+  // 懸停或鍵盤移到上面：叉叉變成錯誤色、稍微放大，看得出按下去就關掉。不加底色，只動叉叉本身
+  &:hover:not(:disabled),
+  &:focus-visible {
+    border-color: transparent;
+    background: transparent;
+    color: var(--danger);
+
+    .icon {
+      transform: scale(1.25);
+    }
   }
 }
 
