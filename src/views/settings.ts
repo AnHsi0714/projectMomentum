@@ -108,7 +108,7 @@ function templateStrip(d: TemplateDraft, overlaps: RowProblem[], sleep: number, 
   });
 }
 
-/** 一個活動：所有欄位都能直接改，錯誤寫在這一列的最後，欄位用 aria-describedby 指到它 */
+/** 一個活動：所有欄位都能直接改，刪除接在欄位同一排的最後；錯誤寫在這一列的最後，欄位用 aria-describedby 指到它 */
 function actRow(r: ActRow, i: number, d: TemplateDraft, overlaps: RowProblem[], stages: Stage[], types: TypeDef[]): TemplateResult {
   const problems = rowProblems(d, overlaps, i);
   const bad = (f: RowField) => problems.some(p => p.field === f);
@@ -118,6 +118,7 @@ function actRow(r: ActRow, i: number, d: TemplateDraft, overlaps: RowProblem[], 
   return html`<li class="act-row ${problems.length ? 'has-error' : ''}">
     <fieldset>
       <legend>${rowTitle(r)}<span class="sr-only">（第 ${i + 1} 個，共 ${d.rows.length} 個）</span></legend>
+      <div class="act-main">
       <div class="insert-fields">
         <label class="field-label" for="s${i}-label">名稱<input type="text" id="s${i}-label" data-sf="label" data-i=${i}
           maxlength="40" autocomplete="off" .value=${live(r.label)} aria-invalid=${bad('label') ? 'true' : 'false'} aria-describedby=${ifDefined(desc('label'))}></label>
@@ -144,14 +145,13 @@ function actRow(r: ActRow, i: number, d: TemplateDraft, overlaps: RowProblem[], 
             </select></label>`
           : ''}
       </div>
+      <button type="button" class="btn icon-btn icon-quiet is-danger" data-set-act="delete" data-i=${i} title="刪除"><span class="sr-only">刪除時段 ${i + 1}${r.label ? `「${r.label}」` : ''}</span>${TRASH}</button>
+      </div>
       ${float
         ? html`<label class="check-label" for="s${i}-repeat"><input type="checkbox" id="s${i}-repeat" data-sf="repeat" data-i=${i}
             .checked=${live(r.repeat)} aria-describedby="repeat-note"><span>一天可以做好幾次</span></label>`
         : ''}
       <p class="act-error" id=${errId}>${problems.map(p => html`<span>${p.message}</span>`)}</p>
-      <div class="actions">
-        <button type="button" class="btn icon-btn icon-quiet is-danger" data-set-act="delete" data-i=${i} title="刪除"><span class="sr-only">刪除時段 ${i + 1}${r.label ? `「${r.label}」` : ''}</span>${TRASH}</button>
-      </div>
     </fieldset>
   </li>`;
 }
@@ -368,19 +368,19 @@ export function renderSettings(): TemplateResult {
         <fieldset class="insert-form">
           <legend>從哪一天複製到哪幾天</legend>
           <p class="hint" id="copy-note">勾選的日子，原本的時段、就寢時間與主題會被換掉。</p>
-          <div class="insert-fields">
-            <label class="field-label" for="copy-from">從<select id="copy-from" .value=${live(String(from))} aria-describedby="copy-note">
+          <div class="copy-line">
+            <label class="copy-from" for="copy-from">從<select id="copy-from" .value=${live(String(from))} aria-describedby="copy-note">
               ${WEEK_ORDER.map(day => html`<option value=${day} ?selected=${day === from}>週${DAY_NAMES[day]}</option>`)}
             </select></label>
+            <span class="copy-to-label" id="copy-to-label">複製到</span>
+            <div class="set-copy" role="group" aria-labelledby="copy-to-label">
+              ${WEEK_ORDER.filter(day => day !== from).map(
+                day => html`<label class="check-label" for="copy-${day}"><input type="checkbox" id="copy-${day}" data-copy-day=${day}
+                  .checked=${live(state.copyTo.includes(day))}><span>週${DAY_NAMES[day]}</span></label>`,
+              )}
+            </div>
+            <button type="button" class="btn" data-set-act="copy" aria-describedby="copy-note">複製</button>
           </div>
-          <p class="copy-to-label" id="copy-to-label">複製到</p>
-          <div class="set-copy" role="group" aria-labelledby="copy-to-label">
-            ${WEEK_ORDER.map(
-              day => html`<label class="check-label" for="copy-${day}"><input type="checkbox" id="copy-${day}" data-copy-day=${day}
-                ?disabled=${day === from} .checked=${live(day === from ? false : state.copyTo.includes(day))}><span>週${DAY_NAMES[day]}${day === from ? '（來源）' : ''}</span></label>`,
-            )}
-          </div>
-          <div class="actions"><button type="button" class="btn" data-set-act="copy" aria-describedby="copy-note">複製</button></div>
         </fieldset>`)}
 
       ${fold('presets', '特殊日範本', `考試日這類特別的一天，存起來之後可以套用到某一天。${sd.presets.length ? `目前有 ${sd.presets.length} 個。` : '還沒有範本。'}`, html`

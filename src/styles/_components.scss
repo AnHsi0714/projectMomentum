@@ -959,7 +959,7 @@
     padding: 0.25rem 0.375rem;
     border-color: transparent;
     border-bottom-color: var(--line-strong);
-    background: transparent;
+    background-color: transparent;
 
     &:hover {
       border-color: var(--line-strong);
@@ -968,6 +968,10 @@
 
   select {
     width: auto;
+    padding-right: 1.75rem;
+    background-position:
+      right 0.75rem center,
+      right calc(0.75rem - 5px) center;
   }
 }
 
@@ -1763,6 +1767,26 @@ select {
   background: var(--surface);
 }
 
+// 下拉選單的箭頭自己畫：瀏覽器內建的箭頭位置會隨寬度與字型飄，自己畫才每個都離右邊一樣遠。
+// 兩條斜線用 currentcolor，深色模式跟著換色；高對比模式背景圖會被拿掉，改回內建箭頭
+select {
+  padding-right: 2.25rem;
+  background-image:
+    linear-gradient(45deg, transparent 50%, currentcolor 50%),
+    linear-gradient(135deg, currentcolor 50%, transparent 50%);
+  background-position:
+    right 1rem center,
+    right calc(1rem - 5px) center;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+  appearance: none;
+
+  @media (forced-colors: active) {
+    padding-right: 0.75rem;
+    appearance: auto;
+  }
+}
+
 
 .actions {
   display: flex;
@@ -2220,6 +2244,18 @@ select {
   }
 }
 
+.act-main {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.5rem;
+
+  > .insert-fields {
+    flex: 1;
+    min-width: 0;
+    margin-bottom: 0;
+  }
+}
+
 .act-error {
   display: grid;
   gap: 0.25rem;
@@ -2258,9 +2294,14 @@ select {
 }
 
 .set-copy {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr));
-  gap: 0 0.75rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1rem;
+
+  .check-label {
+    flex: none;
+    gap: 0.5rem;
+  }
 }
 
 // 先後階段：一列是名稱、順序與刪除，窄螢幕名稱獨佔一行
@@ -2519,8 +2560,27 @@ select {
   margin-top: 0.5rem;
 }
 
+// 複製到其他天：來源、目標的勾選與複製鈕排成一行，窄了才換行。來源那天不列在勾選裡
+.copy-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+
+.copy-from {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 700;
+
+  select {
+    width: auto;
+    font-weight: 400;
+  }
+}
+
 .copy-to-label {
-  margin-top: 0.5rem;
   font-weight: 700;
 }
 
