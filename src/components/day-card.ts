@@ -2,7 +2,7 @@ import { html, type TemplateResult } from 'lit-html';
 import { DAY_NAMES } from '../config/schedule';
 import { activeTypes } from '../lib/kinds';
 import { wokeAt } from '../lib/log';
-import { blocksFor, blocksOfType, floatsFor, isAdjusted, isCanceled, plannedWake, themeFor } from '../lib/schedule';
+import { blocksFor, blocksOfType, floatsFor, isCanceled, plannedWake, themeFor } from '../lib/schedule';
 import { dkey, fmtMD, isToday, toMin } from '../lib/time';
 import type { Block } from '../types';
 import { timeRange } from './time-range';
@@ -47,7 +47,6 @@ export function dayCard(d: Date): TemplateResult {
       <h3>週${DAY_NAMES[day]}</h3>
       <span class="daycard-date">${fmtMD(d)}</span>
       ${today ? html`<span class="badge badge-today">今天</span>` : ''}
-      ${isAdjusted(dk) ? html`<span class="badge">已調整</span>` : ''}
       ${themeFor(day) ? html`<p class="daycard-theme">${themeFor(day)}</p>` : ''}
     </header>
     <dl class="facts">
