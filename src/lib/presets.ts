@@ -57,7 +57,7 @@ export function presetActsFromDay(
   if (!blocks.length) return '這一天沒有排任務，沒有東西可以存。';
   if (conflicts(blocks).length) return '同一個任務分成好幾段，合起來和別的任務重疊了。先把它們排開再存成特殊日範本。';
   const timed: Activity[] = blocks.map(b => ({
-    id: b.id, label: b.label.trim() || '未命名的任務', type: b.type, mode: b.mode === 'clock' ? 'clock' : 'press', start: b.start, minutes: durOf(b),
+    id: b.id, label: b.label.trim() || '未命名的任務', type: b.type, mode: b.mode, start: b.start, minutes: durOf(b),
   }));
   return [...timed, ...floats.filter(a => a.mode === 'float').map(a => ({ ...a }))];
 }

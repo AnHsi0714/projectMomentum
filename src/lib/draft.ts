@@ -1,7 +1,7 @@
 import type { Block, Entry, Float } from '../types';
 import {
   blanks, conflicts, copyBlock, dayProblems, durOf, isClock, LIFE_TYPES, mergeTouching, moveBlock, newId,
-  resizeBlock, sameTask, sleepOn, sortBlocks, STEP_MIN, touches, withClock, type Conflict, type Problem,
+  resizeBlock, sameTask, sleepOn, sortBlocks, STEP_MIN, touches, pinStart, pinEnd, withPin, type Conflict, type Problem,
 } from './blocks';
 import { isKnownType } from './kinds';
 import { contentLabel, isAutoWake, logFor, plannedEnd, replaceLog } from './log';
@@ -182,19 +182,27 @@ export function setField(d: Draft, index: number, field: 'label' | 'type', value
   d.problems = d.problems.filter(p => !same.includes(p.index));
 }
 
-/** 切換固定。生活類型（睡前準備、平日起床）解除固定就不再是時段，所以不能解除；做過的也不能設成固定 */
-export function toggleLock(d: Draft, index: number): Result {
+/** 釘住之後怎麼走，切換後念給使用的人聽 */
+const PIN_NOTE: Record<Block['mode'], string> = {
+  clock: '開始與結束都釘住，是固定時段，照時鐘自動開始與結束，不能拖動。',
+  start: '只釘住開始：時間到自動開始，按結束才結束，可以拖右邊緣改預估的長度。',
+  end: '只釘住結束：按開始才開始，時間到自動結束。',
+  press: '開始與結束都沒釘住，是任務，按開始才開始，按結束才結束。',
+};
+
+/**
+ * 釘住或拔掉開始（which 為 start）或結束。兩個都釘是固定時段，都不釘是任務。
+ * 生活類型（睡前準備、平日起床）拔掉釘子就不再是時段，所以不能拔；做過的已經有實際的開始與結束，不能再釘
+ */
+export function togglePin(d: Draft, index: number, which: 'start' | 'end'): Result {
   const b = d.blocks[index];
   if (!b) return { ok: false, error: '找不到這個任務。' };
-  if (b.rec) return { ok: false, error: `「${nameOf(b)}」已經做過，不能設成固定。` };
-  const locked = !isClock(b);
-  if (!locked && LIFE_TYPES.has(b.type)) return { ok: false, error: `「${nameOf(b)}」是固定時段，不能解除固定。` };
-  d.blocks[index] = withClock(b, locked);
-  return {
-    ok: true,
-    index,
-    message: locked ? `已把「${nameOf(b)}」設成固定，照時鐘自動開始與結束，不能拖動。` : `「${nameOf(b)}」改成任務，要按開始才開始。`,
-  };
+  if (b.rec) return { ok: false, error: `「${nameOf(b)}」已經做過，開始與結束照實際的紀錄，不能釘住。` };
+  if (LIFE_TYPES.has(b.type) && isClock(b)) return { ok: false, error: `「${nameOf(b)}」是固定時段，不能拔掉釘子。` };
+  const on = !(which === 'start' ? pinStart(b) : pinEnd(b));
+  const next = withPin(b, which, on);
+  d.blocks[index] = next;
+  return { ok: true, index, message: `「${nameOf(b)}」${on ? '釘住' : '拔掉'}${which === 'start' ? '開始' : '結束'}。${PIN_NOTE[next.mode]}` };
 }
 
 /**
@@ -293,7 +301,7 @@ export function removeRow(d: Draft, index: number): Result {
 export function parkRow(d: Draft, index: number): Result {
   const b = d.blocks[index];
   if (!b) return { ok: false, error: '找不到這個任務。' };
-  if (isClock(b)) return { ok: false, error: `「${nameOf(b)}」是固定時段，不能移到暫待區。` };
+  if (pinStart(b) || pinEnd(b)) return { ok: false, error: `「${nameOf(b)}」有釘住的時間，不能移到暫待區。先拔掉釘子。` };
   if (b.rec) return { ok: false, error: `「${nameOf(b)}」已經做過，不能移到暫待區。沒做的話先按「有做」取消。` };
   d.blocks.splice(index, 1);
   d.pending.push(b);
@@ -369,7 +377,8 @@ function recordedPlan(ref: string, segs: DraftRow[], old: Block | undefined, run
     start = toMin(segs[0].start);
     end = toMin(last.end);
   }
-  return { id: ref, start: fmtTime(start), end: fmtTime(Math.max(end, start + STEP_MIN)), label: last.label, type: last.type, mode: 'press' };
+  // 釘子照原本的計畫留著：釘住開始的不會再自動開始一次（已經有紀錄），釘住結束的照樣到時間自動結束
+  return { id: ref, start: fmtTime(start), end: fmtTime(Math.max(end, start + STEP_MIN)), label: last.label, type: last.type, mode: old?.mode ?? 'press' };
 }
 
 /**

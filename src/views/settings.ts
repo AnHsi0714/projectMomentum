@@ -9,7 +9,7 @@ import { colorName, markClass, typeLabel } from '../lib/kinds';
 import { dayEndMin, dayStartMin, fmtTime, currentTime, dkey, isNextDay, logicalDay } from '../lib/time';
 import { timeStrip, type StripSeg } from '../components/time-strip';
 import { PLUS, viewHead } from '../components/view-head';
-import { TRASH } from '../components/icons';
+import { PIN, TRASH } from '../components/icons';
 import { PRESET_NAME_MAX, presetSummary } from '../lib/presets';
 import { isAdjusted } from '../lib/schedule';
 import {
@@ -29,7 +29,8 @@ import type { Block, BlockType, CustomColor, Habit, Mode, Preset, ReviewQuestion
 /** 星期的順序：從週一排到週日 */
 export const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0];
 
-const MODE_LABEL: Record<Mode, string> = { clock: '固定', press: '任務', float: '浮動事項' };
+/** 釘子的組合怎麼稱呼：卡片標題與閱讀器用 */
+const PIN_LABEL: Record<Exclude<Mode, 'float'>, string> = { clock: '固定', start: '釘住開始', end: '釘住結束', press: '任務' };
 
 /** 整份設定的草稿，還沒有就從設定檔開始 */
 export const currentSettingsDraft = (): SettingsDraft => (state.sdraft ??= startSettingsDraft(settings));
@@ -63,6 +64,9 @@ function typesFor(r: ActRow, types: TypeDef[]): { id: BlockType; label: string }
   return r.type && !list.some(t => t.id === r.type) ? [...list, { id: r.type, label: typeLabel(r.type) }] : list;
 }
 
+/** 時間條上標的釘子：只釘一頭的才標，兩頭都釘的已經用虛線框標成固定 */
+const pinsOf = (b: Block) => ({ start: b.mode === 'start', end: b.mode === 'end' });
+
 /** 卡片標題：固定與任務寫時間，浮動事項寫「浮動」，時間還沒填好寫「時間未定」 */
 function rowTitle(r: ActRow): string {
   if (r.mode === 'float') return `浮動・${nameOf(r)}`;
@@ -95,9 +99,9 @@ function templateStrip(d: TemplateDraft, overlaps: RowProblem[], sleep: number, 
     const { start: s, end: e } = spanOf(r)!;
     const block: Block = {
       id: r.id, start: fmtTime(s), end: fmtTime(Math.min(e, dayEndMin() - 1)), label: nameOf(r),
-      type: r.type, mode: r.mode === 'clock' ? 'clock' : 'press',
+      type: r.type, mode: r.mode === 'float' ? 'press' : r.mode,
     };
-    return { block, start: s, end: e, clash: clash.has(i), fixed: r.mode === 'clock', drag: { seg: k, id: `seg-${r.id}`, max: sleep - (e - s) } };
+    return { block, start: s, end: e, clash: clash.has(i), fixed: r.mode === 'clock', pins: pinsOf(block), drag: { seg: k, id: `seg-${r.id}`, max: sleep - (e - s) } };
   });
   // 時間條從一天的開始畫到就寢，整天都看得到、拖得到
   const lo = dayStartMin();
@@ -127,9 +131,21 @@ function actRow(r: ActRow, i: number, d: TemplateDraft, overlaps: RowProblem[], 
           ${r.type ? '' : html`<option value="" selected>請選擇</option>`}
           ${typesFor(r, types).map(t => html`<option value=${t.id} ?selected=${t.id === r.type}>${t.label}</option>`)}
         </select></label>
-        <label class="field-label" for="s${i}-mode">種類<select id="s${i}-mode" data-sf="mode" data-i=${i} .value=${live(r.mode)} aria-describedby="set-modes">
-          ${(Object.keys(MODE_LABEL) as Mode[]).map(m => html`<option value=${m} ?selected=${m === r.mode}>${MODE_LABEL[m]}</option>`)}
+        <label class="field-label" for="s${i}-mode">種類<select id="s${i}-mode" data-sf="mode" data-i=${i} .value=${live(float ? 'float' : 'timed')} aria-describedby="set-modes">
+          <option value="timed" ?selected=${!float}>時段</option>
+          <option value="float" ?selected=${float}>浮動事項</option>
         </select></label>
+        ${float
+          ? ''
+          : html`<div class="field-label set-pins" role="group" aria-labelledby="s${i}-pins-label" aria-describedby="set-modes">
+              <span id="s${i}-pins-label">釘住<span class="sr-only">：${PIN_LABEL[r.mode as Exclude<Mode, 'float'>]}</span></span>
+              <span class="pin-pair">
+                <button type="button" class="btn btn-toggle" data-set-act="pin-start" data-i=${i} aria-pressed=${r.mode === 'clock' || r.mode === 'start' ? 'true' : 'false'}
+                  title="釘住開始：時間到自動開始">${PIN}開始</button>
+                <button type="button" class="btn btn-toggle" data-set-act="pin-end" data-i=${i} aria-pressed=${r.mode === 'clock' || r.mode === 'end' ? 'true' : 'false'}
+                  title="釘住結束：時間到自動結束">${PIN}結束</button>
+              </span>
+            </div>`}
         <label class="field-label" for="s${i}-start">${float ? '目標時間（可不填）' : '開始（24 小時制）'}<input type="text" id="s${i}-start"
           data-sf="start" data-i=${i} inputmode="numeric" autocomplete="off" placeholder="例如 1400" .value=${live(r.start)}
           aria-invalid=${bad('start') ? 'true' : 'false'} aria-describedby=${ifDefined(desc('start'))}></label>
@@ -336,7 +352,7 @@ export function renderSettings(): TemplateResult {
         </div>`)}
 
       ${fold('template', preset ? `特殊日範本：${preset.name}` : `每週範本：${dayName}`, `每個星期幾原定的時段、就寢時間與主題。${dayName}有 ${d.rows.length} 個時段。`, html`
-        <p class="hint" id="set-modes"><strong>固定</strong>照時鐘走，<strong>任務</strong>按了才開始，<strong>浮動事項</strong>不排時間、要做時再按。</p>
+        <p class="hint" id="set-modes"><strong>時段</strong>的開始、結束各有一個釘子：釘住的那一頭時間到就自動開始或結束，兩頭都釘是固定，都不釘是任務。<strong>浮動事項</strong>不排時間，要做時再按。</p>
         <p class="hint" id="set-strip-help">拖動改時間，拖右邊緣改長度，點一下改內容。<span class="sr-only">${STRIP_KEYS}按 Enter 修改內容。</span></p>
         <div class="set-sticky">
           ${dayButtons(sd, state.setDay, preset?.id)}

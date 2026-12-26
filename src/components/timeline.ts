@@ -1,7 +1,7 @@
 import { html, nothing, type TemplateResult } from 'lit-html';
 import { live } from 'lit-html/directives/live.js';
 import { MARK_COLORS } from '../config/kinds';
-import { LIFE_TYPES, isClock, sleepOn } from '../lib/blocks';
+import { LIFE_TYPES, isClock, pinEnd, pinStart, sleepOn } from '../lib/blocks';
 import { draftConflicts, isRunningRow, rowContent, type Draft } from '../lib/draft';
 import { activeTypes, habitOf, markClass, typeLabel } from '../lib/kinds';
 import { settings } from '../lib/store';
@@ -10,7 +10,7 @@ import { floatsFor, isCanceled } from '../lib/schedule';
 import { elapsedMinutes, todayKey, fmtDur, fmtTime, isDone, parseKey, toMin } from '../lib/time';
 import type { Block, BlockType, Entry } from '../types';
 import { checkMark } from './check';
-import { CHECKBOX, PARK, TRASH } from './icons';
+import { CHECKBOX, PARK, PIN, TRASH } from './icons';
 import { clock, timeRange } from './time-range';
 
 // 時間表：平常是唯讀的清單，左邊實際的時間、右邊計畫的時間；調整中（有草稿）每一列換成可編輯的欄位。
@@ -37,7 +37,8 @@ export function legend(): TemplateResult {
  * 時間與先後都在上方的時間條（day-strip.ts）拖動來改，這裡只顯示目前的時間範圍與長度，邊拖邊更新。
  * 做過的列就是實際紀錄，時間是實際的時間；沒做的是計畫。「有做」是切換按鈕（aria-pressed），
  * 在現在之前開始的任務才能切換；浮動事項一定是做過的，不能切換，改用刪除。
- * 固定也是切換按鈕，固定時段照時鐘走，不能拖動；做過的不能設成固定，也不能移到暫待區。
+ * 開始、結束各有一個釘子（切換按鈕）：兩個都釘是固定時段，照時鐘走，不能拖動；只釘開始的時間到自動開始，只釘結束的時間到自動結束。
+ * 做過的不能釘，也不能移到暫待區；有釘子的也不能移到暫待區。
  * 標記：做過而且結束在現在之後的是「進行中」，浮動事項標「浮動」；計畫過了時間沒做的標「沒做」，
  * 固定時段過了標「已過」。做過與過了的底色下沉，並有文字標記，不只靠顏色區分。
  * 換過內容的任務，第二個內容起標「內容 II」，名稱欄仍是任務名稱。
@@ -73,8 +74,13 @@ function editRow(d: Draft, i: number, now: Date, clash: boolean): TemplateResult
       ${canDone
         ? html`<button type="button" class="btn btn-toggle edit-done" data-act="done" data-i=${i} aria-pressed=${b.rec ? 'true' : 'false'}>${CHECKBOX}有做<span class="sr-only">：${name}</span></button>`
         : ''}
-      ${b.rec ? '' : html`<button type="button" class="btn btn-toggle edit-lock" data-act="lock" data-i=${i} aria-pressed=${locked ? 'true' : 'false'}>${CHECKBOX}固定<span class="sr-only">：${name}</span></button>`}
-      ${locked || b.rec ? '' : html`<button type="button" class="btn icon-btn icon-quiet edit-park" data-act="park" data-i=${i} aria-label="暫待：${name}" title="移到暫待區">${PARK}</button>`}
+      ${b.rec ? '' : html`<span class="edit-pins" role="group" aria-label="釘住：${name}">
+        <button type="button" class="btn btn-toggle edit-pin" data-act="pin-start" data-i=${i} aria-pressed=${pinStart(b) ? 'true' : 'false'}
+          title="釘住開始：時間到自動開始">${PIN}開始</button>
+        <button type="button" class="btn btn-toggle edit-pin" data-act="pin-end" data-i=${i} aria-pressed=${pinEnd(b) ? 'true' : 'false'}
+          title="釘住結束：時間到自動結束">${PIN}結束</button>
+      </span>`}
+      ${pinStart(b) || pinEnd(b) || b.rec ? '' : html`<button type="button" class="btn icon-btn icon-quiet edit-park" data-act="park" data-i=${i} aria-label="暫待：${name}" title="移到暫待區">${PARK}</button>`}
       <button type="button" class="btn icon-btn icon-quiet is-danger edit-del" data-act="delete" data-i=${i} aria-label="刪除：${name}" title="刪除">${TRASH}</button>
     </span>
     <p class="row-error" id="r${i}-err">${mine.map(p => p.message).join('')}</p>

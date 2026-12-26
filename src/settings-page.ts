@@ -8,9 +8,17 @@ import {
 } from './lib/settings-draft';
 import { data, saveSettings, settings } from './lib/store';
 import {
-  addRow, copyRowsFrom, draftSleepMin, moveTemplateRow, removeRow, replaceRows, resizeTemplateRow, setRepeat, setRow, sortRows, spanOf, stripRows, type ActRow,
+  addRow, copyRowsFrom, draftSleepMin, moveTemplateRow, removeRow, replaceRows, resizeTemplateRow, setPin, setRepeat, setRow, sortRows, spanOf, stripRows, type ActRow,
 } from './lib/template-draft';
 import { initListDrag } from './list-drag';
+
+/** 切換釘子後念的一句：現在這個時段怎麼走 */
+const PIN_SAY = {
+  clock: '現在是固定時段，照時鐘開始與結束。',
+  start: '時間到自動開始，按結束才結束。',
+  end: '按開始才開始，時間到自動結束。',
+  press: '現在是任務，按開始才開始，按結束才結束。',
+} as const;
 import { presetNameProblem } from './lib/presets';
 import type { Preset } from './types';
 import { reducedMotion, shake } from './lib/motion';
@@ -176,6 +184,18 @@ export function initSettingsPage(main: HTMLElement, { render, setMessage, focusS
           ? `已在 ${row.start} 新增一個 ${row.minutes} 分鐘的任務，可以在時間條上拖到想要的時間。請填名稱並選類型。`
           : '已新增一個任務，這一天沒有空白了，請自己填開始時間。請填名稱並選類型。');
         focusId(`s${at}-label`);
+        break;
+      }
+      case 'pin-start':
+      case 'pin-end': {
+        remember();
+        const which = act === 'pin-start' ? 'start' : 'end';
+        const mode = setPin(d, i, which);
+        if (!mode) return;
+        render();
+        const pinned = which === 'start' ? mode === 'clock' || mode === 'start' : mode === 'clock' || mode === 'end';
+        say(`「${nameOf(d.rows[i])}」${pinned ? '釘住' : '拔掉'}${which === 'start' ? '開始' : '結束'}，${PIN_SAY[mode as keyof typeof PIN_SAY]}按儲存後才會生效。`);
+        focusStill(main.querySelector<HTMLElement>(`[data-set-act="${act}"][data-i="${i}"]`)!);
         break;
       }
       case 'delete': {

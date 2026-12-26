@@ -3,6 +3,7 @@ import { ifDefined } from 'lit-html/directives/if-defined.js';
 import { blanks, lanes, STEP_MIN } from '../lib/blocks';
 import { markClass } from '../lib/kinds';
 import { clockText } from './time-range';
+import { PIN } from './icons';
 import { fmtDur, fmtTime, pad } from '../lib/time';
 import type { Block } from '../types';
 
@@ -34,6 +35,8 @@ export interface StripSeg {
   clash: boolean;
   /** 固定時段：虛線框加上「固定」 */
   fixed: boolean;
+  /** 只釘住一頭的時段：在釘住的那一頭畫釘子，閱讀器多唸一句 */
+  pins?: { start: boolean; end: boolean };
   /** 能拖的塊：拖動用的位置編號、元件 id、開始時間最晚到哪裡。沒有的話只給看，閱讀器跳過 */
   drag?: { seg: number; id: string; max: number };
   /** 點一下跳到的那一列（data-row），由各頁的點擊處理接手 */
@@ -86,12 +89,15 @@ function segment(
   const inner = html`${e - s >= LABEL_MIN ? stripLabel(name, e - s) : ''}<span class="seg-pop ${s - lo > (hi - lo) / 2 ? 'is-end' : ''}"
       aria-hidden="true">${name}<span class="seg-pop-time">${time}・${fmtDur(e - s)}</span></span>${seg.fixed
       ? html`<span class="seg-lock" aria-hidden="true">固定</span>`
+      : ''}${seg.pins?.start ? html`<span class="seg-pin is-start" aria-hidden="true">${PIN}</span>` : ''}${seg.pins?.end
+      ? html`<span class="seg-pin is-end" aria-hidden="true">${PIN}</span>`
       : ''}`;
   if (!drag) {
     // 不能拖的塊只給看，閱讀器從下面的清單就知道它的時間
     return html`<span class=${cls} style=${pos} data-row=${ifDefined(seg.row)} aria-hidden="true">${inner}</span>`;
   }
-  const text = `${clockText(fmtTime(s))} 到 ${clockText(fmtTime(e))}，${fmtDur(e - s)}${seg.fixed ? '，固定' : ''}${seg.clash ? `，${clashText}` : ''}`;
+  const pinText = seg.pins?.start ? '，釘住開始' : seg.pins?.end ? '，釘住結束' : '';
+  const text = `${clockText(fmtTime(s))} 到 ${clockText(fmtTime(e))}，${fmtDur(e - s)}${seg.fixed ? '，固定' : ''}${pinText}${seg.clash ? `，${clashText}` : ''}`;
   return html`<span class=${cls} style=${pos} data-seg=${drag.seg} data-row=${ifDefined(seg.row)} id=${drag.id} role="slider" tabindex="0"
     aria-label=${name} aria-valuemin=${lo} aria-valuemax=${drag.max} aria-valuenow=${s} aria-valuetext=${text}
     >${inner}<span class="seg-grip" data-grip=${drag.seg} aria-hidden="true"></span></span>`;

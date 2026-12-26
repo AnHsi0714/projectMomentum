@@ -1,6 +1,6 @@
 import type { Activity, BlockType, Mode } from '../types';
 import { ANY_STAGE } from '../config/schedule';
-import { isSleepTime, newId, parseTimeInput, sleepRange, STEP_MIN } from './blocks';
+import { isSleepTime, modeOfPins, newId, parseTimeInput, sleepRange, STEP_MIN } from './blocks';
 import { dayEndMin, fmtTime, toMin } from './time';
 
 // 設定頁編輯每週範本時的草稿與檢查。只放純運算，不碰儲存，方便單獨測試。
@@ -150,7 +150,8 @@ export function setRow(d: TemplateDraft, i: number, field: keyof Omit<ActRow, 'i
   if (!row) return;
   if (field === 'type') row.type = value as BlockType;
   else if (field === 'mode') {
-    row.mode = value as Mode;
+    // 選單只分「時段」與「浮動事項」：從浮動事項換回時段時先是任務（兩個都不釘），釘子另外切換（見 setPin）
+    row.mode = value === 'float' ? 'float' : row.mode === 'float' ? 'press' : row.mode;
     if (row.mode !== 'float') {
       // 只有浮動事項有階段，也只有浮動事項能一天做好幾次
       row.stage = '';
@@ -158,6 +159,16 @@ export function setRow(d: TemplateDraft, i: number, field: keyof Omit<ActRow, 'i
     }
   }
   else row[field] = value;
+}
+
+/** 時段釘住或拔掉開始（which 為 start）或結束，回傳新的 mode。浮動事項沒有釘子 */
+export function setPin(d: TemplateDraft, i: number, which: 'start' | 'end'): Mode | undefined {
+  const row = d.rows[i];
+  if (!row || row.mode === 'float') return undefined;
+  const s = row.mode === 'clock' || row.mode === 'start';
+  const e = row.mode === 'clock' || row.mode === 'end';
+  row.mode = which === 'start' ? modeOfPins(!s, e) : modeOfPins(s, !e);
+  return row.mode;
 }
 
 /** 浮動事項勾選或取消「一天可以做好幾次」 */

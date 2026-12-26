@@ -1,6 +1,6 @@
 import { BUILTIN_TYPES, DEFAULT_TYPES, MARK_COLORS } from '../config/kinds';
 import { ANY_STAGE, DEFAULT_SLEEP_TIME, DEFAULT_STAGES, DEFAULT_THEMES } from '../config/schedule';
-import type { Activity, Block, BlockType, CustomColor, Float, Habit, Preset, ReviewQuestion, Stage, TypeDef, WeekTemplate } from '../types';
+import type { Activity, Block, BlockMode, BlockType, CustomColor, Float, Habit, Preset, ReviewQuestion, Stage, TypeDef, WeekTemplate } from '../types';
 import { fitMark, isHex } from './color';
 import { dayEndMin, dayStartMin, fmtTime, parseKey, toMin } from './time';
 
@@ -106,8 +106,21 @@ export const LIFE_TYPES: ReadonlySet<BlockType> = new Set(['wake', 'prep', 'meal
 /** 固定時段：照時鐘自動開始與結束，不能拖動，到了結束時間就算完成 */
 export const isClock = (b: Pick<Block, 'mode'>): boolean => b.mode === 'clock';
 
-/** 設定固定或任務，回傳新的時段（其他欄位照抄） */
-export const withClock = <T extends Block>(b: T, clock: boolean): T => ({ ...b, mode: clock ? 'clock' : 'press' });
+/** 開始釘住：固定，或只釘開始（時間到自動開始） */
+export const pinStart = (b: Pick<Block, 'mode'>): boolean => b.mode === 'clock' || b.mode === 'start';
+
+/** 結束釘住：固定，或只釘結束（時間到自動結束） */
+export const pinEnd = (b: Pick<Block, 'mode'>): boolean => b.mode === 'clock' || b.mode === 'end';
+
+/** 開始、結束各有沒有釘住，換成 mode */
+export const modeOfPins = (start: boolean, end: boolean): BlockMode => (start ? (end ? 'clock' : 'start') : end ? 'end' : 'press');
+
+/** 釘住或拔掉開始（which 為 start）或結束，回傳新的時段（其他欄位照抄） */
+export const withPin = <T extends Block>(b: T, which: 'start' | 'end', on: boolean): T =>
+  ({ ...b, mode: which === 'start' ? modeOfPins(on, pinEnd(b)) : modeOfPins(pinStart(b), on) });
+
+/** 排在時間表上的 mode */
+export const BLOCK_MODES: ReadonlySet<unknown> = new Set(['clock', 'start', 'end', 'press']);
 
 // 每週範本
 
@@ -142,7 +155,7 @@ export const wakeOf = (acts: Activity[]): Activity | undefined => acts.find(a =>
 /** 浮動事項是不是起床：起床的時間會顯示在「本週」頁，也用來判斷起床是否達標 */
 export const isWake = (f: Pick<Float, 'type'>): boolean => f.type === 'wake';
 
-const MODES: ReadonlySet<unknown> = new Set(['clock', 'press', 'float']);
+const MODES: ReadonlySet<unknown> = new Set(['clock', 'start', 'end', 'press', 'float']);
 
 /** 範本裡的一個活動格式是否正確：排在時間條上的要有開始時間，而且在就寢前結束 */
 function parseActivity(raw: unknown, sleep: number): Activity | null {
@@ -329,10 +342,10 @@ function parseBlock(raw: unknown, fallbackId: string): Block | null {
   if (typeof id !== 'string' || !id) return null;
   if (!isTime(start) || !isTime(end) || typeof label !== 'string' || !label.trim() || !isBlockType(type)) return null;
   if (toMin(end) <= toMin(start)) return null;
-  if (mode !== undefined && mode !== 'clock' && mode !== 'press') return null;
+  if (mode !== undefined && !BLOCK_MODES.has(mode)) return null;
   if (locked !== undefined && typeof locked !== 'boolean') return null;
-  const clock = mode !== undefined ? mode === 'clock' : (locked ?? LEGACY_LOCKED_TYPES.has(type));
-  return { id, start, end, label, type: legacyType(type, label), mode: clock ? 'clock' : 'press' };
+  const m: BlockMode = mode !== undefined ? (mode as BlockMode) : (locked ?? LEGACY_LOCKED_TYPES.has(type)) ? 'clock' : 'press';
+  return { id, start, end, label, type: legacyType(type, label), mode: m };
 }
 
 /** 舊版的起床和睡前準備、洗澡共用 prep 類型，讀進來時名稱有「起床」的改成 wake */
@@ -378,9 +391,9 @@ export const sortBlocks = <T extends Block>(blocks: T[]): T[] => [...blocks].sor
 /** 兩個時段相鄰或重疊（接在一起也算） */
 export const touches = (a: Block, b: Block): boolean => toMin(a.start) <= toMin(b.end) && toMin(b.start) <= toMin(a.end);
 
-/** 名稱、類型與是否固定都相同的兩個任務，接在一起或重疊時會合併 */
+/** 名稱、類型與釘子都相同的兩個任務，接在一起或重疊時會合併 */
 export const sameTask = (a: Block, b: Block): boolean =>
-  a.label.trim() === b.label.trim() && a.type === b.type && isClock(a) === isClock(b);
+  a.label.trim() === b.label.trim() && a.type === b.type && a.mode === b.mode;
 
 /**
  * 把 same 認定是同一件事、而且相鄰或重疊的時段合併成一個：開始是較早的，結束是較晚的，id 用較早的。
@@ -477,21 +490,21 @@ export function dayProblems(blocks: Block[], sleep: number): Problem[] {
 
 /**
  * 整塊移動第 i 個任務，長度不變。可以越過、蓋過其他任務（變成衝突，之後再處理），
- * 最早到 earliest（時間條左端），最晚到就寢。固定時段不能動。直接改傳進來的陣列。
+ * 最早到 earliest（時間條左端），最晚到就寢。開始或結束釘住的不能整塊移動。直接改傳進來的陣列。
  */
 export function moveBlock(blocks: Block[], i: number, start: number, earliest: number, sleep: number): void {
   const b = blocks[i];
-  if (!b || isClock(b)) return;
+  if (!b || pinStart(b) || pinEnd(b)) return;
   const len = durOf(b);
   const s = Math.min(Math.max(start, earliest), sleep - len);
   b.start = fmtTime(s);
   b.end = fmtTime(s + len);
 }
 
-/** 拉長或縮短第 i 個任務（改結束時間），至少 5 分鐘，最晚到就寢，可以蓋過後面的任務。直接改傳進來的陣列 */
+/** 拉長或縮短第 i 個任務（改結束時間），至少 5 分鐘，最晚到就寢，可以蓋過後面的任務。結束釘住的不能改。直接改傳進來的陣列 */
 export function resizeBlock(blocks: Block[], i: number, end: number, sleep: number): void {
   const b = blocks[i];
-  if (!b || isClock(b)) return;
+  if (!b || pinEnd(b)) return;
   b.end = fmtTime(Math.min(Math.max(end, toMin(b.start) + STEP_MIN), sleep));
 }
 

@@ -37,6 +37,9 @@ export const CHECKBOX = icon('icon-line icon-checkbox', svg`<path d="M2.5 2.5h11
 /** 刪除：垃圾桶 */
 export const TRASH = icon('icon-line', svg`<path d="M2.5 4.5h11M6 4.5V2.5h4v2M4 4.5l.75 9h6.5l.75-9"/>`);
 
+/** 釘子：時段的開始或結束釘住了。沒釘時是空心，釘住（aria-pressed）時填滿（見 _components.scss 的 .icon-pin） */
+export const PIN = icon('icon-line icon-pin', svg`<path d="M5.5 2h5M6.5 2v4L4.5 9h7l-2-3V2z"/><path d="M8 9v5"/>`);
+
 /** 暫待：收進匣子，往下的箭頭落進盒子 */
 export const PARK = icon('icon-line', svg`<path d="M8 2v6.5M5.25 5.75L8 8.5l2.75-2.75M2.5 9.5v4h11v-4"/>`);
 

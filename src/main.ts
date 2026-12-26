@@ -5,7 +5,7 @@ import { initStripDrag, isStripDragging } from './strip-drag';
 import { blocksOf, parseTimeInput, sleepOn, STEP_MIN } from './lib/blocks';
 import {
   applyPlan, confirmDraft, draftConflicts, dropPending, insertRow, isDirty, moveRow, parkRow, removeRow, resetRows, resizeRow, restorePending,
-  setField, sortDraft, startDraft, toggleDone, toggleLock, type Draft, type Result,
+  setField, sortDraft, startDraft, toggleDone, togglePin, type Draft, type Result,
 } from './lib/draft';
 import {
   currentContent, endRunning, entryName, fixedAt, keepRunning, lateFloatSpan, lateStartProblem, logFor, nextContent, pauseRunning, remainingOf, restoreDay, running,
@@ -440,11 +440,11 @@ function handleAction(act: string, index?: number, k?: number) {
     report(r);
     announceConflicts();
     focusButton('done', index);
-  } else if (act === 'lock' && index !== undefined) {
-    const r = toggleLock(d, index);
+  } else if ((act === 'pin-start' || act === 'pin-end') && index !== undefined) {
+    const r = togglePin(d, index, act === 'pin-start' ? 'start' : 'end');
     render();
     report(r);
-    focusButton('lock', index);
+    focusButton(act, index);
   } else if ((act === 'restore' || act === 'drop') && k !== undefined) {
     const r = act === 'restore' ? restorePending(d, k, now) : dropPending(d, k);
     render();

@@ -478,26 +478,63 @@ function recheckHabits(dk: string, touched: Entry[]): void {
 export function plannedEnd(dk: string, e: Entry, blocks: Block[], floats: Float[]): number {
   const plan = e.float ? floats.find(f => f.id === e.ref) : blocks.find(b => b.id === e.ref);
   const left = !plan ? 0 : 'minutes' in plan ? plan.minutes : remainingOf(dk, plan);
-  return toMin(e.start) + Math.max(left, 5);
+  const end = toMin(e.start) + Math.max(left, 5);
+  // 釘住結束的到時間就自動結束，預計結束不會晚過它
+  return plan && 'mode' in plan && plan.mode === 'end' ? Math.max(toMin(e.start) + 1, Math.min(end, toMin(plan.end))) : end;
 }
 
 /**
- * 固定時段照時鐘走：正在進行的紀錄碰到固定時段開始（或就寢），就在那個時間自動結束。恢復模式取消的固定時段不算。
- * 畫面重畫前呼叫，有改動就存檔。回傳有沒有改動。
+ * 還在等自動開始的「釘住開始」時段：還沒有任何紀錄，恢復模式也沒取消。
+ * 有了紀錄（自動開始過，或自己按了開始）就不再自動開始
+ */
+const waitingStarts = (dk: string, blocks: Block[]): Block[] =>
+  blocks.filter(b => b.mode === 'start' && !isCanceled(dk, b) && !entriesOf(dk, b.id).length);
+
+/**
+ * 時間到了該自動開始的「釘住開始」時段：開始時間在 m 之前、就寢之前，而且今天的紀錄都在它開始之前結束
+ * （中間已經記了別的事，表示那時在做別的，不從那時補）。有好幾個時取最早的
+ */
+function dueStart(dk: string, blocks: Block[], m: number): Block | undefined {
+  const last = Math.max(0, ...logFor(dk).map(e => toMin(e.end ?? e.start)));
+  return waitingStarts(dk, blocks)
+    .filter(b => toMin(b.start) <= m && toMin(b.start) < sleepOn(dk) && last <= toMin(b.start))
+    .sort((a, b) => toMin(a.start) - toMin(b.start))[0];
+}
+
+/**
+ * 照時鐘走的部分，畫面重畫前呼叫，有改動就存檔。回傳有沒有改動。從早到晚一件一件處理：
+ *   正在進行的紀錄碰到固定時段或「釘住開始」的時段開始（或就寢），就在那個時間自動結束。恢復模式取消的不算。
+ *   「釘住結束」的任務做到它的結束時間，自動結束，算完成。
+ *   沒有在做事時，「釘住開始」的時段時間到了就自動開始，從它的開始時間記起；沒按結束就一直記，碰到上面的情形才停。
  */
 export function settle(dk: string, blocks: Block[], now: Date): boolean {
-  const r = running(dk);
-  if (!r) return false;
   const m = elapsedMinutes(dk, now);
-  const s = toMin(r.start);
-  const stops = liveClocks(dk, blocks).map(b => toMin(b.start)).filter(t => t > s && t <= m);
   const sleep = sleepOn(dk);
-  if (m >= sleep) stops.push(sleep);
-  if (!stops.length) return false;
-  // 不是自己按的結束：做滿了算完成，沒做滿記成中斷，固定時段過了還能繼續
-  const at = Math.min(...stops);
-  const plan = r.float ? undefined : blocks.find(b => b.id === r.ref);
-  close(dk, at, !!plan && !isFull(dk, plan, at - s));
-  save();
-  return true;
+  let changed = false;
+  // 每一輪不是開始一段就是結束一段，時段有限，不會一直轉；上限只是保險
+  for (let guard = 0; guard < 100; guard++) {
+    const r = running(dk);
+    if (!r) {
+      const due = dueStart(dk, blocks, Math.min(m, sleep));
+      if (!due) break;
+      noteWake(dk, toMin(due.start), due.id);
+      push(dk, { ref: due.id, label: due.label, type: due.type, start: due.start });
+      changed = true;
+      continue;
+    }
+    const s = toMin(r.start);
+    const plan = r.float ? undefined : blocks.find(b => b.id === r.ref);
+    const starts = [...liveClocks(dk, blocks), ...waitingStarts(dk, blocks).filter(b => b.id !== r.ref)].map(b => toMin(b.start));
+    const stops = starts.filter(t => t > s && t <= m);
+    const own = plan?.mode === 'end' && toMin(plan.end) > s && toMin(plan.end) <= m ? toMin(plan.end) : undefined;
+    if (own !== undefined) stops.push(own);
+    if (m >= sleep) stops.push(sleep);
+    if (!stops.length) break;
+    // 不是自己按的結束：做到釘住的結束時間算完成；其他的做滿了算完成，沒做滿記成中斷，之後還能繼續
+    const at = Math.min(...stops);
+    close(dk, at, !!plan && at !== own && !isFull(dk, plan, at - s));
+    changed = true;
+  }
+  if (changed) save();
+  return changed;
 }

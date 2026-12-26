@@ -1,6 +1,6 @@
 import { html, nothing, type TemplateResult } from 'lit-html';
 import { STRIP_KEYS } from '../config/tour';
-import { isClock, sleepOn, type Conflict } from '../lib/blocks';
+import { isClock, pinEnd, sleepOn, type Conflict } from '../lib/blocks';
 import { draftConflicts, draftMerges, rowName, stripStart, type Draft } from '../lib/draft';
 import { fmtDur, fmtTime, toMin } from '../lib/time';
 import type { Block } from '../types';
@@ -62,14 +62,15 @@ export function dayStrip(d: Draft): TemplateResult | typeof nothing {
   const hi = sleepOn(d.date);
   if (lo >= hi) return nothing;
   const clash = new Set(draftConflicts(d).flatMap(c => [c.a, c.b]));
-  // 固定的時段不能拖，點一下一樣跳到下方那一列
+  // 釘住的那一頭不能動：結束釘住（含固定）的整塊不能拖，點一下一樣跳到下方那一列；
+  // 只釘開始的可以拖右邊緣改預估的長度，整塊移動不會動（見 blocks.ts 的 moveBlock）
   const segs: StripSeg[] = d.blocks.map((b, i) => {
     const s = toMin(b.start);
     const e = toMin(b.end);
-    const locked = isClock(b);
     return {
-      block: { ...b, label: rowName(d, i) }, start: s, end: e, clash: clash.has(i), fixed: locked, row: i,
-      drag: locked ? undefined : { seg: i, id: `r${i}-time`, max: hi - (e - s) },
+      block: { ...b, label: rowName(d, i) }, start: s, end: e, clash: clash.has(i), fixed: isClock(b), row: i,
+      pins: { start: b.mode === 'start', end: b.mode === 'end' },
+      drag: pinEnd(b) ? undefined : { seg: i, id: `r${i}-time`, max: hi - (e - s) },
     };
   });
   return timeStrip({

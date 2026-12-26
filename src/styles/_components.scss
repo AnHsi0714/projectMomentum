@@ -159,6 +159,23 @@
   &[aria-pressed='true']:hover:not(:disabled) {
     background: var(--line);
   }
+
+  // 釘子：沒釘是空心，釘住填滿，不只靠底色看出狀態
+  &[aria-pressed='true'] .icon-pin {
+    fill: currentcolor;
+  }
+}
+
+// 開始、結束兩個釘子排在一起，看得出是同一組；字不換行，欄位窄時按鈕縮小留白
+.edit-pins,
+.pin-pair {
+  display: inline-flex;
+  gap: 0.25rem;
+
+  .btn {
+    padding-inline: 0.5rem;
+    white-space: nowrap;
+  }
 }
 
 // 只有圖示、沒有框的小動作（例如每一列的暫待、刪除、導覽的關閉）：懸停才出現淺底。
@@ -1213,6 +1230,28 @@
   bottom: 0.125rem;
   font-size: 0.875rem;
   font-weight: 700;
+}
+
+// 只釘一頭的時段：釘子畫在釘住的那一頭的下緣（名稱寫在上面，不會疊到），填滿
+.seg-pin {
+  position: absolute;
+  bottom: 0.125rem;
+  display: flex;
+  pointer-events: none;
+
+  &.is-start {
+    left: 0.125rem;
+  }
+
+  &.is-end {
+    right: 0.125rem;
+  }
+
+  .icon {
+    width: 0.875rem;
+    height: 0.875rem;
+    fill: currentcolor;
+  }
 }
 
 // 改長度的把手：右邊緣 12px 寬的一條，游標變成左右箭頭。

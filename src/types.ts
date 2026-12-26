@@ -34,12 +34,14 @@ export interface TypeDef {
 }
 
 /**
- * 活動怎麼開始、怎麼算完成：
- *   clock 固定：照時鐘開始與結束，不用按，結束時間到了就算完成。
- *   press 任務：按開始才開始，按結束才結束。
+ * 活動怎麼開始、怎麼算完成。排在時間表上的看開始、結束各有沒有釘住（見 lib/blocks.ts 的 pinStart、pinEnd）：
+ *   clock 固定（兩個都釘）：照時鐘開始與結束，不用按，結束時間到了就算完成。
+ *   start 釘住開始：時間到自動開始，按結束才結束，例如不知道會開多久的會。
+ *   end 釘住結束：按開始才開始，時間到自動結束，例如 18:00 前一定要出門。
+ *   press 任務（都不釘）：按開始才開始，按結束才結束。
  *   float 浮動事項：不排在時間表上，按了才開始；有 start 的話是目標時間。
  */
-export type Mode = 'clock' | 'press' | 'float';
+export type Mode = 'clock' | 'start' | 'end' | 'press' | 'float';
 
 /**
  * 每週範本裡的一個活動。id 建立後不變，實際紀錄（Entry）的 ref 指向它，同一天裡不重複。
@@ -71,7 +73,7 @@ export interface Stage {
 /** 每週範本：星期（0=日 1=一 ... 6=六）對應那一天的活動 */
 export type WeekTemplate = Record<number, Activity[]>;
 
-/** 排在時間表上的活動只有兩種：固定時段與任務 */
+/** 排在時間表上的活動：固定、釘住開始、釘住結束與任務 */
 export type BlockMode = Exclude<Mode, 'float'>;
 
 /**
