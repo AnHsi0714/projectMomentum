@@ -102,7 +102,10 @@ export function floatsLeft(dk: string, floats: Float[]): Float[] {
   return floats.filter(f => (f.repeat || !done.includes(f)) && (f.stage === null || f.stage >= stage));
 }
 
-/** 實際的起床時間：按過「起床」的開始時間；沒按起床就直接開始別的事，用今天第一筆紀錄的開始時間。固定的起床回傳 undefined */
+/**
+ * 實際的起床時間：起床那筆紀錄的開始時間（按了「起床」，或沒按就開始別的事時自動記的，見 noteWake）。
+ * 舊的日子沒有起床紀錄，用當天第一筆紀錄的開始時間。固定的起床回傳 undefined
+ */
 export const wokeAt = (dk: string, floats: Float[]): string | undefined => {
   const wake = floats.find(isWake);
   if (!wake) return undefined;
@@ -268,12 +271,39 @@ function close(dk: string, at: number, cut: boolean): void {
 const push = (dk: string, e: Entry) => (data.log[dk] ??= []).push(e);
 
 /**
+ * 自動記的起床：起床是浮動事項的日子，沒按「起床」就開始別的事，起床記在那一刻。
+ * 不知道盥洗準備花了多久，所以開始與結束是同一分鐘，時間表上只寫一個時間
+ */
+export const isAutoWake = (e: Entry): boolean => e.float === true && e.type === 'wake' && e.end === e.start;
+
+/**
+ * 開始或補記 ref 之前呼叫，at 是它的開始時間（分鐘數）：
+ *   今天還沒有任何紀錄、也沒記過起床，就先記一筆自動的起床（見 isAutoWake）。
+ *   已經有自動的起床，但補記的時間更早，起床跟著提早，起床一定是今天第一筆。
+ * 開始的就是起床本身、這天的起床是固定時段，或舊的紀錄裡沒有起床（照第一筆推算，見 wokeAt），都不動
+ */
+function noteWake(dk: string, at: number, ref: string): void {
+  const wake = floatsFor(parseKey(dk).getDay()).find(isWake);
+  if (!wake || wake.id === ref) return;
+  const log = (data.log[dk] ??= []);
+  const mine = log.filter(e => e.ref === wake.id);
+  if (!mine.length && !log.length) {
+    log.push({ ref: wake.id, label: wake.label, type: wake.type, start: fmtTime(at), end: fmtTime(at), float: true });
+  } else if (mine.length === 1 && isAutoWake(mine[0]) && at < toMin(mine[0].start)) {
+    mine[0].start = mine[0].end = fmtTime(at);
+    log.splice(log.indexOf(mine[0]), 1);
+    log.unshift(mine[0]);
+  }
+}
+
+/**
  * 開始（或繼續）一個任務。正在進行的紀錄記到現在。
  * part 是換成下一個內容（做完單元一，開始單元二），沒有的話是繼續同一個內容。
  */
 export function startTask(dk: string, b: Block, now: Date, part = false): void {
   const m = elapsedMinutes(dk, now);
   close(dk, m, false);
+  noteWake(dk, m, b.id);
   const e: Entry = { ref: b.id, label: b.label, type: b.type, start: fmtTime(m) };
   if (part && entriesOf(dk, b.id).length) e.part = true;
   push(dk, e);
@@ -298,6 +328,7 @@ export function lateStartProblem(dk: string, blocks: Block[], at: number, now: D
 
 /** 補記開始：從 at（分鐘數）開始記這個任務，現在還在進行。先用 lateStartProblem 檢查 */
 export function startTaskAt(dk: string, b: Block, at: number): void {
+  noteWake(dk, at, b.id);
   push(dk, { ref: b.id, label: b.label, type: b.type, start: fmtTime(at) });
   save();
 }
@@ -308,7 +339,8 @@ export function startTaskAt(dk: string, b: Block, at: number): void {
  */
 export function lateFloats(dk: string, floats: Float[]): Float[] {
   const left = floatsLeft(dk, floats);
-  const wake = floats.find(f => isWake(f) && !entriesOf(dk, f.id).length && !left.includes(f));
+  // 自動記的起床（見 isAutoWake）也能補記：實際起得比第一件事早的，照補的時間算
+  const wake = floats.find(f => isWake(f) && entriesOf(dk, f.id).every(isAutoWake) && !left.includes(f));
   return wake ? [wake, ...left] : left;
 }
 
@@ -321,7 +353,8 @@ export function lateFloats(dk: string, floats: Float[]): Float[] {
 export function lateFloatSpan(dk: string, blocks: Block[], f: Float, at: number, now: Date): { end?: number } | string {
   const m = elapsedMinutes(dk, now);
   if (at > m) return `${fmtTime(at)} 還沒到，補記的開始時間要在現在之前。`;
-  const log = logFor(dk);
+  // 自動記的起床沒有長度，補記時不算擋在中間的紀錄；補記起床會取代它（見 startFloatAt）
+  const log = logFor(dk).filter(e => !isAutoWake(e));
   if (isWake(f) && log.length && at >= toMin(log[0].start)) {
     return `今天第一筆紀錄是 ${log[0].start}，起床時間要在這之前。`;
   }
@@ -336,6 +369,8 @@ export function lateFloatSpan(dk: string, blocks: Block[], f: Float, at: number,
 
 /** 補記浮動事項：照開始時間插進紀錄裡。end 沒有的話是還在進行。先用 lateFloatSpan 算出結束時間 */
 export function startFloatAt(dk: string, f: Float, at: number, end?: number): void {
+  if (isWake(f) && data.log[dk]) data.log[dk] = data.log[dk].filter(e => !(e.ref === f.id && isAutoWake(e)));
+  else noteWake(dk, at, f.id);
   const log = (data.log[dk] ??= []);
   const e: Entry = { ref: f.id, label: f.label, type: f.type, start: fmtTime(at), float: true };
   if (end !== undefined) e.end = fmtTime(end);
@@ -348,6 +383,7 @@ export function startFloatAt(dk: string, f: Float, at: number, end?: number): vo
 export function startFloat(dk: string, f: Float, now: Date): void {
   const m = elapsedMinutes(dk, now);
   close(dk, m, true);
+  noteWake(dk, m, f.id);
   push(dk, { ref: f.id, label: f.label, type: f.type, start: fmtTime(m), float: true });
   save();
 }

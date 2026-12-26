@@ -4,7 +4,7 @@ import {
   resizeBlock, sameTask, sleepOn, sortBlocks, STEP_MIN, touches, withClock, type Conflict, type Problem,
 } from './blocks';
 import { isKnownType } from './kinds';
-import { contentLabel, logFor, plannedEnd, replaceLog } from './log';
+import { contentLabel, isAutoWake, logFor, plannedEnd, replaceLog } from './log';
 import { applyDay, baseBlocks, blocksFor, floatsFor, pendingFor } from './schedule';
 import { currentTime, dayStartMin, elapsedMinutes, fmtTime, parseKey, todayKey, toMin } from './time';
 
@@ -62,6 +62,7 @@ export const isRunningRow = (date: string, b: DraftRow, now: Date): boolean =>
  * 把一天整理成草稿的列：每一段實際紀錄一列，沒有紀錄的計畫各一列。
  * 進行中的那一段，結束先當成預計結束（實際開始加上還剩的長度），已經超過就到下一個 5 分鐘。
  * 開始與結束在同一分鐘的紀錄（剛開始就被打斷）沒有長度，不列出，確認後也就不留。
+ * 自動記的起床（log.ts 的 isAutoWake）例外：一樣不列出，確認時另外留著（見 confirmDraft）。
  * 做過的列一律不是固定，才能拖動。
  */
 function buildRows(dk: string, plan: Block[], now: Date): DraftRow[] {
@@ -420,7 +421,14 @@ export function confirmDraft(d: Draft, now: Date): ConfirmResult {
   });
   const plan = rows.filter(b => !b.rec).map(({ rec: _, ...b }) => b);
 
-  replaceLog(d.date, entries);
+  // 自動記的起床不在草稿裡，照原樣留著；第一件事被拖到更早，起床跟著提早。草稿裡補記了起床，就照補的算
+  const first = Math.min(...entries.map(e => toMin(e.start)));
+  const woke = logFor(d.date)
+    .filter(w => isAutoWake(w) && !entries.some(e => e.ref === w.ref))
+    .map(w => (first < toMin(w.start) ? { ...w, start: fmtTime(first), end: fmtTime(first) } : { ...w }));
+  const all = [...woke, ...entries].sort((x, y) => toMin(x.start) - toMin(y.start));
+
+  replaceLog(d.date, all);
   applyDay(d.date, [...plan, ...recPlans], d.pending);
   return { merged: recMerge.merged + planMerge.merged };
 }

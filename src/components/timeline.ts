@@ -5,7 +5,7 @@ import { LIFE_TYPES, isClock, sleepOn } from '../lib/blocks';
 import { draftConflicts, isRunningRow, rowContent, type Draft } from '../lib/draft';
 import { activeTypes, habitOf, markClass, typeLabel } from '../lib/kinds';
 import { settings } from '../lib/store';
-import { contentLabel, contentOf, logFor, plannedEnd, roman, statusOf, type Status } from '../lib/log';
+import { contentLabel, contentOf, isAutoWake, logFor, plannedEnd, roman, statusOf, type Status } from '../lib/log';
 import { floatsFor, isCanceled } from '../lib/schedule';
 import { elapsedMinutes, todayKey, fmtDur, fmtTime, isDone, parseKey, toMin } from '../lib/time';
 import type { Block, BlockType, Entry } from '../types';
@@ -123,8 +123,9 @@ function entryItem(dk: string, e: Entry, plan: Block | undefined, elapsed: numbe
     end: e.end ? toMin(e.end) : Math.max(expectedEnd, elapsed),
     type: e.type,
     label: e.float ? label : contentLabel(label, contentOf(dk, e)),
-    time: e.end ? timeRange(e.start, e.end) : html`${clock(e.start)} 起`,
-    plan: plan ? html`計畫 ${timeRange(plan.start, plan.end)}` : e.float ? '浮動' : undefined,
+    // 自動記的起床沒有長度，只寫一個時間（見 log.ts 的 isAutoWake）
+    time: isAutoWake(e) ? clock(e.start) : e.end ? timeRange(e.start, e.end) : html`${clock(e.start)} 起`,
+    plan: plan ? html`計畫 ${timeRange(plan.start, plan.end)}` : isAutoWake(e) ? '照第一件事的時間' : e.float ? '浮動' : undefined,
     badge: e.float && st !== 'running' ? '' : STATUS_BADGE[st],
     current: st === 'running',
     past: st !== 'running',
