@@ -31,5 +31,14 @@ export const CALENDAR = icon('icon-line', svg`<path d="M2.5 4h11v9.5h-11zM2.5 7h
 /** 關閉：叉叉 */
 export const CLOSE = icon('icon-line', svg`<path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/>`);
 
+/** 勾選框：方框，按下（aria-pressed）時裡面的勾才畫出來，見 .btn-toggle */
+export const CHECKBOX = icon('icon-line icon-checkbox', svg`<path d="M2.5 2.5h11v11h-11z"/><path class="check-tick" d="M5 8.25l2 2 4-4.5"/>`);
+
+/** 刪除：垃圾桶 */
+export const TRASH = icon('icon-line', svg`<path d="M2.5 4.5h11M6 4.5V2.5h4v2M4 4.5l.75 9h6.5l.75-9"/>`);
+
+/** 暫待：收進匣子，往下的箭頭落進盒子 */
+export const PARK = icon('icon-line', svg`<path d="M8 2v6.5M5.25 5.75L8 8.5l2.75-2.75M2.5 9.5v4h11v-4"/>`);
+
 /** 新增：十字 */
 export const PLUS_ICON = icon('icon-line', svg`<path d="M8 2.5v11M2.5 8h11"/>`);

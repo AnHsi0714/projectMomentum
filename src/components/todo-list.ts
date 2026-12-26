@@ -1,5 +1,5 @@
 import { html, type TemplateResult } from 'lit-html';
-import { PLUS_ICON } from './icons';
+import { PLUS_ICON, TRASH } from './icons';
 import { live } from 'lit-html/directives/live.js';
 import { repeat } from 'lit-html/directives/repeat.js';
 import { activeTypes, markClass, typeLabel } from '../lib/kinds';
@@ -37,7 +37,7 @@ export function todoList(dk: string): TemplateResult {
             </label>
             <span class="todo-actions">
               ${t.done ? '' : html`<button type="button" class="btn-link" data-todo-move=${t.id}>移到隔天<span class="sr-only">：${t.text}</span></button>`}
-              <button type="button" class="btn-link is-danger" data-todo-del=${t.id}>刪除<span class="sr-only">：${t.text}</span></button>
+              <button type="button" class="btn icon-btn icon-quiet is-danger" data-todo-del=${t.id} title="刪除"><span class="sr-only">刪除：${t.text}</span>${TRASH}</button>
             </span>
           </li>`)}
         </ul>`

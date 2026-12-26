@@ -1,6 +1,7 @@
 import { html, nothing, type TemplateResult } from 'lit-html';
 import { fmtDur, toMin } from '../lib/time';
 import type { Block } from '../types';
+import { TRASH } from './icons';
 import { timeRange } from './time-range';
 
 // 暫待區：在調整時間表裡按「暫待」拿出時間表、今天還沒決定要不要做的任務。
@@ -19,7 +20,7 @@ export function pendingList(items: Block[], editable: boolean): TemplateResult |
           ${editable
             ? html`<span class="pending-tools">
                 <button type="button" class="btn" data-act="restore" data-k=${k}>排回時間表<span class="sr-only">：${name}</span></button>
-                <button type="button" class="btn-link is-danger" data-act="drop" data-k=${k}>刪除<span class="sr-only">：${name}</span></button>
+                <button type="button" class="btn icon-btn icon-quiet is-danger" data-act="drop" data-k=${k} aria-label="刪除：${name}" title="刪除">${TRASH}</button>
               </span>`
             : ''}
         </li>`;

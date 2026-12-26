@@ -9,6 +9,7 @@ import { colorName, markClass, typeLabel } from '../lib/kinds';
 import { dayEndMin, dayStartMin, fmtTime, currentTime, dkey, isNextDay, logicalDay } from '../lib/time';
 import { timeStrip, type StripSeg } from '../components/time-strip';
 import { PLUS, viewHead } from '../components/view-head';
+import { TRASH } from '../components/icons';
 import { PRESET_NAME_MAX, presetSummary } from '../lib/presets';
 import { isAdjusted } from '../lib/schedule';
 import {
@@ -149,7 +150,7 @@ function actRow(r: ActRow, i: number, d: TemplateDraft, overlaps: RowProblem[], 
         : ''}
       <p class="act-error" id=${errId}>${problems.map(p => html`<span>${p.message}</span>`)}</p>
       <div class="actions">
-        <button type="button" class="btn-link is-danger" data-set-act="delete" data-i=${i}>刪除<span class="sr-only">時段 ${i + 1}${r.label ? `「${r.label}」` : ''}</span></button>
+        <button type="button" class="btn icon-btn icon-quiet is-danger" data-set-act="delete" data-i=${i} title="刪除"><span class="sr-only">刪除時段 ${i + 1}${r.label ? `「${r.label}」` : ''}</span>${TRASH}</button>
       </div>
     </fieldset>
   </li>`;
@@ -170,7 +171,7 @@ function stageRow(s: Stage, k: number, n: number, labels: string[]): TemplateRes
     <label class="field-label" for="st-${s.id}-order">順序<select id="st-${s.id}-order" data-stage-order=${k} .value=${live(String(k))}>
       ${Array.from({ length: n }, (_, j) => html`<option value=${j} ?selected=${j === k}>${j + 1}</option>`)}
     </select></label>
-    <button type="button" class="btn-link is-danger" data-stage-act="delete" data-k=${k}>刪除<span class="sr-only">階段「${s.label}」</span></button>
+    <button type="button" class="btn icon-btn icon-quiet is-danger" data-stage-act="delete" data-k=${k} title="刪除"><span class="sr-only">刪除階段「${s.label}」</span>${TRASH}</button>
     <p class="hint stage-users">${usedBy(labels)}</p>
   </li>`;
 }
@@ -187,7 +188,7 @@ function questionRow(q: ReviewQuestion, k: number, n: number): TemplateResult {
     <label class="field-label" for="qu-${q.id}-order">順序<select id="qu-${q.id}-order" data-ques-order=${k} .value=${live(String(k))}>
       ${Array.from({ length: n }, (_, j) => html`<option value=${j} ?selected=${j === k}>${j + 1}</option>`)}
     </select></label>
-    <button type="button" class="btn-link is-danger" data-ques-act="delete" data-k=${k}>刪除<span class="sr-only">第 ${k + 1} 題「${q.text}」</span></button>
+    <button type="button" class="btn icon-btn icon-quiet is-danger" data-ques-act="delete" data-k=${k} title="刪除"><span class="sr-only">刪除第 ${k + 1} 題「${q.text}」</span>${TRASH}</button>
   </li>`;
 }
 
@@ -230,7 +231,7 @@ function typeRow(t: TypeDef, k: number, habits: Habit[], users: string[], colors
       <option value="" ?selected=${!t.habit}>不算習慣</option>
       ${habits.map(h => html`<option value=${h.id} ?selected=${h.id === t.habit}>${h.name}</option>`)}
     </select></label>
-    <button type="button" class="btn-link is-danger" data-type-act="delete" data-k=${k}>刪除<span class="sr-only">類型「${t.label}」</span></button>
+    <button type="button" class="btn icon-btn icon-quiet is-danger" data-type-act="delete" data-k=${k} title="刪除"><span class="sr-only">刪除類型「${t.label}」</span>${TRASH}</button>
     ${swatches(t, k, colors)}
     <p class="hint type-sample">樣本：<span class="mark ${markClass(t.id, [t])}">${t.label}</span>・${usedBy(users, '類型')}</p>
   </li>`;
@@ -249,7 +250,7 @@ function habitRow(h: Habit, k: number, n: number, users: string[]): TemplateResu
     <label class="field-label" for="hb-${h.id}-order">順序<select id="hb-${h.id}-order" data-habit-order=${k} .value=${live(String(k))}>
       ${Array.from({ length: n }, (_, j) => html`<option value=${j} ?selected=${j === k}>${j + 1}</option>`)}
     </select></label>
-    <button type="button" class="btn-link is-danger" data-habit-act="delete" data-k=${k}>刪除<span class="sr-only">習慣「${h.name}」</span></button>
+    <button type="button" class="btn icon-btn icon-quiet is-danger" data-habit-act="delete" data-k=${k} title="刪除"><span class="sr-only">刪除習慣「${h.name}」</span>${TRASH}</button>
     <p class="hint stage-users">${users.length ? `算這個習慣的類型：${users.join('、')}` : '還沒有類型算這個習慣，在「類型」選'}</p>
   </li>`;
 }
@@ -261,7 +262,7 @@ function presetRow(p: Preset, k: number, dayName: string, dirty: boolean): Templ
       maxlength=${PRESET_NAME_MAX} autocomplete="off" .value=${live(p.name)} aria-describedby="ps-${p.id}-sum"></label>
     <button type="button" class="btn" data-preset-act="edit" data-k=${k}>編輯時段<span class="sr-only">：「${p.name}」</span></button>
     <button type="button" class="btn" data-preset-act="load" data-k=${k}>載入到${dayName}<span class="sr-only">：「${p.name}」</span></button>
-    <button type="button" class="btn-link is-danger" data-preset-act="delete" data-k=${k}>刪除<span class="sr-only">特殊日範本「${p.name}」</span></button>
+    <button type="button" class="btn icon-btn icon-quiet is-danger" data-preset-act="delete" data-k=${k} title="刪除"><span class="sr-only">刪除特殊日範本「${p.name}」</span>${TRASH}</button>
     <p class="hint stage-users" id="ps-${p.id}-sum">${dirty ? '時段有未儲存的修改。' : presetSummary(p)}</p>
   </li>`;
 }

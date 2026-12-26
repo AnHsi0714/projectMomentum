@@ -83,7 +83,7 @@
 //   次要 btn：沒有底色，1px 灰色細框、墨色字。一般的動作都用它。
 //   文字 btn-text：青色底線連結，和內文的連結一樣。偶爾才用的，或「取消」「上一步」這類退回去的動作。
 // 亮青色只代表「現在」「今天」與連結，不做成實心按鈕。方角，沒有陰影。
-// 清單每一列的小動作（移到隔天、刪除）用更小的 btn-link，刪除再加 is-danger 換成錯誤色。
+// 清單每一列的小動作（移到隔天）用更小的 btn-link；刪除一律是垃圾桶圖示（icon-quiet is-danger）。
 // 選中的開關（aria-pressed，例如「有做」「固定」、設定頁的星期）和選中的日期一樣是墨色實心，表示狀態。
 // 邊框一律佔 1px（文字按鈕是透明的），三種按鈕高度一致
 .btn {
@@ -112,10 +112,58 @@
     cursor: not-allowed;
   }
 
-  &[aria-pressed='true'] {
+  // 選中（例如設定頁的星期）：墨色實心。懸停時照樣是墨色底，字才不會白字配淺底看不見
+  &[aria-pressed='true'],
+  &[aria-pressed='true']:hover:not(:disabled) {
     border-color: var(--ink);
     background: var(--ink);
     color: var(--on-ink);
+  }
+}
+
+// 開關（例如調整時間表的「有做」「固定」）：長得像勾選框，不是實心按鈕，和主要按鈕分得出來。
+// 前面一個方框，按下時方框裡打勾、框線變成墨色、底色換成淺灰；文字一直是墨色，懸停也看得清楚
+.btn-toggle {
+  gap: 0.375rem;
+  padding-inline: 0.75rem;
+
+  .check-tick {
+    opacity: 0;
+  }
+
+  &[aria-pressed='true'],
+  &[aria-pressed='true']:hover:not(:disabled) {
+    border-color: var(--text);
+    background: var(--surface-2);
+    color: var(--text);
+
+    .check-tick {
+      opacity: 1;
+    }
+  }
+
+  &[aria-pressed='true']:hover:not(:disabled) {
+    background: var(--line);
+  }
+}
+
+// 只有圖示、沒有框的小動作（例如每一列的暫待、刪除、導覽的關閉）：懸停才出現淺底。
+// 刪除與關閉加 is-danger：懸停或鍵盤移到上面時圖示變成錯誤色、稍微放大，不加底色
+.icon-quiet {
+  border-color: transparent;
+
+  &:hover:not(:disabled) {
+    border-color: transparent;
+  }
+
+  &.is-danger:hover:not(:disabled),
+  &.is-danger:focus-visible {
+    background: transparent;
+    color: var(--danger);
+
+    .icon {
+      transform: scale(1.2);
+    }
   }
 }
 
@@ -217,16 +265,6 @@
 
   &:hover {
     color: var(--accent-hover);
-  }
-
-  // 刪除：錯誤色，和其他小動作分得出來；文字本來就寫著刪除，不只靠顏色
-  &.is-danger {
-    color: var(--danger);
-
-    &:hover {
-      color: var(--danger);
-      text-decoration-thickness: 2px;
-    }
   }
 }
 
@@ -979,11 +1017,9 @@
   gap: 0.25rem;
 }
 
-.edit-del,
-.edit-park,
-.edit-lock,
-.edit-done {
-  padding-inline: 0.75rem;
+// 調整時間表底部的「還原原定時間表」推到最右邊，和確認、取消隔開，不會順手按到
+.adjust-reset {
+  margin-left: auto;
 }
 
 // 有問題的欄位：邊框加粗、換成錯誤色，原因寫在欄位下面，不只靠顏色
@@ -1961,8 +1997,8 @@ select {
     transition: width 0.6s ease;
   }
 
-  // 導覽的關閉：叉叉變紅、放大的過渡
-  .tour-close .icon {
+  // 只有圖示的小動作：刪除、關閉的圖示變紅、放大的過渡
+  .icon-quiet .icon {
     transition: transform 0.14s ease-out;
   }
 
@@ -2587,23 +2623,11 @@ select {
 }
 
 // 關閉：卡片右上角的叉叉，每一步都在。沒有框，懸停才出現淺底；在程式順序裡排在最後，Tab 先到下一步、上一步
+// 叉叉的樣式見 .icon-quiet.is-danger
 .tour-close {
   position: absolute;
   top: 0.25rem;
   right: 0.25rem;
-  border-color: transparent;
-
-  // 懸停或鍵盤移到上面：叉叉變成錯誤色、稍微放大，看得出按下去就關掉。不加底色，只動叉叉本身
-  &:hover:not(:disabled),
-  &:focus-visible {
-    border-color: transparent;
-    background: transparent;
-    color: var(--danger);
-
-    .icon {
-      transform: scale(1.25);
-    }
-  }
 }
 
 .tour-count {

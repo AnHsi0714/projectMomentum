@@ -98,7 +98,7 @@ export const adjustBar = () => html`<div class="adjust-bar" role="group" aria-la
     <p class="form-msg is-error" id="adjust-error" role="alert"></p>
     <div class="actions">
       <button type="button" class="btn btn-primary" data-act="confirm">確認</button>
-      <button type="button" class="btn btn-text" data-act="cancel">取消</button>
-      <button type="button" class="btn btn-text" data-act="reset">還原原定時間表</button>
+      <button type="button" class="btn" data-act="cancel">取消</button>
+      <button type="button" class="btn adjust-reset" data-act="reset">還原原定時間表</button>
     </div>
   </div>`;

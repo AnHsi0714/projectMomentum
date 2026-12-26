@@ -10,6 +10,7 @@ import { floatsFor, isCanceled } from '../lib/schedule';
 import { elapsedMinutes, todayKey, fmtDur, fmtTime, isDone, parseKey, toMin } from '../lib/time';
 import type { Block, BlockType, Entry } from '../types';
 import { checkMark } from './check';
+import { CHECKBOX, PARK, TRASH } from './icons';
 import { clock, timeRange } from './time-range';
 
 // 時間表：平常是唯讀的清單，左邊實際的時間、右邊計畫的時間；調整中（有草稿）每一列換成可編輯的欄位。
@@ -70,11 +71,11 @@ function editRow(d: Draft, i: number, now: Date, clash: boolean): TemplateResult
     </select></span>
     <span class="edit-tools">
       ${canDone
-        ? html`<button type="button" class="btn edit-done" data-act="done" data-i=${i} aria-pressed=${b.rec ? 'true' : 'false'}>有做<span class="sr-only">：${name}</span></button>`
+        ? html`<button type="button" class="btn btn-toggle edit-done" data-act="done" data-i=${i} aria-pressed=${b.rec ? 'true' : 'false'}>${CHECKBOX}有做<span class="sr-only">：${name}</span></button>`
         : ''}
-      ${b.rec ? '' : html`<button type="button" class="btn edit-lock" data-act="lock" data-i=${i} aria-pressed=${locked ? 'true' : 'false'}>固定<span class="sr-only">：${name}</span></button>`}
-      ${locked || b.rec ? '' : html`<button type="button" class="btn-link edit-park" data-act="park" data-i=${i}>暫待<span class="sr-only">：${name}</span></button>`}
-      <button type="button" class="btn-link is-danger edit-del" data-act="delete" data-i=${i}>刪除<span class="sr-only">：${name}</span></button>
+      ${b.rec ? '' : html`<button type="button" class="btn btn-toggle edit-lock" data-act="lock" data-i=${i} aria-pressed=${locked ? 'true' : 'false'}>${CHECKBOX}固定<span class="sr-only">：${name}</span></button>`}
+      ${locked || b.rec ? '' : html`<button type="button" class="btn icon-btn icon-quiet edit-park" data-act="park" data-i=${i} aria-label="暫待：${name}" title="移到暫待區">${PARK}</button>`}
+      <button type="button" class="btn icon-btn icon-quiet is-danger edit-del" data-act="delete" data-i=${i} aria-label="刪除：${name}" title="刪除">${TRASH}</button>
     </span>
     <p class="row-error" id="r${i}-err">${mine.map(p => p.message).join('')}</p>
   </li>`;

@@ -68,7 +68,7 @@ function show(): void {
           <button type="button" class="btn btn-primary" data-tour-go="next">${last ? '完成' : '下一步'}</button>
           <button type="button" class="btn" data-tour-go="prev" ?hidden=${index === 0}>上一步</button>
         </div>
-        <button type="button" class="btn icon-btn tour-close" data-tour-go="close" aria-label="關閉導覽" title="關閉">${CLOSE}</button>
+        <button type="button" class="btn icon-btn icon-quiet is-danger tour-close" data-tour-go="close" aria-label="關閉導覽" title="關閉">${CLOSE}</button>
       </div>`,
     dialog,
   );
