@@ -126,6 +126,9 @@ export function initSettingsPage(main: HTMLElement, { render, setMessage, focusS
       const key = foldBtn.dataset.fold as FoldKey;
       state.setOpen[key] = !state.setOpen[key];
       render();
+      // 從貼在頂端的標題收起時，內容一收，這一節可能已經在視窗上面：捲回這一節的標題，接著往下看
+      const sec = foldBtn.closest('.fold');
+      if (!state.setOpen[key] && sec && sec.getBoundingClientRect().top < 0) sec.scrollIntoView({ block: 'start' });
       return;
     }
     const seg = t.closest<HTMLElement>('.set-strip [data-seg]');

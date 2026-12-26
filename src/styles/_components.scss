@@ -66,6 +66,20 @@
   font-size: 0.9375rem;
 }
 
+// 展開的節：標題貼在視窗頂端，捲到這一節的哪裡都按得到收起，不用捲回最上面。
+// 高度固定（上下留白、按鈕高度與粗線），下面要貼頂的東西（每週範本的星期與時間條）從 --fold-head-h 往下排
+.fold {
+  --fold-head-h: calc(3.75rem + 2px);
+}
+
+.fold.is-open > .fold-head {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  padding-top: 0.5rem;
+  background: var(--bg);
+}
+
 .fold-body {
   margin-top: 0.75rem;
 }
@@ -2544,10 +2558,10 @@ select {
   }
 }
 
-// 星期與時間條：往下改清單時貼在視窗頂端（只在活動那一節裡），底色與頁面相同才不會透出下面的內容
+// 星期與時間條：往下改清單時貼在這一節的標題下面（只在活動那一節裡），底色與頁面相同才不會透出下面的內容
 .set-sticky {
   position: sticky;
-  top: 0;
+  top: var(--fold-head-h);
   z-index: 3;
   margin-top: 0.75rem;
   padding-block: 0.5rem;
@@ -2586,7 +2600,7 @@ select {
 
 // 用 Tab 移到清單裡的欄位時，捲動會讓出貼在頂端的時間條的高度，欄位才不會被蓋住
 .act-list :is(input, select, button) {
-  scroll-margin-top: 14rem;
+  scroll-margin-top: 18rem;
   scroll-margin-bottom: 10rem;
 }
 
@@ -2606,6 +2620,7 @@ select {
 // 中間才有空間操作，焦點移到的欄位也不會被蓋住
 @media (max-height: 40rem) {
   .set-sticky,
+  .fold.is-open > .fold-head,
   .set-page .set-bar {
     position: static;
   }
