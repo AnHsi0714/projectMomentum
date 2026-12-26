@@ -2,7 +2,7 @@ import { html, nothing, type TemplateResult } from 'lit-html';
 import { isClock, sleepOn, sleepTimeOn } from '../lib/blocks';
 import { markClass } from '../lib/kinds';
 import {
-  currentContent, cutTasks, entriesOf, entryName, floatsLeft, lateFloats, logFor, nextContent, nextTask, plannedEnd, previousTask, remainingOf, running,
+  currentContent, cutTasks, entriesOf, entryName, fixedAt, floatsLeft, lateFloats, logFor, nextContent, nextTask, plannedEnd, previousTask, remainingOf, running,
 } from '../lib/log';
 import { isCanceled } from '../lib/schedule';
 import { state } from '../state';
@@ -206,7 +206,7 @@ export function hero(now: Date, dk: string, blocks: Block[], floats: Float[], ad
   const m = nowMin(now);
   const r = running(dk);
   const next = nextTask(dk, blocks, now);
-  const fixed = blocks.find(b => isClock(b) && toMin(b.start) <= m && m < toMin(b.end));
+  const fixed = fixedAt(blocks, m);
   const upcoming = blocks.find(b => toMin(b.start) > m && !isClock(b)) ?? next;
   let body: TemplateResult;
   /** 休息時可以補記的任務：列出開始、繼續按鈕的那些 */

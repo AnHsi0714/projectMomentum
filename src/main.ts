@@ -8,7 +8,7 @@ import {
   setField, sortDraft, startDraft, toggleDone, toggleLock, type Draft, type Result,
 } from './lib/draft';
 import {
-  currentContent, endRunning, entryName, keepRunning, lateFloatSpan, lateStartProblem, logFor, nextContent, pauseRunning, remainingOf, restoreDay, running,
+  currentContent, endRunning, entryName, fixedAt, keepRunning, lateFloatSpan, lateStartProblem, logFor, nextContent, pauseRunning, remainingOf, restoreDay, running,
   snapshotDay, startFloat, startFloatAt, startTask, startTaskAt,
 } from './lib/log';
 import { isKnownType, syncMarkStyles } from './lib/kinds';
@@ -242,6 +242,15 @@ function handleRun(act: string, ref: string | undefined, at: number | undefined,
   let what = '';
   // 過了就寢時間不能再開始任何事（畫面上的按鈕也已經拿掉），以防停在舊畫面上按到
   if (['start', 'again', 'float', 'switch', 'late'].includes(act) && elapsedMinutes(dk, now) >= sleepOn(dk)) return;
+  // 固定時段照時鐘走，進行中不能開始或繼續任務。畫面每 20 秒才重畫，固定時段剛開始時舊的按鈕可能還在；
+  // 不擋的話，任務會從固定時段開始的那一刻記起，一路疊在固定時段上，不會自動結束
+  const fixed = ['start', 'again', 'switch'].includes(act) ? fixedAt(blocks, elapsedMinutes(dk, now)) : undefined;
+  if (fixed) {
+    render();
+    setMessage('hero-msg', `現在是固定時段「${fixed.label}」，到 ${fixed.end} 結束，結束後再開始任務。`, true);
+    focusStill(main.querySelector<HTMLElement>('#now-card button') ?? $('#view-title'));
+    return;
+  }
   let message = '';
   if (act === 'late') {
     // 忘了按開始時補記：時間不對就留在欄位上顯示原因，不重畫。選項的值是 t:任務 id 或 f:浮動事項 id

@@ -57,6 +57,10 @@ export function refStatus(dk: string, ref: string, now: Date): Status {
   return last.cut ? 'cut' : 'done';
 }
 
+/** 分鐘數 m 正在進行的固定時段，沒有是 undefined。這段時間照時鐘走，不能開始或繼續任務 */
+export const fixedAt = (blocks: Block[], m: number): Block | undefined =>
+  blocks.find(b => isClock(b) && toMin(b.start) <= m && m < toMin(b.end));
+
 /** 已經做了幾分鐘（只算結束了的紀錄） */
 export const spentOn = (dk: string, ref: string): number =>
   entriesOf(dk, ref).reduce((sum, e) => sum + (e.end ? toMin(e.end) - toMin(e.start) : 0), 0);
@@ -313,7 +317,7 @@ export function startTask(dk: string, b: Block, now: Date, part = false): void {
 /**
  * 忘了按開始時補記：從 at（分鐘數）開始記，現在還在進行。回傳不能補記的原因，可以的話是 null。
  *   要在現在之前，也要在前一段紀錄結束之後，不能和做過的重疊。
- *   中間有固定時段開始的不行：那段時間照時鐘是固定時段，要在調整時間表裡補記。
+ *   落在固定時段裡，或中間有固定時段開始的不行：那段時間照時鐘是固定時段，要在調整時間表裡補記。
  */
 export function lateStartProblem(dk: string, blocks: Block[], at: number, now: Date): string | null {
   const m = elapsedMinutes(dk, now);
@@ -321,6 +325,8 @@ export function lateStartProblem(dk: string, blocks: Block[], at: number, now: D
   if (running(dk)) return '現在已經有正在進行的紀錄，先按結束再補記。';
   const lastEnd = Math.max(0, ...logFor(dk).map(e => toMin(e.end ?? e.start)));
   if (at < lastEnd) return `前一段紀錄到 ${fmtTime(lastEnd)} 才結束，補記的開始時間要在這之後。更早的請在調整時間表裡改。`;
+  const during = fixedAt(blocks, at);
+  if (during) return `${fmtTime(at)} 是固定時段「${during.label}」，任務要在 ${during.end} 它結束後才能開始。`;
   const fixed = blocks.find(b => isClock(b) && toMin(b.start) > at && toMin(b.start) <= m);
   if (fixed) return `${fmtTime(at)} 到現在之間有固定時段「${fixed.label}」，請在調整時間表裡補記。`;
   return null;

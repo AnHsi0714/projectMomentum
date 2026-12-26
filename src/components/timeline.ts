@@ -200,10 +200,11 @@ function viewItems(dk: string, blocks: Block[], now: Date): ViewItem[] {
  * 任務之間的空白，一律寫「休息」：自由時間、彈性時間。和其他列一樣跟著時間走：
  * 過了的底色下沉，現在落在這段休息裡就框起來並標「現在」，看得出時間有在走。
  * elapsed 是這一天已經過了幾分鐘，過去的日子整天都過了，還沒到的日子都還沒開始。
+ * busy 是已經有一列標了現在（例如做滿了還在繼續的任務，那一列一直延伸到現在）：休息就不再標現在，免得同時有兩個「現在」。
  */
-function blankRow(s: number, e: number, elapsed: number): TemplateResult {
+function blankRow(s: number, e: number, elapsed: number, busy = false): TemplateResult {
   const past = e <= elapsed;
-  const current = s <= elapsed && elapsed < e;
+  const current = !busy && s <= elapsed && elapsed < e;
   return html`<li class="slot slot-blank ${past ? 'is-past' : ''} ${current ? 'is-current' : ''}" aria-current=${current ? 'time' : nothing}>
     <span class="slot-time">${timeRange(fmtTime(s), fmtTime(e))}</span>
     <span class="slot-label">休息<span class="blank-dur">${fmtDur(e - s)}</span>${past ? html`<span class="sr-only">（已過）</span>` : ''}</span>
@@ -217,12 +218,13 @@ function withBlanks<T extends { start: number; end: number }>(
   elapsed: number,
   sleep: number,
   render: (r: T, i: number) => TemplateResult,
+  busy = false,
 ): TemplateResult[] {
   let end = 0;
   return rows.flatMap((r, i) => {
     end = Math.max(end, r.end);
     const next = i + 1 < rows.length ? rows[i + 1].start : sleep;
-    return next > end ? [render(r, i), blankRow(end, next, elapsed)] : [render(r, i)];
+    return next > end ? [render(r, i), blankRow(end, next, elapsed, busy)] : [render(r, i)];
   });
 }
 
@@ -238,7 +240,8 @@ export function timeline(dk: string, blocks: Block[], now: Date, draft: Draft | 
     const rows = draft.blocks.map(b => ({ start: toMin(b.start), end: toMin(b.end) }));
     items = withBlanks(rows, elapsed, sleepOn(dk), (_, i) => editRow(draft, i, now, clash.has(i)));
   } else {
-    items = withBlanks(viewItems(dk, blocks, now), elapsed, sleepOn(dk), viewRow);
+    const rows = viewItems(dk, blocks, now);
+    items = withBlanks(rows, elapsed, sleepOn(dk), viewRow, rows.some(r => r.current));
   }
   return html`<ol class="timeline" id="timeline" role="list">${items.length ? items : html`<li class="slot-empty">這一天沒有安排。</li>`}</ol>`;
 }
