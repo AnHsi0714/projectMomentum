@@ -29,7 +29,7 @@ export const MARK_CONTRAST = {
  * 預設的類型。所有類型都能刪除；刪掉之後，程式裡依 id 判斷的功能就用不到，例如：
  *   wake 起床：判斷起床是否達標、「本週」頁的起床時間。
  *   prep、meal、rest：生活類型，不能插入成任務（見 lib/blocks.ts 的 LIFE_TYPES）。
- *   exercise 運動：恢復模式取消的是這個類型。
+ *   exercise 運動：舊版的恢復模式只取消這個類型，讀舊紀錄時用到（見 lib/store.ts）。
  * 實際的在設定檔（settings.json 的 types），在「設定」頁修改。
  * habit 是對應的習慣 id（見 config/habits.ts 的 DEFAULT_HABITS）。順序就是類型選單的順序
  */

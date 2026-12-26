@@ -189,16 +189,26 @@ function merge(src: StoredData) {
   }
   data.confirmed = confirmed;
 
+  // 恢復模式：新版是取消的時段 id。舊版是勾選當下過了幾分鐘，當時只取消運動，
+  // 所以換成那天結束時間晚於它的運動時段；更舊的 modes 選過恢復的，整天的運動都算取消（從 0 分鐘算起）
   const recover: AppData['recover'] = {};
+  const legacyRecover = (day: string, since: number): string[] =>
+    (data.schedules[day] ?? blocksOf(settings.template[parseKey(day).getDay()]))
+      .filter(b => b.type === 'exercise' && toMin(b.end) > since)
+      .map(b => b.id);
   if (isRecord(data.recover)) {
-    for (const [day, since] of Object.entries(data.recover)) {
-      if (typeof since === 'number' && since >= 0 && since <= 2 * 24 * 60) recover[day] = since;
+    for (const [day, raw] of Object.entries(data.recover as Record<string, unknown>)) {
+      const ids = Array.isArray(raw)
+        ? raw.filter((id): id is string => typeof id === 'string')
+        : typeof raw === 'number' && raw >= 0 && raw <= 2 * 24 * 60 ? legacyRecover(day, raw) : [];
+      if (ids.length) recover[day] = [...new Set(ids)];
     }
   }
-  // 舊版選過恢復模式的日子：當時整天的運動都算取消，所以從 0 分鐘算起
   if (isRecord(modes)) {
     for (const [day, mode] of Object.entries(modes)) {
-      if (mode === 'recover' && recover[day] === undefined) recover[day] = 0;
+      if (mode !== 'recover' || recover[day]) continue;
+      const ids = legacyRecover(day, 0);
+      if (ids.length) recover[day] = ids;
     }
   }
   data.recover = recover;

@@ -15,10 +15,12 @@ export const state: {
   /** 正在調整的那一天的草稿。有草稿就是調整模式，按更新或保存才存檔，不寫進資料檔 */
   draft: Draft | null;
   /**
-   * 剛切換過恢復模式的日期。恢復模式平常只在還有運動時顯示，
-   * 但剛關掉時要留著，開關才不會在操作當下消失、焦點跟著不見；重新整理後才收起來
+   * 恢復模式剛勾過或取消勾選的時段：哪一天、哪些時段 id。恢復模式平常只列還沒結束的時段，
+   * 剛改回不取消的要留著，勾選框才不會在操作當下消失、焦點跟著不見；重新整理後才收起來
    */
-  recoverTouched: string | null;
+  recoverTouched: { dk: string; ids: string[] } | null;
+  /** 按了「啟用恢復模式」、展開時段清單的日期。有取消的時段時不管這個，一直展開 */
+  recoverOpen: string | null;
   /**
    * 「現在」區塊剛才那個操作的復原資料：哪一天、操作前的紀錄、按鈕上寫的操作（例如「結束「英文」」）。
    * 只保留最近一個；換頁、換日期、開始調整時間表就清掉，免得蓋掉之後的變動
@@ -44,6 +46,7 @@ export const state: {
   followToday: true,
   draft: null,
   recoverTouched: null,
+  recoverOpen: null,
   undo: null,
   calOpen: false,
   calMonth: null,

@@ -13,7 +13,7 @@ import {
 } from './lib/log';
 import { isKnownType, syncMarkStyles } from './lib/kinds';
 import { reducedMotion, shake } from './lib/motion';
-import { blocksFor, floatsFor, setRecover, templateFor } from './lib/schedule';
+import { blocksFor, floatsFor, setCanceled, templateFor } from './lib/schedule';
 import { addPreset, presetActsFromDay, presetNameProblem } from './lib/presets';
 import { addSavedPreset } from './lib/settings-draft';
 import { data, exportJson, importJson, load, save, saveSettings, settings, setStatusListener, type SaveStatus } from './lib/store';
@@ -550,7 +550,11 @@ main.addEventListener('click', e => {
   // 調整時間表的時間條：點一下（拖動過的 click 已在 strip-drag.ts 擋掉）跳到下方那一列
   const stripRow = t.closest<HTMLElement>('[data-row]');
 
-  if (stripRow && state.draft && currentRoute() === 'today') {
+  if (t.closest('[data-recover-toggle]')) {
+    const dk = dkey(state.selDate);
+    state.recoverOpen = state.recoverOpen === dk ? null : dk;
+    render();
+  } else if (stripRow && state.draft && currentRoute() === 'today') {
     gotoRow(Number(stripRow.dataset.row));
   } else if (tour) {
     startTour(tour.dataset.tour as TourId, tour);
@@ -636,9 +640,14 @@ function calKey(e: KeyboardEvent, t: HTMLElement): boolean {
 
 main.addEventListener('change', async e => {
   const t = e.target as HTMLInputElement;
-  if (t.id === 'recover') {
-    state.recoverTouched = dkey(state.selDate);
-    setRecover(state.recoverTouched, t.checked, currentTime());
+  if (t.dataset.recover !== undefined) {
+    const dk = dkey(state.selDate);
+    const id = t.dataset.recover;
+    if (state.recoverTouched?.dk !== dk) state.recoverTouched = { dk, ids: [] };
+    if (!state.recoverTouched.ids.includes(id)) state.recoverTouched.ids.push(id);
+    // 最後一個取消改回來時清單照樣展開，勾選框才不會消失
+    state.recoverOpen = dk;
+    setCanceled(dk, id, t.checked);
     render();
   } else if (t.id === 'file-import' && t.files?.[0]) {
     if (!confirm('匯入會覆蓋目前所有紀錄，確定要繼續嗎？')) {

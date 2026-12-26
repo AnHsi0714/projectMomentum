@@ -1,7 +1,7 @@
 import type { Activity, Block, BlockType, Float } from '../types';
 import { blocksOf, floatsOf, sortBlocks, wakeOf } from './blocks';
 import { data, save, settings } from './store';
-import { elapsedMinutes, parseKey, toMin } from './time';
+import { parseKey } from './time';
 
 /** 星期 day 在每週範本裡的活動 */
 export const templateFor = (day: number): Activity[] => settings.template[day] ?? [];
@@ -39,18 +39,15 @@ export const blocksOfType = (blocks: Block[], ...types: BlockType[]): Block[] =>
 /** 原定的起床時間：範本裡起床的開始時間，浮動的就是目標時間 */
 export const plannedWake = (day: number): string | null => wakeFor(day)?.start ?? null;
 
-// 恢復模式
+// 恢復模式：狀況不好時，自己挑當天要取消哪些時段（任務與固定時段都可以），不綁定類型
 
-export const isRecovering = (dateKey: string): boolean => data.recover[dateKey] !== undefined;
+/** 恢復模式下，這個時段是否取消 */
+export const isCanceled = (dateKey: string, b: Pick<Block, 'id'>): boolean => data.recover[dateKey]?.includes(b.id) ?? false;
 
-/** 恢復模式下，這個時段是否取消：只有運動時段，而且勾選當下還沒結束的才算 */
-export function isCanceled(dateKey: string, b: Pick<Block, 'type' | 'end'>): boolean {
-  const since = data.recover[dateKey];
-  return since !== undefined && b.type === 'exercise' && toMin(b.end) > since;
-}
-
-export function setRecover(dateKey: string, on: boolean, now: Date): void {
-  if (on) data.recover[dateKey] = elapsedMinutes(dateKey, now);
+export function setCanceled(dateKey: string, id: string, on: boolean): void {
+  const ids = (data.recover[dateKey] ?? []).filter(x => x !== id);
+  if (on) ids.push(id);
+  if (ids.length) data.recover[dateKey] = ids;
   else delete data.recover[dateKey];
   save();
 }

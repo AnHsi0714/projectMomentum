@@ -197,10 +197,10 @@ export interface AppData {
   /** 舊版按過「保存當天時間表」、已經定稿的日期。定稿後這一天的時間表不能再調整 */
   confirmed: Record<string, true>;
   /**
-   * 勾了恢復模式的日期。值是勾選當下這一天已經過了幾分鐘（0 到 1440），
-   * 結束時間晚於這個值的運動時段才算取消，勾選前就已完成的不受影響。
+   * 恢復模式取消的時段：日期對應取消的時段 id（Block 的 id）。在「今天」頁的恢復模式逐一勾選，
+   * 取消的不算沒做，也不會列成下一個任務。舊版存的是勾選當下過了幾分鐘，讀進來時換成那時還沒結束的運動
    */
-  recover: Record<string, number>;
+  recover: Record<string, string[]>;
   notes: Record<string, string>;
   /** reviews[該週週一日期][問題 id] = 回答。舊版用問題序號（0 起），讀進來時換成預設問題的 id（見 store.ts） */
   reviews: Record<string, Record<string, string>>;

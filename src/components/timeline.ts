@@ -143,19 +143,20 @@ function planItem(dk: string, b: Block, now: Date, today: boolean, elapsed: numb
   const task = !isClock(b);
   const st = task ? statusOf(dk, b, now) : null;
   const current = !task && today && start <= elapsed && elapsed < end;
-  const clockDone = !task && habitOf(b) !== null && end <= elapsed && !isCanceled(dk, b);
-  // 現在已經到了預定時間卻還沒按開始，標出來，不然這段時間看起來像是什麼都沒發生
-  const due = st === 'todo' && today && start <= elapsed;
+  const canceled = isCanceled(dk, b);
+  const clockDone = !task && habitOf(b) !== null && end <= elapsed && !canceled;
+  // 現在已經到了預定時間卻還沒按開始，標出來，不然這段時間看起來像是什麼都沒發生。取消的只標取消，不算沒做
+  const due = st === 'todo' && today && start <= elapsed && !canceled;
   return {
     start,
     end,
     type: b.type,
     label: b.label,
     time: timeRange(b.start, b.end),
-    badge: due ? '還沒開始' : st ? STATUS_BADGE[st] : current ? '現在' : clockDone ? checkMark() : '',
+    badge: canceled ? '' : due ? '還沒開始' : st ? STATUS_BADGE[st] : current ? '現在' : clockDone ? checkMark() : '',
     current,
     past: task ? st === 'missed' : today && isDone(b, elapsed),
-    canceled: isCanceled(dk, b),
+    canceled,
   };
 }
 

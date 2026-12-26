@@ -606,6 +606,7 @@
 .legend .mark,
 .type-sample .mark,
 .term-name,
+.mark-text,
 .hero-title {
   text-decoration: underline;
   text-decoration-color: var(--mark, transparent);
@@ -1342,13 +1343,27 @@
   border-top: 0;
 }
 
-// 側欄的「恢復模式」：一個勾選，附一句說明
-.tool {
-  margin-top: 0.5rem;
+// 側欄的「恢復模式」：說明在上，每個能取消的時段一個勾選，名稱照類型上色，時間寫在後面
+#recover-box > .hint {
+  margin-block: 0.25rem 0.5rem;
+}
 
-  .hint {
-    margin-top: 0.25rem;
-  }
+#recover-box > .btn + .recover-list {
+  margin-top: 0.5rem;
+}
+
+.recover-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.5rem;
+}
+
+.recover-time {
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
 }
 
 // 習慣
@@ -1842,6 +1857,7 @@ select {
   .legend .mark,
   .type-sample .mark,
   .term-name,
+  .mark-text,
   .hero-title {
     text-decoration: none;
   }
