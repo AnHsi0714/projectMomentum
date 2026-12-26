@@ -266,15 +266,19 @@ export function parseTypes(raw: unknown, fallback: TypeDef[], habits: Habit[], c
   return ok ? (list as TypeDef[]) : fallback.map(clean);
 }
 
-/** 內建類型一定要在：標了 removed 的拿掉標記，少了的照預設補在最後 */
+/**
+ * 內建類型一定要在：標了 removed 的拿掉標記，少了的照預設補上。
+ * 內建的一律排在最後（照 DEFAULT_TYPES 的先後），設定頁的類型清單與選單上自己的類型在前面
+ */
 export function withBuiltinTypes(list: TypeDef[]): TypeDef[] {
-  const out = list.map(t => {
-    if (!BUILTIN_TYPES.has(t.id) || !t.removed) return t;
+  const own = list.filter(t => !BUILTIN_TYPES.has(t.id));
+  const builtin = DEFAULT_TYPES.filter(d => BUILTIN_TYPES.has(d.id)).map(d => {
+    const t = list.find(x => x.id === d.id);
+    if (!t) return { ...d };
     const { removed: _, ...rest } = t;
     return rest;
   });
-  for (const d of DEFAULT_TYPES) if (BUILTIN_TYPES.has(d.id) && !out.some(t => t.id === d.id)) out.push({ ...d });
-  return out;
+  return [...own, ...builtin];
 }
 
 /**

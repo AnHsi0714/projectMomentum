@@ -30,7 +30,7 @@ export const MARK_CONTRAST = {
  * 刪掉 exercise 運動之後，只有讀舊版恢復模式的紀錄時用不到它（舊版只取消這個類型，見 lib/store.ts）。
  * 實際的在設定檔（settings.json 的 types），在「設定」頁修改。
  * habit 是對應的習慣 id（見 config/habits.ts 的 DEFAULT_HABITS）；task、week 見 types.ts 的 TypeDef。
- * 順序就是類型選單的順序
+ * 順序就是類型選單的順序，內建的放最後（讀取時也會排到最後，見 lib/blocks.ts 的 withBuiltinTypes）
  */
 /**
  * 內建類型：程式靠它們運作，只能改名稱與底色，不能刪除。
@@ -48,9 +48,9 @@ export const DEFAULT_TYPES: TypeDef[] = [
   { id: 'english', label: '英文', color: 'green', task: true, week: true, habit: 'english' },
   { id: 'reading', label: '閱讀', color: 'green', task: true, week: true, habit: 'reading' },
   { id: 'commute', label: '通勤', color: 'none', task: true, week: false },
-  { id: 'wake', label: '起床', color: 'none', task: false, week: false, habit: 'sleep' },
   { id: 'prep', label: '整理、睡前準備', color: 'none', task: false, week: false },
   { id: 'meal', label: '用餐', color: 'none', task: false, week: false },
-  { id: 'rest', label: '休息', color: 'none', task: false, week: false },
   { id: 'event', label: '臨時行程', color: 'none', task: true, week: false },
+  { id: 'wake', label: '起床', color: 'none', task: false, week: false, habit: 'sleep' },
+  { id: 'rest', label: '休息', color: 'none', task: false, week: false },
 ];
