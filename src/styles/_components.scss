@@ -155,11 +155,6 @@
 }
 
 // 文字按鈕沒有底色，左右留白看不出來：貼在版面邊緣的往外推，字和旁邊的內容對齊
-.view-head > .btn-text,
-.weeknav-tools > .btn-text {
-  margin-right: -0.5rem;
-}
-
 .daycard > .btn-text,
 .sec > .btn-text,
 .actions > .btn-text:first-child {

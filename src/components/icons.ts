@@ -22,5 +22,11 @@ export const UNDO = icon('icon-line', svg`<path d="M5.5 3.5L2.5 6.5l3 3M2.5 6.5H
 /** 前往：往右的箭頭，取代「前往」兩個字 */
 export const ARROW = icon('icon-line go-arrow', svg`<path d="M2.5 8h10M8.5 3.5L13 8l-4.5 4.5"/>`);
 
+/** 導覽：圓圈裡的問號 */
+export const HELP = icon('icon-line', svg`<circle cx="8" cy="8" r="6"/><path d="M6.25 6.25a1.75 1.75 0 113 1.25c-.75.5-1.25.9-1.25 1.75M8 11.5v.5"/>`);
+
+/** 月曆：一頁月曆，上面兩個掛環 */
+export const CALENDAR = icon('icon-line', svg`<path d="M2.5 4h11v9.5h-11zM2.5 7h11M5.5 2v3M10.5 2v3"/>`);
+
 /** 新增：十字 */
 export const PLUS_ICON = icon('icon-line', svg`<path d="M8 2.5v11M2.5 8h11"/>`);

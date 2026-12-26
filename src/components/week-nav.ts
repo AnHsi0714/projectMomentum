@@ -1,6 +1,7 @@
 import { html, svg, type TemplateResult } from 'lit-html';
 import { currentTime, fmtMD, isSameWeek, logicalDay, mondayOf, weekDates } from '../lib/time';
 import { state } from '../state';
+import { CALENDAR } from './icons';
 import { monthCal } from './month-cal';
 
 /** 11月9日至11月15日 */
@@ -35,7 +36,7 @@ export function weekNav(): TemplateResult {
     <button type="button" class="btn icon-btn" data-week="1" aria-label="下一週">${chevron('next')}</button>
     ${current ? html`<span class="badge">本週</span>` : html`<button type="button" class="btn-link" data-week="0">回到本週</button>`}
     <span class="weeknav-tools">
-      <button type="button" class="btn btn-text" data-cal-toggle aria-expanded=${state.calOpen ? 'true' : 'false'} aria-controls="month-cal">月曆</button>
+      <button type="button" class="btn" data-cal-toggle aria-expanded=${state.calOpen ? 'true' : 'false'} aria-controls="month-cal">${CALENDAR}月曆</button>
     </span>
   </div>
   ${state.calOpen ? monthCal() : ''}`;
