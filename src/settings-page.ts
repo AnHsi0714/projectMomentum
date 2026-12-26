@@ -1,3 +1,4 @@
+import { BUILTIN_TYPES } from './config/kinds';
 import { DAY_NAMES, DEFAULT_SLEEP_TIME, DEFAULT_TEMPLATE, DEFAULT_THEMES } from './config/schedule';
 import { applySleepTimes, parseTimeInput } from './lib/blocks';
 import {
@@ -551,7 +552,7 @@ export function initSettingsPage(main: HTMLElement, { render, setMessage, focusS
       focusId(`ty-${ty.id}-label`);
     } else if (act === 'delete') {
       const ty = list[k];
-      if (!ty) return;
+      if (!ty || BUILTIN_TYPES.has(ty.id)) return;
       const users = typeUsers(sd, settings.template, ty.id);
       if (users.length) return fail(`「${ty.label}」還有 ${users.join('、')} 在用，先把它們改成別的類型再刪除。`);
       remember();

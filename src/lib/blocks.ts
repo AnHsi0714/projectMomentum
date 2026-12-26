@@ -1,4 +1,4 @@
-import { MARK_COLORS } from '../config/kinds';
+import { BUILTIN_TYPES, DEFAULT_TYPES, MARK_COLORS } from '../config/kinds';
 import { ANY_STAGE, DEFAULT_SLEEP_TIME, DEFAULT_STAGES, DEFAULT_THEMES } from '../config/schedule';
 import type { Activity, Block, BlockType, CustomColor, Float, Habit, Preset, ReviewQuestion, Stage, TypeDef, WeekTemplate } from '../types';
 import { fitMark, isHex } from './color';
@@ -241,6 +241,17 @@ export function parseTypes(raw: unknown, fallback: TypeDef[], habits: Habit[], c
     : null;
   const ok = list && list.every(t => t !== null) && new Set(list.map(t => t!.id)).size === list.length;
   return ok ? (list as TypeDef[]) : fallback.map(clean);
+}
+
+/** 內建類型一定要在：標了 removed 的拿掉標記，少了的照預設補在最後 */
+export function withBuiltinTypes(list: TypeDef[]): TypeDef[] {
+  const out = list.map(t => {
+    if (!BUILTIN_TYPES.has(t.id) || !t.removed) return t;
+    const { removed: _, ...rest } = t;
+    return rest;
+  });
+  for (const d of DEFAULT_TYPES) if (BUILTIN_TYPES.has(d.id) && !out.some(t => t.id === d.id)) out.push({ ...d });
+  return out;
 }
 
 /**

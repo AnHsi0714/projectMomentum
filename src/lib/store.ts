@@ -4,7 +4,7 @@ import { DEFAULT_STAGES, DEFAULT_TEMPLATE } from '../config/schedule';
 import type { AppData, Block, Entry, Settings, Todo } from '../types';
 import {
   applySleepTimes, blocksOf, isBlockType, isTime, legacyType, parseBlocks, parseColors, parseDayStart, parseHabits, parsePending, parsePresets, parseQuestions, parseSleepTimes, parseStages, parseThemes,
-  parseTemplate, parseTypes,
+  parseTemplate, parseTypes, withBuiltinTypes,
 } from './blocks';
 import { clockMin, parseKey, setDayStart, toMin } from './time';
 
@@ -104,7 +104,7 @@ function mergeSettings(src: Partial<Record<keyof Settings, unknown>>) {
   // 習慣與自訂顏色要先讀：類型對應到不存在的習慣或顏色時拿掉
   settings.habits = parseHabits(src.habits, DEFAULT_HABITS);
   settings.colors = parseColors(src.colors);
-  settings.types = parseTypes(src.types, DEFAULT_TYPES, settings.habits, settings.colors);
+  settings.types = withBuiltinTypes(parseTypes(src.types, DEFAULT_TYPES, settings.habits, settings.colors));
   // 已經有每週範本的設定檔是用過一陣子的，不再顯示第一次開啟的歡迎卡
   settings.welcomed = src.welcomed === true || src.template !== undefined;
 }

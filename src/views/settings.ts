@@ -1,7 +1,7 @@
 import { html, type TemplateResult } from 'lit-html';
 import { ifDefined } from 'lit-html/directives/if-defined.js';
 import { live } from 'lit-html/directives/live.js';
-import { MARK_COLORS } from '../config/kinds';
+import { BUILTIN_TYPES, MARK_COLORS } from '../config/kinds';
 import { STRIP_KEYS } from '../config/tour';
 import { ANY_STAGE, DAY_NAMES } from '../config/schedule';
 import { parseTimeInput, sleepRange, TARGET_RANGE, THEME_MAX } from '../lib/blocks';
@@ -220,7 +220,7 @@ function swatches(t: TypeDef, k: number, colors: CustomColor[]): TemplateResult 
 const pickerValue = (t: TypeDef, colors: CustomColor[]): string => colors.find(c => c.id === t.color)?.light ?? '#8fd3e0';
 
 /**
- * 一個類型：名稱、算哪個習慣與刪除，下面是底色的色塊、樣本與哪些活動用它。
+ * 一個類型：名稱、算哪個習慣與刪除（內建的起床、休息不能刪，改寫一行說明），下面是底色的色塊、樣本與哪些活動用它。
  * 名稱打完離開欄位才改（見 settings-page.ts）。每週範本還在用的類型，按刪除時會說明要先改掉
  */
 function typeRow(t: TypeDef, k: number, habits: Habit[], users: string[], colors: CustomColor[]): TemplateResult {
@@ -231,7 +231,9 @@ function typeRow(t: TypeDef, k: number, habits: Habit[], users: string[], colors
       <option value="" ?selected=${!t.habit}>不算習慣</option>
       ${habits.map(h => html`<option value=${h.id} ?selected=${h.id === t.habit}>${h.name}</option>`)}
     </select></label>
-    <button type="button" class="btn icon-btn icon-quiet is-danger" data-type-act="delete" data-k=${k} title="刪除"><span class="sr-only">刪除類型「${t.label}」</span>${TRASH}</button>
+    ${BUILTIN_TYPES.has(t.id)
+      ? html`<p class="hint type-builtin">內建，不能刪除</p>`
+      : html`<button type="button" class="btn icon-btn icon-quiet is-danger" data-type-act="delete" data-k=${k} title="刪除"><span class="sr-only">刪除類型「${t.label}」</span>${TRASH}</button>`}
     ${swatches(t, k, colors)}
     <p class="hint type-sample">樣本：<span class="mark ${markClass(t.id, [t])}">${t.label}</span>・${usedBy(users, '類型')}</p>
   </li>`;

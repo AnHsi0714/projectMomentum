@@ -2364,6 +2364,12 @@ select {
   }
 }
 
+// 內建類型放刪除鈕的位置改成一行說明，和欄位底部對齊
+.type-builtin {
+  margin: 0;
+  padding-bottom: 0.625rem;
+}
+
 // 底色：一排色塊，每塊是一個單選鈕。只看得到顏色，名稱給閱讀器與滑鼠提示
 .swatches {
   grid-column: 1 / -1;
