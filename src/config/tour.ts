@@ -25,6 +25,7 @@ export const TOURS: Record<TourId, TourStep[]> = {
     { at: ['#timeline'], title: '今天的安排', text: '左邊是實際的時間，右邊是計畫。晚一點開始沒關係，不用改計畫。' },
     { at: ['#btn-adjust'], title: '計畫變了，或記錯了', text: '臨時有事，或時間記錯，按這裡修改。' },
     { at: ['#goals'], title: '今日達標', text: '做完會自動打勾。×2 表示做了兩個不同的內容。' },
+    { at: ['#todos'], title: '待辦事項', text: '要做的事寫在這裡，可以選類別。做完自己勾，會記進今日產出與進度；沒做完的可以移到隔天。' },
     { at: ['#note'], title: '今日產出與進度', text: '開始前寫要產出什麼，結束時寫做到哪、下一步是什麼。會自動儲存。' },
   ],
   adjust: [

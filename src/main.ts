@@ -14,6 +14,7 @@ import {
 import { isKnownType, syncMarkStyles } from './lib/kinds';
 import { reducedMotion, shake } from './lib/motion';
 import { blocksFor, floatsFor, setCanceled, templateFor } from './lib/schedule';
+import { addTodo, moveTodo, removeTodo, setTodoDone, todosFor } from './lib/todos';
 import { addPreset, presetActsFromDay, presetNameProblem } from './lib/presets';
 import { addSavedPreset } from './lib/settings-draft';
 import { data, exportJson, importJson, load, save, saveSettings, settings, setStatusListener, type SaveStatus } from './lib/store';
@@ -523,6 +524,51 @@ function handleAction(act: string, index?: number, k?: number) {
   }
 }
 
+/** 新增待辦事項：沒填文字就搖晃欄位並說明；新增後清空文字，焦點留在欄位上，可以接著打下一項。類別照上次選的 */
+function submitTodo(): void {
+  const input = $<HTMLInputElement>('#todo-text');
+  const type = $<HTMLSelectElement>('#todo-type').value;
+  const t = addTodo(dkey(state.selDate), input.value, isKnownType(type) ? type : '');
+  if (!t) {
+    setMessage('todo-msg', '請先填要做的事。', true);
+    focusStill(input);
+    shake(input);
+    return;
+  }
+  input.value = '';
+  render();
+  setMessage('todo-msg', `已新增「${t.text}」。`);
+  focusStill(input);
+}
+
+/**
+ * 待辦事項的「移到隔天」與「刪除」。這一項從清單上消失，焦點移到下一項（沒有就上一項）的勾選框，
+ * 清單空了就回到新增的欄位
+ */
+function handleTodo(btn: HTMLElement): void {
+  const dk = dkey(state.selDate);
+  const id = btn.dataset.todoMove ?? btn.dataset.todoDel!;
+  const list = todosFor(dk);
+  const at = list.findIndex(x => x.id === id);
+  if (at < 0) return;
+  const item = list[at];
+  const neighbor = list[at + 1] ?? list[at - 1];
+  let msg: string;
+  if (btn.dataset.todoMove !== undefined) {
+    const to = moveTodo(dk, id);
+    if (!to) return;
+    const d = parseKey(to);
+    msg = `已把「${item.text}」移到 ${fmtMD(d)}（週${DAY_NAMES[d.getDay()]}）。`;
+  } else {
+    removeTodo(dk, id);
+    msg = `已刪除「${item.text}」。`;
+  }
+  render();
+  setMessage('todo-msg', msg);
+  const next = neighbor && main.querySelector<HTMLElement>(`input[data-todo="${CSS.escape(neighbor.id)}"]`);
+  focusStill(next || $('#todo-text'));
+}
+
 /** 定時與回到分頁時呼叫：更新時鐘、跨日換日、就地更新「現在」 */
 function tick() {
   const now = currentTime();
@@ -550,7 +596,11 @@ main.addEventListener('click', e => {
   // 調整時間表的時間條：點一下（拖動過的 click 已在 strip-drag.ts 擋掉）跳到下方那一列
   const stripRow = t.closest<HTMLElement>('[data-row]');
 
-  if (t.closest('[data-recover-toggle]')) {
+  const todoBtn = t.closest<HTMLElement>('[data-todo-move], [data-todo-del]');
+
+  if (todoBtn) {
+    handleTodo(todoBtn);
+  } else if (t.closest('[data-recover-toggle]')) {
     const dk = dkey(state.selDate);
     state.recoverOpen = state.recoverOpen === dk ? null : dk;
     render();
@@ -596,6 +646,11 @@ main.addEventListener('click', e => {
 // 跳到日期：按「前往」或在日期欄按 Enter。換到那天後焦點放到頁面標題，閱讀器會唸出現在看的日期
 main.addEventListener('submit', e => {
   const form = e.target as HTMLFormElement;
+  if (form.id === 'todo-form') {
+    e.preventDefault();
+    submitTodo();
+    return;
+  }
   if (form.id !== 'jump-form') return;
   e.preventDefault();
   const value = form.querySelector<HTMLInputElement>('#jump-date')?.value;
@@ -640,7 +695,10 @@ function calKey(e: KeyboardEvent, t: HTMLElement): boolean {
 
 main.addEventListener('change', async e => {
   const t = e.target as HTMLInputElement;
-  if (t.dataset.recover !== undefined) {
+  if (t.dataset.todo !== undefined) {
+    setTodoDone(dkey(state.selDate), t.dataset.todo, t.checked);
+    render();
+  } else if (t.dataset.recover !== undefined) {
     const dk = dkey(state.selDate);
     const id = t.dataset.recover;
     if (state.recoverTouched?.dk !== dk) state.recoverTouched = { dk, ids: [] };

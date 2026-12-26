@@ -1451,6 +1451,53 @@
   }
 }
 
+// 待辦事項：勾選框加名稱，類別寫在名稱後面，右邊是移到隔天與刪除。做完的名稱轉成次要色，勾選框已經說明完成了
+.todo-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.5rem;
+}
+
+.todo-type {
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+.todo.is-done .todo-name > .mark-text {
+  color: var(--text-muted);
+}
+
+.todo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin-left: auto;
+}
+
+.todo-form {
+  margin-top: 1rem;
+
+  .actions {
+    margin-top: 0.5rem;
+  }
+}
+
+// 文字欄比類別寬，放不下時各佔一行
+.todo-form .insert-fields {
+  display: flex;
+  flex-wrap: wrap;
+
+  > .field-label {
+    flex: 1 1 8rem;
+  }
+
+  > .todo-text-field {
+    flex: 2 1 12rem;
+  }
+}
+
 // 輸入欄位
 
 .field {

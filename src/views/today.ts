@@ -7,6 +7,7 @@ import { habitList } from '../components/habit-list';
 import { hero } from '../components/hero';
 import { pendingList } from '../components/pending';
 import { recoverBox } from '../components/recover';
+import { todoList } from '../components/todo-list';
 import { legend, timeline } from '../components/timeline';
 import { viewHead } from '../components/view-head';
 import { weekNav } from '../components/week-nav';
@@ -69,6 +70,7 @@ export function renderToday(): TemplateResult {
           <h2>今日達標</h2>
           ${habitList(dk, now)}
         </section>
+        ${todoList(dk)}
         <section class="sec field">
           <h2><label for="note">今日產出與進度</label></h2>
           <p class="hint" id="note-hint">開始前寫要產出什麼，結束時記錄進度與下一步。</p>

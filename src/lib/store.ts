@@ -1,7 +1,7 @@
 import { DEFAULT_HABITS, DEFAULT_QUESTIONS } from '../config/habits';
 import { DEFAULT_TYPES } from '../config/kinds';
 import { DEFAULT_STAGES, DEFAULT_TEMPLATE } from '../config/schedule';
-import type { AppData, Block, Entry, Settings } from '../types';
+import type { AppData, Block, Entry, Settings, Todo } from '../types';
 import {
   applySleepTimes, blocksOf, isBlockType, isTime, legacyType, parseBlocks, parseColors, parseDayStart, parseHabits, parsePending, parsePresets, parseQuestions, parseSleepTimes, parseStages, parseThemes,
   parseTemplate, parseTypes,
@@ -14,7 +14,7 @@ import { clockMin, parseKey, setDayStart, toMin } from './time';
 export type SaveStatus = 'file' | 'local' | 'saving' | 'error';
 
 const emptyData = (): AppData => ({
-  checks: {}, schedules: {}, pending: {}, log: {}, confirmed: {}, recover: {}, notes: {}, reviews: {},
+  checks: {}, schedules: {}, pending: {}, log: {}, confirmed: {}, recover: {}, notes: {}, todos: {}, reviews: {},
 });
 
 export const data: AppData = emptyData();
@@ -127,6 +127,33 @@ function parseReviews(raw: unknown): AppData['reviews'] {
   return out;
 }
 
+/** 待辦事項的長度上限（字數），輸入框照這個限制 */
+export const TODO_MAX = 60;
+
+/**
+ * 待辦事項：格式不對或沒有文字的丟掉，同一天 id 重複的只留第一個，沒有待辦的日子拿掉。
+ * 類別只檢查是不是文字：設定裡找不到的照 id 顯示，和紀錄裡的類型一樣
+ */
+function parseTodos(raw: unknown): AppData['todos'] {
+  const out: AppData['todos'] = {};
+  if (!isRecord(raw)) return out;
+  for (const [day, list] of Object.entries(raw)) {
+    if (!Array.isArray(list)) continue;
+    const kept: Todo[] = [];
+    for (const item of list) {
+      if (!isRecord(item)) continue;
+      const { id, text, type, done } = item;
+      if (typeof id !== 'string' || !id || typeof text !== 'string' || !text.trim() || kept.some(t => t.id === id)) continue;
+      const t: Todo = { id, text: text.trim().slice(0, TODO_MAX) };
+      if (isBlockType(type)) t.type = type;
+      if (done === true) t.done = true;
+      kept.push(t);
+    }
+    if (kept.length) out[day] = kept;
+  }
+  return out;
+}
+
 /** 讀取紀錄。要先讀設定：調整過的時間表要和每週範本比對 */
 function merge(src: StoredData) {
   const { modes, ...rest } = src;
@@ -143,6 +170,7 @@ function merge(src: StoredData) {
   delete rest.presets;
   Object.assign(data, emptyData(), rest);
   data.reviews = parseReviews(data.reviews);
+  data.todos = parseTodos(data.todos);
 
   // 舊版手動勾的起床（sleep）拿掉：起床改依起床時間判斷，不看勾選
   if (isRecord(data.checks)) {

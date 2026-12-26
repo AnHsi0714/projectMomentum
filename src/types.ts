@@ -184,6 +184,17 @@ export interface Settings {
   habits: Habit[];
 }
 
+/**
+ * 待辦事項，掛在某一天，在「今天」頁手動勾選完成。id 建立後不變。
+ * type 是類別（TypeDef 的 id），沒有就是不分類。done 是勾了完成；沒做完的可以移到隔天
+ */
+export interface Todo {
+  id: string;
+  text: string;
+  type?: BlockType;
+  done?: true;
+}
+
 /** 紀錄，存在 data/momentum.json */
 export interface AppData {
   /** checks[日期][習慣id] = 是否完成。任務按結束、當天這類任務都完成時自動勾選，也能手動改 */
@@ -202,6 +213,8 @@ export interface AppData {
    */
   recover: Record<string, string[]>;
   notes: Record<string, string>;
+  /** 待辦事項，key 是日期，依新增的先後。沒有待辦的日子不存 */
+  todos: Record<string, Todo[]>;
   /** reviews[該週週一日期][問題 id] = 回答。舊版用問題序號（0 起），讀進來時換成預設問題的 id（見 store.ts） */
   reviews: Record<string, Record<string, string>>;
 }
