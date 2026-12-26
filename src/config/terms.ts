@@ -22,14 +22,11 @@ export const SLOT_KINDS: { term: string; meaning: string }[] = [
   },
 ];
 
-/**
- * 時間不夠時的取捨順序：越前面越要保住，越後面越先縮短或取消。
- * daily 是日常需要的類型名稱，也就是設定頁沒勾「可以插入成任務」的類型（內建的起床、休息除外），寫在括號裡
- */
-export const priority = (daily: string[]): { name: string; note?: string }[] => [
+/** 時間不夠時的取捨順序：越前面越要保住，越後面越先縮短或取消 */
+export const PRIORITY: { name: string; note?: string }[] = [
   { name: "睡眠", note: "不延後睡眠來補進度。" },
   { name: "固定行程" },
-  { name: daily.length ? `日常需要（${daily.join("、")}）` : "日常需要", note: "可以挪時間，不取消。" },
+  { name: "吃飯等日常需要", note: "可以挪時間，不取消。" },
   { name: "當天最重要的一項任務", note: "先決定是哪一項，其他的讓給它。" },
   {
     name: "其他習慣",
