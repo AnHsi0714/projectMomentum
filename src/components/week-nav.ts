@@ -1,5 +1,5 @@
 import { html, svg, type TemplateResult } from 'lit-html';
-import { currentTime, dkey, fmtMD, isSameWeek, logicalDay, mondayOf, weekDates } from '../lib/time';
+import { currentTime, fmtMD, isSameWeek, logicalDay, mondayOf, weekDates } from '../lib/time';
 import { state } from '../state';
 import { monthCal } from './month-cal';
 
@@ -24,9 +24,8 @@ const chevron = (dir: 'prev' | 'next') =>
 
 /**
  * 上一週、下一週與回到本週。日期範圍夾在兩個箭頭中間，整組靠左。
- * 後面是跳到日期（瀏覽器內建的日期選擇器，按「前往」或 Enter 才跳，打字途中不會換頁）與月曆的開關，
- * 月曆展開時放在下面。表單送出、開關由 main.ts 處理。
- * 日期欄用 .value 綁定：只有看的日期變了才改寫，每分鐘重畫不會清掉打到一半的日期。
+ * 後面是月曆的開關，月曆展開時放在下面，點日期就跳到那天，要看更早或更晚的月份用月曆上的箭頭。
+ * 開關由 main.ts 處理。
  */
 export function weekNav(): TemplateResult {
   const current = isSameWeek(state.selDate, logicalDay(currentTime()));
@@ -36,11 +35,7 @@ export function weekNav(): TemplateResult {
     <button type="button" class="btn icon-btn" data-week="1" aria-label="下一週">${chevron('next')}</button>
     ${current ? html`<span class="badge">本週</span>` : html`<button type="button" class="btn-link" data-week="0">回到本週</button>`}
     <span class="weeknav-tools">
-      <form class="weeknav-jump" id="jump-form">
-        <label class="field-label" for="jump-date">跳到日期<input type="date" id="jump-date" required .value=${dkey(state.selDate)}></label>
-        <button type="submit" class="btn btn-quiet">前往</button>
-      </form>
-      <button type="button" class="btn btn-quiet" data-cal-toggle aria-expanded=${state.calOpen ? 'true' : 'false'} aria-controls="month-cal">月曆</button>
+      <button type="button" class="btn btn-text" data-cal-toggle aria-expanded=${state.calOpen ? 'true' : 'false'} aria-controls="month-cal">月曆</button>
     </span>
   </div>
   ${state.calOpen ? monthCal() : ''}`;

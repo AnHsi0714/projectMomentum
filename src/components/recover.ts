@@ -36,7 +36,7 @@ export function recoverBox(dk: string, blocks: Block[], now: Date): TemplateResu
     <p class="hint" id="recover-note">${RECOVER_NOTE}</p>
     ${anyCanceled
       ? ''
-      : html`<button type="button" class="btn btn-quiet" data-recover-toggle aria-expanded=${open ? 'true' : 'false'} aria-controls="recover-list">${open ? '收起' : '啟用恢復模式'}</button>`}
+      : html`<button type="button" class="btn btn-text" data-recover-toggle aria-expanded=${open ? 'true' : 'false'} aria-controls="recover-list">${open ? '收起' : '啟用恢復模式'}</button>`}
     ${open
       ? html`<ul class="habits recover-list" id="recover-list" role="list" aria-labelledby="recover-title">
           ${repeat(list, b => b.id, b => html`<li class="habit">

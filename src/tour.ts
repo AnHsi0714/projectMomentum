@@ -64,9 +64,9 @@ function show(): void {
           <p id="tour-text">${s.text}</p>
         </div>
         <div class="actions">
-          <button type="button" class="btn btn-solid" data-tour-go="next">${last ? '完成' : '下一步'}</button>
-          <button type="button" class="btn" data-tour-go="prev" ?hidden=${index === 0}>上一步</button>
-          ${last ? '' : html`<button type="button" class="btn" data-tour-go="close">關閉</button>`}
+          <button type="button" class="btn btn-primary" data-tour-go="next">${last ? '完成' : '下一步'}</button>
+          <button type="button" class="btn btn-text" data-tour-go="prev" ?hidden=${index === 0}>上一步</button>
+          ${last ? '' : html`<button type="button" class="btn btn-text" data-tour-go="close">關閉</button>`}
         </div>
       </div>`,
     dialog,

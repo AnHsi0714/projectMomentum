@@ -6,6 +6,7 @@ import { blocksFor, blocksOfType, floatsFor, isAdjusted, isCanceled, plannedWake
 import { dkey, fmtMD, isToday, toMin } from '../lib/time';
 import type { Block } from '../types';
 import { timeRange } from './time-range';
+import { ARROW } from './icons';
 
 /** 一類時段的時間。名稱和類型不同時附上名稱（例如類型「深度工作」的「專案」），恢復模式取消的運動會註明 */
 function times(dk: string, blocks: Block[], typeName: string): TemplateResult {
@@ -17,7 +18,7 @@ function times(dk: string, blocks: Block[], typeName: string): TemplateResult {
 }
 
 /**
- * 「本週」頁的一天：起床與有上色的類型（例如上課、深度工作、運動）的時間，照時間先後排列，以及前往那天的按鈕。
+ * 「本週」頁的一天：起床與有上色的類型（例如上課、深度工作、運動）的時間，照時間先後排列，以及前往那天的箭頭按鈕。
  * 不上色的類型（通勤、吃飯這類生活的事）不列
  */
 export function dayCard(d: Date): TemplateResult {
@@ -52,6 +53,6 @@ export function dayCard(d: Date): TemplateResult {
     <dl class="facts">
       ${facts.map(([k, v]) => html`<div class="fact"><dt>${k}</dt><dd>${v}</dd></div>`)}
     </dl>
-    <button type="button" class="btn" data-open-day=${dk}>查看完整時間表<span class="sr-only">（週${DAY_NAMES[day]}）</span></button>
+    <button type="button" class="btn btn-text btn-go" data-open-day=${dk}>完整時間表<span class="sr-only">（週${DAY_NAMES[day]}）</span>${ARROW}</button>
   </article>`;
 }

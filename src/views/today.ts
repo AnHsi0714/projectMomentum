@@ -53,7 +53,7 @@ export function renderToday(): TemplateResult {
       ${dayChips(week, dk)}
       ${today
         ? ''
-        : html`<div class="banner" role="note"><p>正在查看 ${fmtMD(sel)}（週${DAY_NAMES[day]}），不是今天。</p><button type="button" class="btn" data-today>回到今天</button></div>`}
+        : html`<div class="banner" role="note"><p>正在查看 ${fmtMD(sel)}（週${DAY_NAMES[day]}），不是今天。</p><button type="button" class="btn btn-text" data-today>回到今天</button></div>`}
     </div>
     ${today ? hero(now, dk, blocks, floats, !!draft) : ''}
     <div class="today-grid ${draft ? 'is-adjusting' : ''}">

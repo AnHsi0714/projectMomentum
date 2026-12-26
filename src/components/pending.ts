@@ -19,7 +19,7 @@ export function pendingList(items: Block[], editable: boolean): TemplateResult |
           ${editable
             ? html`<span class="pending-tools">
                 <button type="button" class="btn" data-act="restore" data-k=${k}>排回時間表<span class="sr-only">：${name}</span></button>
-                <button type="button" class="btn" data-act="drop" data-k=${k}>刪除<span class="sr-only">：${name}</span></button>
+                <button type="button" class="btn-link is-danger" data-act="drop" data-k=${k}>刪除<span class="sr-only">：${name}</span></button>
               </span>`
             : ''}
         </li>`;

@@ -4,7 +4,7 @@ import { live } from 'lit-html/directives/live.js';
 import { MARK_COLORS } from '../config/kinds';
 import { STRIP_KEYS } from '../config/tour';
 import { ANY_STAGE, DAY_NAMES } from '../config/schedule';
-import { sleepRange, TARGET_RANGE, THEME_MAX } from '../lib/blocks';
+import { parseTimeInput, sleepRange, TARGET_RANGE, THEME_MAX } from '../lib/blocks';
 import { colorName, markClass, typeLabel } from '../lib/kinds';
 import { dayEndMin, dayStartMin, fmtTime, currentTime, dkey, isNextDay, logicalDay } from '../lib/time';
 import { timeStrip, type StripSeg } from '../components/time-strip';
@@ -149,7 +149,7 @@ function actRow(r: ActRow, i: number, d: TemplateDraft, overlaps: RowProblem[], 
         : ''}
       <p class="act-error" id=${errId}>${problems.map(p => html`<span>${p.message}</span>`)}</p>
       <div class="actions">
-        <button type="button" class="btn" data-set-act="delete" data-i=${i}>刪除<span class="sr-only">時段 ${i + 1}${r.label ? `「${r.label}」` : ''}</span></button>
+        <button type="button" class="btn-link is-danger" data-set-act="delete" data-i=${i}>刪除<span class="sr-only">時段 ${i + 1}${r.label ? `「${r.label}」` : ''}</span></button>
       </div>
     </fieldset>
   </li>`;
@@ -170,7 +170,7 @@ function stageRow(s: Stage, k: number, n: number, labels: string[]): TemplateRes
     <label class="field-label" for="st-${s.id}-order">順序<select id="st-${s.id}-order" data-stage-order=${k} .value=${live(String(k))}>
       ${Array.from({ length: n }, (_, j) => html`<option value=${j} ?selected=${j === k}>${j + 1}</option>`)}
     </select></label>
-    <button type="button" class="btn" data-stage-act="delete" data-k=${k}>刪除<span class="sr-only">階段「${s.label}」</span></button>
+    <button type="button" class="btn-link is-danger" data-stage-act="delete" data-k=${k}>刪除<span class="sr-only">階段「${s.label}」</span></button>
     <p class="hint stage-users">${usedBy(labels)}</p>
   </li>`;
 }
@@ -187,7 +187,7 @@ function questionRow(q: ReviewQuestion, k: number, n: number): TemplateResult {
     <label class="field-label" for="qu-${q.id}-order">順序<select id="qu-${q.id}-order" data-ques-order=${k} .value=${live(String(k))}>
       ${Array.from({ length: n }, (_, j) => html`<option value=${j} ?selected=${j === k}>${j + 1}</option>`)}
     </select></label>
-    <button type="button" class="btn" data-ques-act="delete" data-k=${k}>刪除<span class="sr-only">第 ${k + 1} 題「${q.text}」</span></button>
+    <button type="button" class="btn-link is-danger" data-ques-act="delete" data-k=${k}>刪除<span class="sr-only">第 ${k + 1} 題「${q.text}」</span></button>
   </li>`;
 }
 
@@ -230,7 +230,7 @@ function typeRow(t: TypeDef, k: number, habits: Habit[], users: string[], colors
       <option value="" ?selected=${!t.habit}>不算習慣</option>
       ${habits.map(h => html`<option value=${h.id} ?selected=${h.id === t.habit}>${h.name}</option>`)}
     </select></label>
-    <button type="button" class="btn" data-type-act="delete" data-k=${k}>刪除<span class="sr-only">類型「${t.label}」</span></button>
+    <button type="button" class="btn-link is-danger" data-type-act="delete" data-k=${k}>刪除<span class="sr-only">類型「${t.label}」</span></button>
     ${swatches(t, k, colors)}
     <p class="hint type-sample">樣本：<span class="mark ${markClass(t.id, [t])}">${t.label}</span>・${usedBy(users, '類型')}</p>
   </li>`;
@@ -249,7 +249,7 @@ function habitRow(h: Habit, k: number, n: number, users: string[]): TemplateResu
     <label class="field-label" for="hb-${h.id}-order">順序<select id="hb-${h.id}-order" data-habit-order=${k} .value=${live(String(k))}>
       ${Array.from({ length: n }, (_, j) => html`<option value=${j} ?selected=${j === k}>${j + 1}</option>`)}
     </select></label>
-    <button type="button" class="btn" data-habit-act="delete" data-k=${k}>刪除<span class="sr-only">習慣「${h.name}」</span></button>
+    <button type="button" class="btn-link is-danger" data-habit-act="delete" data-k=${k}>刪除<span class="sr-only">習慣「${h.name}」</span></button>
     <p class="hint stage-users">${users.length ? `算這個習慣的類型：${users.join('、')}` : '還沒有類型算這個習慣，在「類型」選'}</p>
   </li>`;
 }
@@ -261,7 +261,7 @@ function presetRow(p: Preset, k: number, dayName: string, dirty: boolean): Templ
       maxlength=${PRESET_NAME_MAX} autocomplete="off" .value=${live(p.name)} aria-describedby="ps-${p.id}-sum"></label>
     <button type="button" class="btn" data-preset-act="edit" data-k=${k}>編輯時段<span class="sr-only">：「${p.name}」</span></button>
     <button type="button" class="btn" data-preset-act="load" data-k=${k}>載入到${dayName}<span class="sr-only">：「${p.name}」</span></button>
-    <button type="button" class="btn" data-preset-act="delete" data-k=${k}>刪除<span class="sr-only">特殊日範本「${p.name}」</span></button>
+    <button type="button" class="btn-link is-danger" data-preset-act="delete" data-k=${k}>刪除<span class="sr-only">特殊日範本「${p.name}」</span></button>
     <p class="hint stage-users" id="ps-${p.id}-sum">${dirty ? '時段有未儲存的修改。' : presetSummary(p)}</p>
   </li>`;
 }
@@ -292,13 +292,17 @@ function dayButtons(sd: SettingsDraft, cur: number, preset: string | undefined):
 
 /**
  * 可以收合的一節：標題是一個按鈕（aria-expanded），按了展開或收起內容。
- * 設定頁很長，收起不用的節，要找的節不必一路捲下去。展開與否記在 state.setOpen，換頁回來還是一樣
+ * 設定頁很長，收起不用的節，要找的節不必一路捲下去。展開與否記在 state.setOpen，換頁回來還是一樣。
+ * sum 是一句話：這一節管什麼，以及現在的設定。收起時寫在標題下面，不用一個個點開才知道；展開後內容自己有說明，就收起來
  */
-function fold(key: FoldKey, title: string, body: TemplateResult): TemplateResult {
+function fold(key: FoldKey, title: string, sum: string, body: TemplateResult): TemplateResult {
   const open = state.setOpen[key];
   return html`<section class="sec fold ${open ? 'is-open' : ''}" aria-labelledby="fold-${key}-title">
-    <h2 id="fold-${key}-title"><button type="button" class="fold-btn" data-fold=${key} aria-expanded=${open ? 'true' : 'false'}
-      aria-controls="fold-${key}">${title}</button></h2>
+    <div class="fold-head">
+      <h2 id="fold-${key}-title"><button type="button" class="fold-btn" data-fold=${key} aria-expanded=${open ? 'true' : 'false'}
+        aria-controls="fold-${key}" aria-describedby="fold-${key}-sum">${title}</button></h2>
+      <p class="fold-sum" id="fold-${key}-sum" ?hidden=${open}>${sum}</p>
+    </div>
     <div class="fold-body" id="fold-${key}" ?hidden=${!open}>${body}</div>
   </section>`;
 }
@@ -320,7 +324,7 @@ export function renderSettings(): TemplateResult {
   const touchesToday = dirtyDays(sd).includes(today.getDay()) && !isAdjusted(dkey(today));
   return html`${viewHead('設定', '作息、類型、習慣與回顧問題', 'settings')}
     <div class="stack set-page">
-      ${fold('day', '一天的開始', html`
+      ${fold('day', '一天的開始', `${parseTimeInput(sd.dayStart) ?? sd.dayStart} 以前的凌晨算前一天，晚睡的人可以往後調。`, html`
         <p class="hint" id="day-start-note">還沒到這個時間的凌晨算前一天，就寢時間可以排過午夜。例如設 04:00，凌晨 01:30 就寢還算同一天；
           日夜顛倒的話，設成起床之前，例如 16:00。改了之後，以前的紀錄不會搬到別天。</p>
         <div class="set-sleep">
@@ -328,7 +332,7 @@ export function renderSettings(): TemplateResult {
             placeholder="例如 0400" maxlength="5" .value=${live(sd.dayStart)} aria-describedby="day-start-note"></label>
         </div>`)}
 
-      ${fold('template', preset ? `特殊日範本：${preset.name}` : `每週範本：${dayName}`, html`
+      ${fold('template', preset ? `特殊日範本：${preset.name}` : `每週範本：${dayName}`, `每個星期幾原定的時段、就寢時間與主題。${dayName}有 ${d.rows.length} 個時段。`, html`
         <p class="hint" id="set-modes"><strong>固定</strong>照時鐘走，<strong>任務</strong>按了才開始，<strong>浮動事項</strong>不排時間、要做時再按。</p>
         <p class="hint" id="set-strip-help">拖動改時間，拖右邊緣改長度，點一下改內容。<span class="sr-only">${STRIP_KEYS}按 Enter 修改內容。</span></p>
         <div class="set-sticky">
@@ -354,10 +358,10 @@ export function renderSettings(): TemplateResult {
         ${preset
           ? ''
           : html`<div class="actions">
-              <button type="button" class="btn" data-set-act="default">${dayName}還原成預設</button>
+              <button type="button" class="btn btn-text" data-set-act="default">${dayName}還原成預設</button>
             </div>`}`)}
 
-      ${fold('copy', '複製到其他天', html`
+      ${fold('copy', '複製到其他天', '排好一天，把同樣的時段、就寢時間與主題複製到其他星期。', html`
         <fieldset class="insert-form">
           <legend>從哪一天複製到哪幾天</legend>
           <p class="hint" id="copy-note">勾選的日子，原本的時段、就寢時間與主題會被換掉。</p>
@@ -376,7 +380,7 @@ export function renderSettings(): TemplateResult {
           <div class="actions"><button type="button" class="btn" data-set-act="copy" aria-describedby="copy-note">複製</button></div>
         </fieldset>`)}
 
-      ${fold('presets', '特殊日範本', html`
+      ${fold('presets', '特殊日範本', `考試日這類特別的一天，存起來之後可以套用到某一天。${sd.presets.length ? `目前有 ${sd.presets.length} 個。` : '還沒有範本。'}`, html`
         <p class="hint" id="preset-note">考試日、出遊日這類和平常不一樣的日子，排好一次存起來，之後在「今天」頁調整時間表時套用到那一天，或在這裡載入成某個星期的每週範本。
           時段和每週範本一樣，用時間條與清單編輯，不會動到任何星期。只記時段，不含就寢時間與主題。</p>
         <div class="add-bar preset-add">
@@ -392,7 +396,7 @@ export function renderSettings(): TemplateResult {
             </ul>`
           : html`<p class="hint">還沒有特殊日範本。</p>`}`)}
 
-      ${fold('stages', '浮動事項的先後階段', html`
+      ${fold('stages', '浮動事項的先後階段', `吃飯、洗澡這類按鈕什麼時候收起來：做了後面階段的，前面的就不再列出。目前分 ${sd.stages.length} 個階段。`, html`
         <p class="hint" id="stage-note">做了後面階段的事，前面階段的按鈕就收起來。拖左邊的把手可以排順序，新的階段接在最後。</p>
         <div class="add-bar"><button type="button" class="btn btn-add" data-stage-act="add">${PLUS}新增階段</button></div>
         <ol class="stage-list" role="list" aria-describedby="stage-note" data-drag-list="stages">
@@ -408,14 +412,14 @@ export function renderSettings(): TemplateResult {
           <p id="repeat-note">做過之後按鈕還在，可以再按。在「每週範本」的浮動事項勾選。</p>
         </div>`)}
 
-      ${fold('types', '類型', html`
+      ${fold('types', '類型', `時段的類型，決定螢光筆底色與完成時算哪個習慣。目前有 ${sd.types.filter(t => !t.removed).length} 個。`, html`
         <p class="hint" id="type-note">時段的類型決定時間表上的螢光筆底色，以及完成時算哪個習慣。底色不夠用時，按色塊最後的「+」用調色盤挑。</p>
         <div class="add-bar"><button type="button" class="btn btn-add" data-type-act="add">${PLUS}新增類型</button></div>
         <ul class="type-list" role="list" aria-describedby="type-note">
           ${sd.types.map((t, k) => typeRow(t, k, sd.habits, typeUsersOf(sd, t.id), sd.colors))}
         </ul>`)}
 
-      ${fold('habits', '習慣與每週目標', html`
+      ${fold('habits', '習慣與每週目標', `「本週」頁追蹤的習慣，以及一週幾天算達標。目前有 ${sd.habits.length} 個。`, html`
         <p class="hint" id="habit-note">「本週」頁追蹤的習慣，目標是一週幾天達標。拖左邊的把手可以排順序。</p>
         <div class="add-bar"><button type="button" class="btn btn-add" data-habit-act="add">${PLUS}新增習慣</button></div>
         ${sd.habits.length
@@ -424,7 +428,7 @@ export function renderSettings(): TemplateResult {
             </ol>`
           : html`<p class="hint">還沒有習慣。</p>`}`)}
 
-      ${fold('questions', '每週回顧的問題', html`
+      ${fold('questions', '每週回顧的問題', `每週回顧要回答的問題。目前有 ${sd.questions.filter(q => !q.removed).length} 題。`, html`
         <p class="hint" id="ques-note">「回顧」頁每週回答的問題。刪掉的問題，回答過的那幾週照樣看得到。拖左邊的把手可以排順序。</p>
         <div class="add-bar"><button type="button" class="btn btn-add" data-ques-act="add">${PLUS}新增問題</button></div>
         ${sd.questions.length
@@ -440,9 +444,9 @@ export function renderSettings(): TemplateResult {
         <p class="form-msg" id="set-msg" role="status"></p>
         <p class="form-msg is-error" id="set-error" role="alert"></p>
         <div class="actions">
-          <button type="button" class="btn ${isSettingsDirty(sd) ? 'btn-solid' : ''}" data-set-act="save">儲存</button>
+          <button type="button" class="btn ${isSettingsDirty(sd) ? 'btn-primary' : ''}" data-set-act="save">儲存</button>
           <button type="button" class="btn" data-set-act="undo" ?disabled=${!sd.undo.length}>復原上一步</button>
-          <button type="button" class="btn" data-set-act="revert" ?disabled=${!isSettingsDirty(sd)}>取消所有變更</button>
+          <button type="button" class="btn btn-text" data-set-act="revert" ?disabled=${!isSettingsDirty(sd)}>取消所有變更</button>
         </div>
       </div>
     </div>`;

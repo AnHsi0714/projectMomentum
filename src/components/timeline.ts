@@ -73,8 +73,8 @@ function editRow(d: Draft, i: number, now: Date, clash: boolean): TemplateResult
         ? html`<button type="button" class="btn edit-done" data-act="done" data-i=${i} aria-pressed=${b.rec ? 'true' : 'false'}>有做<span class="sr-only">：${name}</span></button>`
         : ''}
       ${b.rec ? '' : html`<button type="button" class="btn edit-lock" data-act="lock" data-i=${i} aria-pressed=${locked ? 'true' : 'false'}>固定<span class="sr-only">：${name}</span></button>`}
-      ${locked || b.rec ? '' : html`<button type="button" class="btn edit-park" data-act="park" data-i=${i}>暫待<span class="sr-only">：${name}</span></button>`}
-      <button type="button" class="btn edit-del" data-act="delete" data-i=${i}>刪除<span class="sr-only">：${name}</span></button>
+      ${locked || b.rec ? '' : html`<button type="button" class="btn-link edit-park" data-act="park" data-i=${i}>暫待<span class="sr-only">：${name}</span></button>`}
+      <button type="button" class="btn-link is-danger edit-del" data-act="delete" data-i=${i}>刪除<span class="sr-only">：${name}</span></button>
     </span>
     <p class="row-error" id="r${i}-err">${mine.map(p => p.message).join('')}</p>
   </li>`;

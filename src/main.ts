@@ -687,14 +687,6 @@ main.addEventListener('submit', e => {
     submitTodo();
     return;
   }
-  if (form.id !== 'jump-form') return;
-  e.preventDefault();
-  const value = form.querySelector<HTMLInputElement>('#jump-date')?.value;
-  if (!value) return;
-  const date = parseKey(value);
-  if (!goToDate(date, isToday(date))) return;
-  render();
-  focusStill($('#view-title'));
 });
 
 /** 月曆的方向鍵：左右一天、上下一週、Home／End 到週一與週日、Page Up／Page Down 上下個月 */

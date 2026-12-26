@@ -19,7 +19,7 @@ export const STRIP_KEYS = '左右鍵移動 5 分鐘，Page Up／Page Down 移動
 
 export const TOURS: Record<TourId, TourStep[]> = {
   today: [
-    { at: ['#now-card'], title: '現在做什麼', text: '開始做就按「開始」，做完按「結束」。中途離開按「暫停」，回來按「繼續」。' },
+    { at: ['#now-card'], title: '現在做什麼', text: '三角形是開始或繼續，方塊是結束，兩條直槓是暫停。按鈕分成幾組：這一段、切回其他任務、浮動事項。' },
     { at: ['.hero-floats'], title: '沒有固定時間的事', text: '像吃飯，要做時再按開始。正在做的任務會先暫停，之後可以繼續。' },
     { at: ['.hero-late'], title: '忘了按開始', text: '點一下展開，選任務或浮動事項，填實際開始的時間，就會從那時記起。浮動事項做滿預定長度自動結束，忘了按的起床也在這裡補。' },
     { at: ['#timeline'], title: '今天的安排', text: '左邊是實際的時間，右邊是計畫。晚一點開始沒關係，不用改計畫。' },
@@ -39,7 +39,7 @@ export const TOURS: Record<TourId, TourStep[]> = {
     { at: ['.adjust-bar'], title: '按確認才會儲存', text: '改壞了就按取消，紀錄不會變。' },
   ],
   week: [
-    { at: ['.weeknav'], title: '看其他週', text: '用左右箭頭切換到上一週或下一週。要看更早的某一天，用「跳到日期」。' },
+    { at: ['.weeknav'], title: '看其他週', text: '用左右箭頭切換到上一週或下一週。要看更早或更晚的某一天，打開「月曆」。' },
     { at: ['#month-cal', '[data-cal-toggle]'], title: '月曆', text: '按「月曆」看一整個月，數字是那天完成了幾個習慣，點了就跳到那天。用鍵盤時方向鍵移動，Page Up／Page Down 換月份。' },
     { at: ['#habits-sec'], title: '習慣進度', text: '每週目標算天數，同一天做幾次都算一天。名稱下面是完成的次數與總時數。' },
     { at: ['#days-sec'], title: '每日安排', text: '看每天排了什麼，也可以從這裡前往那一天。' },
