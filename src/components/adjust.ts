@@ -44,7 +44,7 @@ export const insertForm = (defaultStart: string, floats: Float[]) => {
     <legend><span class="add-mark" aria-hidden="true">+</span>插入</legend>
     <p class="hint" id="insert-note">不方便按開始時，插入固定時段。名稱、類型和原本的任務一樣，就算同一次。</p>
     <div class="insert-fields">
-      <label class="field-label" for="new-item">項目<select id="new-item">
+      <label class="field-label" for="new-item">時段<select id="new-item">
         <option value="">新任務</option>
         ${floats.length ? html`<optgroup label="浮動事項（補記）">${floats.map(f => html`<option value=${f.id}>${f.label}</option>`)}</optgroup>` : ''}
       </select></label>

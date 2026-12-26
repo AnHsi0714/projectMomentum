@@ -232,7 +232,7 @@ export function spanOf(r: ActRow): { start: number; end: number } | null {
 /** 重疊：兩邊都標，訊息寫出和誰、從幾點開始重疊 */
 function overlapsOf(rows: ActRow[], spans: { index: number; start: number; end: number }[]): RowProblem[] {
   const out: RowProblem[] = [];
-  const name = (i: number) => rows[i].label.trim() || `活動 ${i + 1}`;
+  const name = (i: number) => rows[i].label.trim() || `時段 ${i + 1}`;
   for (let a = 0; a < spans.length; a++) {
     for (let b = a + 1; b < spans.length; b++) {
       const x = spans[a];

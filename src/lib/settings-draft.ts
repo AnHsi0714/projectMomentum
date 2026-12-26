@@ -197,7 +197,7 @@ function stageUses(sd: SettingsDraft, saved: WeekTemplate, id: string): { day: n
   const out: { day: number; label: string }[] = [];
   for (const day of [1, 2, 3, 4, 5, 6, 0]) {
     const acts: Pick<ActRow, 'label' | 'mode' | 'stage'>[] = sd.days[day]?.rows ?? (saved[day] ?? []).map(a => ({ ...a, stage: a.stage ?? '' }));
-    for (const a of acts) if (a.mode === 'float' && a.stage === id) out.push({ day, label: a.label.trim() || '未命名活動' });
+    for (const a of acts) if (a.mode === 'float' && a.stage === id) out.push({ day, label: a.label.trim() || '未命名時段' });
   }
   return out;
 }
@@ -245,7 +245,7 @@ function typeUses(sd: SettingsDraft, saved: WeekTemplate, id: string): { day: nu
   const out: { day: number; label: string }[] = [];
   for (const day of [1, 2, 3, 4, 5, 6, 0]) {
     const acts: Pick<ActRow, 'label' | 'type'>[] = sd.days[day]?.rows ?? saved[day] ?? [];
-    for (const a of acts) if (a.type === id) out.push({ day, label: a.label.trim() || '未命名活動' });
+    for (const a of acts) if (a.type === id) out.push({ day, label: a.label.trim() || '未命名時段' });
   }
   return out;
 }

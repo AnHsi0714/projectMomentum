@@ -190,7 +190,7 @@ export function initSettingsPage(main: HTMLElement, { render, setMessage, focusS
         d.sleep = DEFAULT_SLEEP_TIME;
         d.theme = DEFAULT_THEMES[d.day] ?? '';
         render();
-        say(`已把${dayName(d.day)}換成預設的活動、主題與就寢時間 ${DEFAULT_SLEEP_TIME}，按儲存後才會生效。`);
+        say(`已把${dayName(d.day)}換成預設的時段、主題與就寢時間 ${DEFAULT_SLEEP_TIME}，按儲存後才會生效。`);
         break;
       case 'undo': {
         if (!undo(sd)) {
@@ -224,7 +224,7 @@ export function initSettingsPage(main: HTMLElement, { render, setMessage, focusS
         const days = state.copyTo.filter(day => day !== from);
         if (!days.length) return fail('請先勾選要複製到哪幾天。');
         const names = days.map(dayName).join('、');
-        if (!confirm(`${names}原本的活動、就寢時間與主題會換成${dayName(from)}的（按儲存後才生效）。確定要複製嗎？`)) return;
+        if (!confirm(`${names}原本的時段、就寢時間與主題會換成${dayName(from)}的（按儲存後才生效）。確定要複製嗎？`)) return;
         remember();
         const src = dayDraft(sd, from, settings.template);
         for (const day of days) copyRowsFrom(dayDraft(sd, day, settings.template), src);
@@ -255,7 +255,7 @@ export function initSettingsPage(main: HTMLElement, { render, setMessage, focusS
     if (crossing) {
       state.setOpen.day = true;
       render();
-      fail(`有 ${crossing.count} 筆紀錄或特殊日範本的活動跨過 ${parseTimeInput(sd.dayStart)}（例如 ${crossing.first}），換成這個時間會讀不到。請換一個時間。`);
+      fail(`有 ${crossing.count} 筆紀錄或特殊日範本的時段跨過 ${parseTimeInput(sd.dayStart)}（例如 ${crossing.first}），換成這個時間會讀不到。請換一個時間。`);
       focusBad('set-day-start');
       return;
     }
@@ -265,7 +265,7 @@ export function initSettingsPage(main: HTMLElement, { render, setMessage, focusS
       render();
       const d = currentTemplateDraft();
       const rows = new Set(d.problems.map(p => p.index)).size;
-      fail(`${because}特殊日範本「${currentPreset()?.name ?? ''}」有 ${rows} 個活動需要修正，原因已標在欄位下面。`);
+      fail(`${because}特殊日範本「${currentPreset()?.name ?? ''}」有 ${rows} 個時段需要修正，原因已標在欄位下面。`);
       const p = d.problems[0];
       focusBad(`s${p.index}-${p.field}`);
       return;
@@ -286,7 +286,7 @@ export function initSettingsPage(main: HTMLElement, { render, setMessage, focusS
       render();
       const d = currentTemplateDraft();
       const rows = new Set(d.problems.map(p => p.index)).size;
-      fail(`${because}${dayName(bad.day)}有 ${rows} 個活動需要修正，原因已標在欄位下面。`);
+      fail(`${because}${dayName(bad.day)}有 ${rows} 個時段需要修正，原因已標在欄位下面。`);
       const p = d.problems[0];
       focusBad(`s${p.index}-${p.field}`);
       return;
@@ -482,7 +482,7 @@ export function initSettingsPage(main: HTMLElement, { render, setMessage, focusS
       if (users.length) reassignStage(sd, settings.template, s.id, to.id);
       stages.splice(k, 1);
       render();
-      say(`已刪除階段「${s.label}」${users.length ? `，原本用它的 ${users.length} 個活動改到「${to.label}」` : ''}。按儲存後才會生效。`);
+      say(`已刪除階段「${s.label}」${users.length ? `，原本用它的 ${users.length} 個時段改到「${to.label}」` : ''}。按儲存後才會生效。`);
       const next = stages[Math.min(k, stages.length - 1)];
       focusId(`st-${next.id}-label`);
     }
@@ -618,7 +618,7 @@ export function initSettingsPage(main: HTMLElement, { render, setMessage, focusS
       state.setPreset = p.id;
       state.setOpen.template = true;
       render();
-      say(`已新增特殊日範本「${p.name}」${base === '' ? '' : `，活動先照週${DAY_NAMES[Number(base)]}複製一份`}。上面的時間條換成編輯它，名稱可以在這裡改。按儲存後才會生效。`);
+      say(`已新增特殊日範本「${p.name}」${base === '' ? '' : `，時段先照週${DAY_NAMES[Number(base)]}複製一份`}。上面的時間條換成編輯它，名稱可以在這裡改。按儲存後才會生效。`);
       focusId(`ps-${p.id}-name`);
       return;
     }
@@ -631,7 +631,7 @@ export function initSettingsPage(main: HTMLElement, { render, setMessage, focusS
       say(`上面的時間條換成編輯特殊日範本「${p.name}」。`);
       focusStill(main.querySelector<HTMLElement>(`[data-set-preset="${p.id}"]`)!);
     } else if (act === 'load') {
-      if (!confirm(`${dayName(day)}原本的活動會換成特殊日範本「${p.name}」的（就寢時間與主題不變，按儲存後才生效）。確定要載入嗎？`)) return;
+      if (!confirm(`${dayName(day)}原本的時段會換成特殊日範本「${p.name}」的（就寢時間與主題不變，按儲存後才生效）。確定要載入嗎？`)) return;
       remember();
       loadDraftPreset(sd, day, settings.template, p);
       // 載入後換到那個星期，看得到結果

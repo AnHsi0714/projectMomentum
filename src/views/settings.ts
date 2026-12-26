@@ -149,14 +149,14 @@ function actRow(r: ActRow, i: number, d: TemplateDraft, overlaps: RowProblem[], 
         : ''}
       <p class="act-error" id=${errId}>${problems.map(p => html`<span>${p.message}</span>`)}</p>
       <div class="actions">
-        <button type="button" class="btn" data-set-act="delete" data-i=${i}>刪除<span class="sr-only">活動 ${i + 1}${r.label ? `「${r.label}」` : ''}</span></button>
+        <button type="button" class="btn" data-set-act="delete" data-i=${i}>刪除<span class="sr-only">時段 ${i + 1}${r.label ? `「${r.label}」` : ''}</span></button>
       </div>
     </fieldset>
   </li>`;
 }
 
 /** 用到某個階段或類型的活動，寫成一句話；沒有就說沒有 */
-const usedBy = (labels: string[], what = '階段') => (labels.length ? `用到的活動：${labels.join('、')}` : `還沒有活動用這個${what}`);
+const usedBy = (labels: string[], what = '階段') => (labels.length ? `用到的時段：${labels.join('、')}` : `還沒有時段用這個${what}`);
 
 /**
  * 一個先後階段：拖曳把手、名稱、順序（1 到 n）與刪除，下面寫哪些活動用它。和活動一樣，按儲存才生效。
@@ -259,10 +259,10 @@ function presetRow(p: Preset, k: number, dayName: string, dirty: boolean): Templ
   return html`<li class="stage-row preset-row">
     <label class="field-label" for="ps-${p.id}-name">名稱<input type="text" id="ps-${p.id}-name" data-preset-name=${k}
       maxlength=${PRESET_NAME_MAX} autocomplete="off" .value=${live(p.name)} aria-describedby="ps-${p.id}-sum"></label>
-    <button type="button" class="btn" data-preset-act="edit" data-k=${k}>編輯活動<span class="sr-only">：「${p.name}」</span></button>
+    <button type="button" class="btn" data-preset-act="edit" data-k=${k}>編輯時段<span class="sr-only">：「${p.name}」</span></button>
     <button type="button" class="btn" data-preset-act="load" data-k=${k}>載入到${dayName}<span class="sr-only">：「${p.name}」</span></button>
     <button type="button" class="btn" data-preset-act="delete" data-k=${k}>刪除<span class="sr-only">特殊日範本「${p.name}」</span></button>
-    <p class="hint stage-users" id="ps-${p.id}-sum">${dirty ? '活動有未儲存的修改。' : presetSummary(p)}</p>
+    <p class="hint stage-users" id="ps-${p.id}-sum">${dirty ? '時段有未儲存的修改。' : presetSummary(p)}</p>
   </li>`;
 }
 
@@ -318,7 +318,7 @@ export function renderSettings(): TemplateResult {
   const today = logicalDay(currentTime());
   // 今天沒調整過、而且改了今天那個星期：儲存後今天的時間表會跟著變，先寫出來
   const touchesToday = dirtyDays(sd).includes(today.getDay()) && !isAdjusted(dkey(today));
-  return html`${viewHead('設定', '每週範本：每天原定的活動', 'settings')}
+  return html`${viewHead('設定', '作息、類型、習慣與回顧問題', 'settings')}
     <div class="stack set-page">
       ${fold('day', '一天的開始', html`
         <p class="hint" id="day-start-note">還沒到這個時間的凌晨算前一天，就寢時間可以排過午夜。例如設 04:00，凌晨 01:30 就寢還算同一天；
@@ -347,10 +347,10 @@ export function renderSettings(): TemplateResult {
             placeholder="例如 課業與運動日" maxlength=${THEME_MAX} .value=${live(d.theme)} aria-describedby="theme-note"></label>
           <p class="hint" id="theme-note">一句話說明這天的重點，顯示在「今天」頁的日期下面，可以空白。${isThemeDirty(d) ? html`<span class="sr-only">（未儲存）</span>` : ''}</p>
         </div>`}
-        <div class="add-bar"><button type="button" class="btn btn-add" data-set-act="add">${PLUS}新增活動</button></div>
+        <div class="add-bar"><button type="button" class="btn btn-add" data-set-act="add">${PLUS}新增時段</button></div>
         ${d.rows.length
           ? html`<ol class="act-list" role="list">${d.rows.map((r, i) => actRow(r, i, d, overlaps, sd.stages, sd.types))}</ol>`
-          : html`<p class="hint">${preset ? '這個特殊日範本還沒有活動。' : '這一天沒有活動。'}</p>`}
+          : html`<p class="hint">${preset ? '這個特殊日範本還沒有時段。' : '這一天沒有時段。'}</p>`}
         ${preset
           ? ''
           : html`<div class="actions">
@@ -360,7 +360,7 @@ export function renderSettings(): TemplateResult {
       ${fold('copy', '複製到其他天', html`
         <fieldset class="insert-form">
           <legend>從哪一天複製到哪幾天</legend>
-          <p class="hint" id="copy-note">勾選的日子，原本的活動、就寢時間與主題會被換掉。</p>
+          <p class="hint" id="copy-note">勾選的日子，原本的時段、就寢時間與主題會被換掉。</p>
           <div class="insert-fields">
             <label class="field-label" for="copy-from">從<select id="copy-from" .value=${live(String(from))} aria-describedby="copy-note">
               ${WEEK_ORDER.map(day => html`<option value=${day} ?selected=${day === from}>週${DAY_NAMES[day]}</option>`)}
@@ -378,11 +378,11 @@ export function renderSettings(): TemplateResult {
 
       ${fold('presets', '特殊日範本', html`
         <p class="hint" id="preset-note">考試日、出遊日這類和平常不一樣的日子，排好一次存起來，之後在「今天」頁調整時間表時套用到那一天，或在這裡載入成某個星期的每週範本。
-          活動和每週範本一樣，用時間條與清單編輯，不會動到任何星期。只記活動，不含就寢時間與主題。</p>
+          時段和每週範本一樣，用時間條與清單編輯，不會動到任何星期。只記時段，不含就寢時間與主題。</p>
         <div class="add-bar preset-add">
           <label class="field-label" for="preset-base">從哪裡開始<select id="preset-base" aria-describedby="preset-note">
             <option value="">空白</option>
-            ${WEEK_ORDER.map(day => html`<option value=${day}>複製週${DAY_NAMES[day]}的活動</option>`)}
+            ${WEEK_ORDER.map(day => html`<option value=${day}>複製週${DAY_NAMES[day]}的時段</option>`)}
           </select></label>
           <button type="button" class="btn btn-add" data-preset-act="add">${PLUS}新增特殊日範本</button>
         </div>
@@ -409,7 +409,7 @@ export function renderSettings(): TemplateResult {
         </div>`)}
 
       ${fold('types', '類型', html`
-        <p class="hint" id="type-note">活動的類型決定時間表上的螢光筆底色，以及完成時算哪個習慣。底色不夠用時，按色塊最後的「+」用調色盤挑。</p>
+        <p class="hint" id="type-note">時段的類型決定時間表上的螢光筆底色，以及完成時算哪個習慣。底色不夠用時，按色塊最後的「+」用調色盤挑。</p>
         <div class="add-bar"><button type="button" class="btn btn-add" data-type-act="add">${PLUS}新增類型</button></div>
         <ul class="type-list" role="list" aria-describedby="type-note">
           ${sd.types.map((t, k) => typeRow(t, k, sd.habits, typeUsersOf(sd, t.id), sd.colors))}

@@ -589,8 +589,9 @@
   }
 }
 
-// 標題本身就是展開的按鈕：留足觸控高度，前面的三角形跟著展開狀態轉向
-.hero-late-label {
+// 收起來的區塊（忘了按開始、規則頁的細節）：標題本身就是展開的按鈕，留足觸控高度，前面的三角形跟著展開狀態轉向
+.hero-late-label,
+.disclosure {
   display: flex;
   align-items: center;
   gap: 0.5rem;
@@ -2039,6 +2040,10 @@ select {
   margin-top: 0.75rem;
   padding-left: 1.5rem;
   list-style: disc;
+}
+
+.rule-more {
+  margin-top: 0.5rem;
 }
 
 .rule-sub {

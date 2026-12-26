@@ -66,5 +66,5 @@ export function presetActsFromDay(
 export function presetSummary(p: Preset): string {
   const floats = p.acts.filter(a => a.mode === 'float').length;
   const timed = p.acts.length - floats;
-  return [timed ? `${timed} 個任務` : '', floats ? `${floats} 個浮動事項` : ''].filter(Boolean).join('、') || '沒有活動';
+  return [timed ? `${timed} 個任務` : '', floats ? `${floats} 個浮動事項` : ''].filter(Boolean).join('、') || '沒有時段';
 }

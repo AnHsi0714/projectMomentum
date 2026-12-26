@@ -200,8 +200,18 @@
   margin-top: 3rem;
   padding-top: 1rem;
   border-top: 1px solid var(--line-strong);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 1rem;
   color: var(--text-muted);
   font-size: 0.875rem;
+
+  // 標題連到規則頁，新人才知道這幾句從哪來、怎麼用
+  .footer-title {
+    color: var(--accent);
+    font-weight: 700;
+  }
 
   ul {
     display: flex;
