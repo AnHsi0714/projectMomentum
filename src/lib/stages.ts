@@ -18,11 +18,11 @@ export function addQuestion(questions: ReviewQuestion[]): ReviewQuestion {
   return q;
 }
 
-/** 在最前面新增一個類型，回傳它。先不上色、不算習慣，名稱之後再改 */
+/** 在最前面新增一個類型，回傳它。先不上色、不算習慣，可以插入成任務、列在本週卡片，之後再改 */
 export function addType(types: TypeDef[]): TypeDef {
   let n = types.length + 1;
   while (types.some(t => t.label === `新類型 ${n}`)) n++;
-  const t: TypeDef = { id: newId(), label: `新類型 ${n}`, color: 'none' };
+  const t: TypeDef = { id: newId(), label: `新類型 ${n}`, color: 'none', task: true, week: true };
   types.unshift(t);
   return t;
 }

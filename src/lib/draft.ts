@@ -1,9 +1,9 @@
 import type { Block, Entry, Float } from '../types';
 import {
-  blanks, conflicts, copyBlock, dayProblems, durOf, isClock, LIFE_TYPES, mergeTouching, moveBlock, newId,
+  blanks, conflicts, copyBlock, dayProblems, durOf, isClock, mergeTouching, moveBlock, newId,
   resizeBlock, sameTask, sleepOn, sortBlocks, STEP_MIN, touches, pinStart, pinEnd, withPin, type Conflict, type Problem,
 } from './blocks';
-import { isKnownType } from './kinds';
+import { isKnownType, isTaskType } from './kinds';
 import { contentLabel, isAutoWake, logFor, plannedEnd, replaceLog } from './log';
 import { applyDay, baseBlocks, blocksFor, floatsFor, isCanceled, pendingFor } from './schedule';
 import { currentTime, dayStartMin, elapsedMinutes, fmtTime, parseKey, todayKey, toMin } from './time';
@@ -176,7 +176,7 @@ export function setField(d: Draft, index: number, field: 'label' | 'type', value
   for (const i of same) {
     const x = d.blocks[i];
     if (field === 'label') x.label = value;
-    else if (isKnownType(value) && (!LIFE_TYPES.has(value) || isClock(x))) d.blocks[i] = { ...x, type: value };
+    else if (isKnownType(value) && (isTaskType(value) || isClock(x))) d.blocks[i] = { ...x, type: value };
   }
   // 這一列改過，之前標的問題先拿掉，下次儲存會重新檢查
   d.problems = d.problems.filter(p => !same.includes(p.index));
@@ -192,13 +192,13 @@ const PIN_NOTE: Record<Block['mode'], string> = {
 
 /**
  * 釘住或拔掉開始（which 為 start）或結束。兩個都釘是固定時段，都不釘是任務。
- * 生活類型（睡前準備、平日起床）拔掉釘子就不再是時段，所以不能拔；做過的已經有實際的開始與結束，不能再釘
+ * 不能插入成任務的類型（類型的 task，例如睡前準備、平日起床）拔掉釘子就不再是時段，所以不能拔；做過的已經有實際的開始與結束，不能再釘
  */
 export function togglePin(d: Draft, index: number, which: 'start' | 'end'): Result {
   const b = d.blocks[index];
   if (!b) return { ok: false, error: '找不到這個任務。' };
   if (b.rec) return { ok: false, error: `「${nameOf(b)}」已經做過，開始與結束照實際的紀錄，不能釘住。` };
-  if (LIFE_TYPES.has(b.type) && isClock(b)) return { ok: false, error: `「${nameOf(b)}」是固定時段，不能拔掉釘子。` };
+  if (!isTaskType(b.type) && isClock(b)) return { ok: false, error: `「${nameOf(b)}」是固定時段，不能拔掉釘子。` };
   const on = !(which === 'start' ? pinStart(b) : pinEnd(b));
   const next = withPin(b, which, on);
   d.blocks[index] = next;

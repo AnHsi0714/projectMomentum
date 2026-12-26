@@ -18,6 +18,9 @@ export const DEFAULT_SLEEP_TIME = "23:30";
 
 export const DAY_NAMES = ["日", "一", "二", "三", "四", "五", "六"];
 
+/** 畫面上星期的順序：從週一排到週日（DAY_NAMES 是週日開頭）。一週從週一開始，和 lib/time.ts 的 mondayOf 一致 */
+export const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0];
+
 /** 預設的每天主題。實際的在設定檔（settings.json 的 themes），在「設定」頁每週範本的那一天修改 */
 export const DEFAULT_THEMES: Record<number, string> = {
   1: "長時間上課日",

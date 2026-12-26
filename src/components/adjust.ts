@@ -1,6 +1,5 @@
 import { html } from 'lit-html';
 import { ADJUST_NOTE, FIX_NOTE } from '../config/habits';
-import { LIFE_TYPES } from '../lib/blocks';
 import { activeTypes } from '../lib/kinds';
 import { PRESET_NAME_MAX } from '../lib/presets';
 import type { Float, Preset } from '../types';
@@ -26,8 +25,8 @@ export const adjustHint = () => html`<div class="adjust-entry">
   </div>
   <p class="form-msg" id="adjust-msg" role="status"></p>`;
 
-/** 插入時可以選的類型：起床、吃飯、休息是浮動事項或空白，不能插入成任務 */
-const insertTypes = () => activeTypes().filter(t => !LIFE_TYPES.has(t.id));
+/** 插入時可以選的類型：設定頁勾了「可以插入成任務」的（類型的 task）。吃飯這類浮動事項與休息不能 */
+const insertTypes = () => activeTypes().filter(t => t.task);
 
 /** 插入時預先選的類型：臨時行程，被刪掉了就選第一個 */
 const DEFAULT_INSERT_TYPE = 'event';

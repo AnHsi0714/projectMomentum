@@ -23,12 +23,17 @@ export interface CustomColor {
 /**
  * 時段的類型。id 建立後不變，活動與紀錄的 type 指向它，所以改名稱、顏色不用改紀錄。
  * habit 是這個類型的活動完成時算哪個習慣（Habit 的 id），沒有就不算習慣。
+ * task 是調整時間表時能不能插入成任務、把任務改成這個類型。吃飯、洗澡這類生活的事是浮動事項，不能。
+ * week 是要不要把這個類型的時段時間列在「本週」頁的卡片上，和底色分開設定。
+ * 內建的起床、休息兩個都是 false：起床在卡片上另外列，休息就是空白（見 lib/blocks.ts 的 parseTypes）。
  * removed 是已經刪掉、但紀錄裡還有用到的類型：選單不列，舊紀錄照樣顯示名稱與顏色。
  */
 export interface TypeDef {
   id: BlockType;
   label: string;
   color: MarkColor;
+  task: boolean;
+  week: boolean;
   habit?: string;
   removed?: true;
 }

@@ -18,8 +18,8 @@ function times(dk: string, blocks: Block[], typeName: string): TemplateResult {
 }
 
 /**
- * 「本週」頁的一天：起床與有上色的類型（例如上課、深度工作、運動）的時間，照時間先後排列，以及前往那天的箭頭按鈕。
- * 不上色的類型（通勤、吃飯這類生活的事）不列
+ * 「本週」頁的一天：起床與勾了「列在本週卡片」的類型（類型的 week，例如上課、深度工作、運動）的時間，
+ * 照時間先後排列，以及前往那天的箭頭按鈕。起床另外列，內建的起床類型 week 一律是 false
  */
 export function dayCard(d: Date): TemplateResult {
   const day = d.getDay();
@@ -38,7 +38,7 @@ export function dayCard(d: Date): TemplateResult {
   const wakeAt = woke ?? target;
   const facts = [
     ['起床', wake ?? '', wakeAt ? toMin(wakeAt) : Infinity] as [string, string | TemplateResult, number],
-    ...activeTypes().filter(t => t.color !== 'none' && t.id !== 'wake').map(t => row(t.label, t.id)),
+    ...activeTypes().filter(t => t.week).map(t => row(t.label, t.id)),
   ]
     .filter(f => f[2] !== Infinity)
     .sort((a, b) => a[2] - b[2]);

@@ -1,5 +1,5 @@
 import { html, svg, type TemplateResult } from 'lit-html';
-import { DAY_NAMES } from '../config/schedule';
+import { DAY_NAMES, WEEK_ORDER } from '../config/schedule';
 import { habits } from '../lib/kinds';
 import { achievedCount } from '../lib/habits';
 import { addDays, currentTime, dkey, fmtMD, isToday, mondayOf, todayKey } from '../lib/time';
@@ -18,9 +18,6 @@ const monthText = (d: Date) => `${d.getFullYear()}年${d.getMonth() + 1}月`;
 
 const chevron = (dir: 'prev' | 'next') =>
   html`<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">${svg`<path d=${dir === 'prev' ? 'M10.5 2.5L5 8l5.5 5.5' : 'M5.5 2.5L11 8l-5.5 5.5'}/>`}</svg>`;
-
-/** 週一到週日的順序（DAY_NAMES 是週日開頭） */
-const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0];
 
 /** 這個月的格子，一週一列；前後不屬於這個月的是 null */
 function monthWeeks(first: Date): (Date | null)[][] {

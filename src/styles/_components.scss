@@ -2456,6 +2456,18 @@ select {
   }
 }
 
+// 能不能插入成任務、要不要列在本週卡片：兩個勾選排一行，窄的時候換行
+.type-flags {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  gap: 0 1.5rem;
+
+  .check-label {
+    flex: none;
+  }
+}
+
 // 內建類型放刪除鈕的位置改成一行說明，和欄位底部對齊
 .type-builtin {
   margin: 0;

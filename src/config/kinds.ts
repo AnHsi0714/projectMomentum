@@ -26,11 +26,11 @@ export const MARK_CONTRAST = {
 } as const;
 
 /**
- * 預設的類型。除了 BUILTIN_TYPES，其他都能刪除；刪掉之後，程式裡依 id 判斷的功能就用不到，例如：
- *   prep、meal：生活類型，不能插入成任務（見 lib/blocks.ts 的 LIFE_TYPES）。
- *   exercise 運動：舊版的恢復模式只取消這個類型，讀舊紀錄時用到（見 lib/store.ts）。
+ * 預設的類型。除了 BUILTIN_TYPES，其他都能刪除。
+ * 刪掉 exercise 運動之後，只有讀舊版恢復模式的紀錄時用不到它（舊版只取消這個類型，見 lib/store.ts）。
  * 實際的在設定檔（settings.json 的 types），在「設定」頁修改。
- * habit 是對應的習慣 id（見 config/habits.ts 的 DEFAULT_HABITS）。順序就是類型選單的順序
+ * habit 是對應的習慣 id（見 config/habits.ts 的 DEFAULT_HABITS）；task、week 見 types.ts 的 TypeDef。
+ * 順序就是類型選單的順序
  */
 /**
  * 內建類型：程式靠它們運作，只能改名稱與底色，不能刪除。
@@ -41,16 +41,16 @@ export const MARK_CONTRAST = {
 export const BUILTIN_TYPES: ReadonlySet<string> = new Set(['wake', 'rest']);
 
 export const DEFAULT_TYPES: TypeDef[] = [
-  { id: 'deep', label: '深度工作', color: 'yellow', habit: 'project' },
-  { id: 'plan', label: '規劃與回顧', color: 'yellow', habit: 'review' },
-  { id: 'class', label: '上課', color: 'blue' },
-  { id: 'exercise', label: '運動', color: 'coral', habit: 'workout' },
-  { id: 'english', label: '英文', color: 'green', habit: 'english' },
-  { id: 'reading', label: '閱讀', color: 'green', habit: 'reading' },
-  { id: 'commute', label: '通勤', color: 'none' },
-  { id: 'wake', label: '起床', color: 'none', habit: 'sleep' },
-  { id: 'prep', label: '整理、睡前準備', color: 'none' },
-  { id: 'meal', label: '用餐', color: 'none' },
-  { id: 'rest', label: '休息', color: 'none' },
-  { id: 'event', label: '臨時行程', color: 'none' },
+  { id: 'deep', label: '深度工作', color: 'yellow', task: true, week: true, habit: 'project' },
+  { id: 'plan', label: '規劃與回顧', color: 'yellow', task: true, week: true, habit: 'review' },
+  { id: 'class', label: '上課', color: 'blue', task: true, week: true },
+  { id: 'exercise', label: '運動', color: 'coral', task: true, week: true, habit: 'workout' },
+  { id: 'english', label: '英文', color: 'green', task: true, week: true, habit: 'english' },
+  { id: 'reading', label: '閱讀', color: 'green', task: true, week: true, habit: 'reading' },
+  { id: 'commute', label: '通勤', color: 'none', task: true, week: false },
+  { id: 'wake', label: '起床', color: 'none', task: false, week: false, habit: 'sleep' },
+  { id: 'prep', label: '整理、睡前準備', color: 'none', task: false, week: false },
+  { id: 'meal', label: '用餐', color: 'none', task: false, week: false },
+  { id: 'rest', label: '休息', color: 'none', task: false, week: false },
+  { id: 'event', label: '臨時行程', color: 'none', task: true, week: false },
 ];

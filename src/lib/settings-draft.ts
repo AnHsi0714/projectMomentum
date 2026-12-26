@@ -1,4 +1,4 @@
-import { DAY_NAMES } from '../config/schedule';
+import { DAY_NAMES, WEEK_ORDER } from '../config/schedule';
 import { isDayStart, newId, parseTimeInput, sleepTimeOf } from './blocks';
 import { clockMin, dayStartMin, setDayStart } from './time';
 import { MARK_COLORS } from '../config/kinds';
@@ -84,7 +84,7 @@ export const colorsDirty = (sd: SettingsDraft): boolean => colorsText(sd.colors)
 
 /** 有沒儲存變更的星期，照週一到週日排 */
 export const dirtyDays = (sd: SettingsDraft): number[] =>
-  [1, 2, 3, 4, 5, 6, 0].filter(day => {
+  WEEK_ORDER.filter(day => {
     const d = sd.days[day];
     return d ? isTemplateDirty(d) : false;
   });
@@ -195,7 +195,7 @@ export function undo(sd: SettingsDraft): boolean {
 /** 一週裡（從週一起）用到階段 id 的浮動事項，附上星期幾。看的是草稿裡的內容 */
 function stageUses(sd: SettingsDraft, saved: WeekTemplate, id: string): { day: number; label: string }[] {
   const out: { day: number; label: string }[] = [];
-  for (const day of [1, 2, 3, 4, 5, 6, 0]) {
+  for (const day of WEEK_ORDER) {
     const acts: Pick<ActRow, 'label' | 'mode' | 'stage'>[] = sd.days[day]?.rows ?? (saved[day] ?? []).map(a => ({ ...a, stage: a.stage ?? '' }));
     for (const a of acts) if (a.mode === 'float' && a.stage === id) out.push({ day, label: a.label.trim() || '未命名時段' });
   }
@@ -243,7 +243,7 @@ export function questionsToSave(sd: SettingsDraft, saved: ReviewQuestion[], answ
 /** 一週裡（從週一起）用到這個類型的活動，附上星期幾。看的是草稿裡的內容 */
 function typeUses(sd: SettingsDraft, saved: WeekTemplate, id: string): { day: number; label: string }[] {
   const out: { day: number; label: string }[] = [];
-  for (const day of [1, 2, 3, 4, 5, 6, 0]) {
+  for (const day of WEEK_ORDER) {
     const acts: Pick<ActRow, 'label' | 'type'>[] = sd.days[day]?.rows ?? saved[day] ?? [];
     for (const a of acts) if (a.type === id) out.push({ day, label: a.label.trim() || '未命名時段' });
   }
@@ -271,7 +271,7 @@ export function typesToSave(sd: SettingsDraft, saved: TypeDef[], used: Set<strin
   const habitIds = new Set(sd.habits.map(h => h.id));
   const colorIds = new Set<string>([...MARK_COLORS.map(c => c.id), ...sd.colors.map(c => c.id)]);
   const clean = (t: TypeDef): TypeDef => {
-    const out: TypeDef = { id: t.id, label: t.label, color: colorIds.has(t.color) ? t.color : 'none' };
+    const out: TypeDef = { id: t.id, label: t.label, color: colorIds.has(t.color) ? t.color : 'none', task: t.task, week: t.week };
     if (t.habit && habitIds.has(t.habit)) out.habit = t.habit;
     return out;
   };
@@ -323,7 +323,7 @@ export function checkSettingsDraft(sd: SettingsDraft, saved: WeekTemplate): Sett
   const prev = dayStartMin();
   if (moved) setDayStart(clockMin(start!));
   try {
-    const days = moved ? [1, 2, 3, 4, 5, 6, 0] : dirtyDays(sd);
+    const days = moved ? WEEK_ORDER : dirtyDays(sd);
     const ids = sd.stages.map(s => s.id);
     const typeIds = sd.types.map(t => t.id);
     for (const day of days) {

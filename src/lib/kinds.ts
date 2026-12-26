@@ -28,6 +28,9 @@ export const isKnownType = (v: unknown): v is BlockType => typeof v === 'string'
 /** 還在用的類型（刪掉的不列），依選單的順序 */
 export const activeTypes = (): TypeDef[] => settings.types.filter(t => !t.removed);
 
+/** 調整時間表時能插入成任務的類型（類型的 task）。找不到的類型當作可以，和舊紀錄一樣照樣顯示 */
+export const isTaskType = (id: BlockType): boolean => typeDef(id)?.task ?? true;
+
 /**
  * 螢光筆底色的 class，例如 hl-yellow；不上色或找不到類型時是空字串。
  * types 是設定頁的草稿，沒給就照存好的設定

@@ -100,8 +100,11 @@ export const newId = (): string => `t${Date.now().toString(36)}${Math.random().t
 
 // 固定與分類
 
-/** 不能當成任務類型的生活類型：起床、洗澡、吃飯是浮動事項，休息是空白 */
-export const LIFE_TYPES: ReadonlySet<BlockType> = new Set(['wake', 'prep', 'meal', 'rest']);
+/**
+ * 舊版寫死的生活類型：起床、洗澡、吃飯是浮動事項，休息是空白。現在改看類型的 task（見 types.ts 的 TypeDef），
+ * 這份只在讀舊資料時用：舊設定檔的類型沒有 task 時照它補，舊紀錄裡不是固定的這些時段拿掉
+ */
+const LEGACY_LIFE_TYPES: ReadonlySet<BlockType> = new Set(['wake', 'prep', 'meal', 'rest']);
 
 /** 固定時段：照時鐘自動開始與結束，不能拖動，到了結束時間就算完成 */
 export const isClock = (b: Pick<Block, 'mode'>): boolean => b.mode === 'clock';
@@ -231,13 +234,17 @@ export function parseHabits(raw: unknown, fallback: Habit[]): Habit[] {
 
 /**
  * 讀取類型。不是陣列或有一個格式不對、id 重複時整份用 fallback。顏色不是內建色也不是自訂色（colors）的當成不上色，
- * 對應到不存在的習慣（habits 裡沒有）就不算習慣。空陣列是刪光了，照樣是空的
+ * 對應到不存在的習慣（habits 裡沒有）就不算習慣。空陣列是刪光了，照樣是空的。
+ * 舊設定檔沒有 task、week：task 照舊版的生活類型名單（LEGACY_LIFE_TYPES），week 看有沒有上色，和舊版的畫面一樣。
+ * 內建類型的 task、week 一律是 false（見 types.ts 的 TypeDef）
  */
 export function parseTypes(raw: unknown, fallback: TypeDef[], habits: Habit[], colors: CustomColor[] = []): TypeDef[] {
   const habitIds = new Set(habits.map(h => h.id));
   const colorIds = new Set([...PRESET_IDS, ...colors.map(c => c.id)]);
   const clean = (t: TypeDef): TypeDef => {
-    const out: TypeDef = { id: t.id, label: t.label, color: colorIds.has(t.color) ? t.color : 'none' };
+    const color = colorIds.has(t.color) ? t.color : 'none';
+    const builtin = BUILTIN_TYPES.has(t.id);
+    const out: TypeDef = { id: t.id, label: t.label, color, task: !builtin && t.task, week: !builtin && t.week };
     if (t.habit && habitIds.has(t.habit)) out.habit = t.habit;
     if (t.removed) out.removed = true;
     return out;
@@ -245,8 +252,11 @@ export function parseTypes(raw: unknown, fallback: TypeDef[], habits: Habit[], c
   const list = Array.isArray(raw)
     ? raw.map(t => {
         if (!isRecord(t) || !isBlockType(t.id) || typeof t.label !== 'string' || !t.label.trim()) return null;
+        const color = typeof t.color === 'string' ? t.color : 'none';
         return clean({
-          id: t.id, label: t.label.trim(), color: typeof t.color === 'string' ? t.color : 'none',
+          id: t.id, label: t.label.trim(), color,
+          task: typeof t.task === 'boolean' ? t.task : !LEGACY_LIFE_TYPES.has(t.id),
+          week: typeof t.week === 'boolean' ? t.week : color !== 'none',
           ...(typeof t.habit === 'string' ? { habit: t.habit } : {}),
           ...(t.removed === true ? { removed: true as const } : {}),
         });
@@ -359,7 +369,7 @@ const isLegacyBlank = (row: unknown): boolean =>
   Array.isArray(row) && (row[3] === 'free' || (typeof row[2] === 'string' && row[2].trim() === '彈性時間'));
 
 /** 舊紀錄裡不是固定的起床、洗澡、吃飯、休息，現在是浮動事項或空白，不放在時間表上 */
-const isLife = (b: Block): boolean => LIFE_TYPES.has(b.type) && !isClock(b);
+const isLife = (b: Block): boolean => LEGACY_LIFE_TYPES.has(b.type) && !isClock(b);
 
 /**
  * 檢查從備份或檔案讀進來的一天時間表。有一列格式不對就回傳 null，

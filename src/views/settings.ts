@@ -3,7 +3,7 @@ import { ifDefined } from 'lit-html/directives/if-defined.js';
 import { live } from 'lit-html/directives/live.js';
 import { BUILTIN_TYPES, MARK_COLORS } from '../config/kinds';
 import { STRIP_KEYS } from '../config/tour';
-import { ANY_STAGE, DAY_NAMES } from '../config/schedule';
+import { ANY_STAGE, DAY_NAMES, WEEK_ORDER } from '../config/schedule';
 import { parseTimeInput, sleepRange, TARGET_RANGE, THEME_MAX } from '../lib/blocks';
 import { colorName, markClass, typeLabel } from '../lib/kinds';
 import { dayEndMin, dayStartMin, fmtTime, currentTime, dkey, isNextDay, logicalDay } from '../lib/time';
@@ -25,9 +25,6 @@ import type { Block, BlockType, CustomColor, Habit, Mode, Preset, ReviewQuestion
 // 輸入時改草稿並重畫（時間條、卡片標題與重疊跟著變），欄位用 live() 綁定，重畫不會打斷打字。
 // 按鈕與欄位的事件由 settings-page.ts 依 data-set-* 處理。訊息區（.form-msg）由那裡直接寫入文字，
 // 放在貼在視窗底部的儲存列裡，捲到哪裡都看得到。
-
-/** 星期的順序：從週一排到週日 */
-export const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0];
 
 /** 釘子的組合怎麼稱呼：卡片標題與閱讀器用 */
 const PIN_LABEL: Record<Exclude<Mode, 'float'>, string> = { clock: '固定', start: '釘住開始', end: '釘住結束', press: '任務' };
@@ -236,7 +233,8 @@ function swatches(t: TypeDef, k: number, colors: CustomColor[]): TemplateResult 
 const pickerValue = (t: TypeDef, colors: CustomColor[]): string => colors.find(c => c.id === t.color)?.light ?? '#8fd3e0';
 
 /**
- * 一個類型：名稱、算哪個習慣與刪除（內建的起床、休息不能刪，改寫一行說明），下面是底色的色塊、樣本與哪些活動用它。
+ * 一個類型：名稱、算哪個習慣與刪除（內建的起床、休息不能刪，改寫一行說明），下面是底色的色塊、
+ * 能不能插入成任務與要不要列在本週卡片的勾選（內建的不顯示，兩個都固定不行），最後是樣本與哪些活動用它。
  * 名稱打完離開欄位才改（見 settings-page.ts）。每週範本還在用的類型，按刪除時會說明要先改掉
  */
 function typeRow(t: TypeDef, k: number, habits: Habit[], users: string[], colors: CustomColor[]): TemplateResult {
@@ -251,6 +249,14 @@ function typeRow(t: TypeDef, k: number, habits: Habit[], users: string[], colors
       ? html`<p class="hint type-builtin">內建，不能刪除</p>`
       : html`<button type="button" class="btn icon-btn icon-quiet is-danger" data-type-act="delete" data-k=${k} title="刪除"><span class="sr-only">刪除類型「${t.label}」</span>${TRASH}</button>`}
     ${swatches(t, k, colors)}
+    ${BUILTIN_TYPES.has(t.id)
+      ? ''
+      : html`<div class="type-flags">
+          <label class="check-label" for="ty-${t.id}-task"><input type="checkbox" id="ty-${t.id}-task" data-type-task=${k}
+            .checked=${live(t.task)} aria-describedby="type-flags-note"><span>可以插入成任務</span></label>
+          <label class="check-label" for="ty-${t.id}-week"><input type="checkbox" id="ty-${t.id}-week" data-type-week=${k}
+            .checked=${live(t.week)} aria-describedby="type-flags-note"><span>列在本週卡片</span></label>
+        </div>`}
     <p class="hint type-sample">樣本：<span class="mark ${markClass(t.id, [t])}">${t.label}</span>・${usedBy(users, '類型')}</p>
   </li>`;
 }
@@ -433,6 +439,7 @@ export function renderSettings(): TemplateResult {
 
       ${fold('types', '類型', `時段的類型，決定螢光筆底色與完成時算哪個習慣。目前有 ${sd.types.filter(t => !t.removed).length} 個。`, html`
         <p class="hint" id="type-note">時段的類型決定時間表上的螢光筆底色，以及完成時算哪個習慣。底色不夠用時，按色塊最後的「+」用調色盤挑。</p>
+        <p class="hint" id="type-flags-note">吃飯這類用浮動事項按開始的事，取消「可以插入成任務」，調整時間表時就不會出現在插入的選單裡。勾了「列在本週卡片」的，「本週」頁每天的卡片會列出它的時段時間。</p>
         <div class="add-bar"><button type="button" class="btn btn-add" data-type-act="add">${PLUS}新增類型</button></div>
         <ul class="type-list" role="list" aria-describedby="type-note">
           ${sd.types.map((t, k) => typeRow(t, k, sd.habits, typeUsersOf(sd, t.id), sd.colors))}

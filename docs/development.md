@@ -43,7 +43,7 @@
   "sleep": { "0": "23:30", "1": "23:00", "2": "23:00", "3": "23:00", "4": "23:00", "5": "23:55", "6": "23:30" },
   "themes": { "1": "長時間上課日", "2": "", "5": "自主專案與運動日" },
   "questions": [{ "id": "q1", "text": "本週完成了什麼？有沒有達成原定的目標？" }, { "id": "t5x2k9ab", "text": "舊的問題", "removed": true }],
-  "types": [{ "id": "deep", "label": "深度工作", "color": "yellow", "habit": "project" }, { "id": "t8f2m1qz", "label": "社團", "color": "purple", "removed": true }],
+  "types": [{ "id": "deep", "label": "深度工作", "color": "yellow", "task": true, "week": true, "habit": "project" }, { "id": "t8f2m1qz", "label": "社團", "color": "purple", "task": true, "week": false, "removed": true }],
   "habits": [{ "id": "project", "name": "深度工作", "target": 4, "detail": "" }],
   "colors": [{ "id": "c8k2m1qz", "light": "#8fd3e0", "dark": "#206573" }],
   "presets": [{ "id": "t9a1b2cd", "name": "考試日", "acts": [{ "id": "exam", "label": "期末考", "type": "class", "mode": "clock", "start": "09:00", "minutes": 120 }] }],
@@ -102,9 +102,12 @@
   - `id` 建立後不變，活動與紀錄的 `type` 照 id 存，所以改名稱、顏色不用改紀錄。內建的 id 是英文（`deep`、`wake`），新增的是亂數。
   - `color` 是 `kinds.ts` 的 `MARK_COLORS` 裡的一個（`none` 是不上色），或 `colors` 裡某個自訂色的 id。都不是的讀進來當成不上色。
   - `habit` 是這個類型的活動完成時算哪個習慣（`habits` 的 id），沒有就不算。
+  - `task` 是設定頁的「可以插入成任務」：`false` 的類型（例如吃飯）調整時間表時不能插入成任務，任務也不能改成它；排成固定的不能拔掉釘子。規則頁的取捨順序把這些類型的名稱列在「日常需要」後面。
+  - `week` 是設定頁的「列在本週卡片」：`true` 的類型，「本週」頁每天的卡片會列出它的時段時間。
+  - 舊設定檔沒有 `task`、`week` 時：`wake`、`prep`、`meal`、`rest` 的 `task` 是 `false`，其他是 `true`；有上色的 `week` 是 `true`。和加這兩個欄位之前的畫面一樣。
   - `removed` 是刪掉、但紀錄（`schedules`、`pending`、`log`）還用到的類型：選單不列，舊紀錄照樣顯示名稱與顏色。沒用到的刪掉就直接拿掉。
-  - 內建的 `wake` 起床與 `rest` 休息（`config/kinds.ts` 的 `BUILTIN_TYPES`）不能刪，只能改名稱與底色：自動記起床、起床達標靠 `wake`，任務之間的空白就是休息。設定檔裡少了或標了 `removed`，讀取時補回來。
-  - 其他類型都能刪。程式裡依 id 判斷的功能（`prep`／`meal` 不能插入成任務），類型刪掉之後就用不到。
+  - 內建的 `wake` 起床與 `rest` 休息（`config/kinds.ts` 的 `BUILTIN_TYPES`）不能刪，只能改名稱與底色：自動記起床、起床達標靠 `wake`，任務之間的空白就是休息。設定檔裡少了或標了 `removed`，讀取時補回來。兩個的 `task`、`week` 一律是 `false`，設定頁不顯示這兩個勾選。
+  - 其他類型都能刪。
   - 紀錄裡的類型讀取時只檢查是不是文字，不檢查設定裡有沒有：設定檔壞掉退回預設時，用到自訂類型的紀錄才不會不見，找不到的照 id 顯示、不上色。
 - `colors` 是在設定頁用調色盤新增的螢光筆顏色，`light`、`dark` 是淺色與深色模式各用的色碼。
   - 由挑的顏色只調亮度算出來，兩個模式的文字 4.5:1、把手與重疊框 3:1 都合格（`lib/color.ts` 的 `fitMark`）。讀進來時再算一次，被手改成不合格的會調回合格。

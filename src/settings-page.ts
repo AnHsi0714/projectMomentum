@@ -403,7 +403,7 @@ export function initSettingsPage(main: HTMLElement, { render, setMessage, focusS
     const t = e.target as HTMLElement;
     if (currentRoute() !== 'settings') return;
     const d = t.dataset;
-    const keys = ['sf', 'stageLabel', 'stageOrder', 'quesText', 'quesOrder', 'typeLabel', 'typeColor', 'typeHabit', 'typePick', 'habitName', 'habitTarget', 'habitOrder', 'presetName'];
+    const keys = ['sf', 'stageLabel', 'stageOrder', 'quesText', 'quesOrder', 'typeLabel', 'typeColor', 'typeHabit', 'typeTask', 'typeWeek', 'typePick', 'habitName', 'habitTarget', 'habitOrder', 'presetName'];
     if (keys.some(k => d[k] !== undefined) || t.id === 'set-sleep' || t.id === 'set-theme' || t.id === 'set-day-start') {
       remember();
     }
@@ -697,7 +697,7 @@ export function initSettingsPage(main: HTMLElement, { render, setMessage, focusS
     if (currentRoute() !== 'settings' || !state.sdraft) return;
     const list = state.sdraft.types;
     const d = t.dataset;
-    const ty = list[Number(d.typeLabel ?? d.typeColor ?? d.typeHabit)];
+    const ty = list[Number(d.typeLabel ?? d.typeColor ?? d.typeHabit ?? d.typeTask ?? d.typeWeek)];
     if (!ty) return;
     if (d.typeLabel !== undefined) {
       const label = t.value.trim();
@@ -713,6 +713,10 @@ export function initSettingsPage(main: HTMLElement, { render, setMessage, focusS
     } else if (d.typeHabit !== undefined) {
       if (t.value) ty.habit = t.value;
       else delete ty.habit;
+    } else if (d.typeTask !== undefined) {
+      ty.task = t.checked;
+    } else if (d.typeWeek !== undefined) {
+      ty.week = t.checked;
     }
     render();
   });

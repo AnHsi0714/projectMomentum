@@ -1,7 +1,7 @@
 import { html, nothing, type TemplateResult } from 'lit-html';
 import { live } from 'lit-html/directives/live.js';
 import { MARK_COLORS } from '../config/kinds';
-import { LIFE_TYPES, isClock, pinEnd, pinStart, sleepOn } from '../lib/blocks';
+import { isClock, pinEnd, pinStart, sleepOn } from '../lib/blocks';
 import { draftConflicts, isRunningRow, rowContent, type Draft } from '../lib/draft';
 import { activeTypes, habitOf, markClass, typeLabel } from '../lib/kinds';
 import { settings } from '../lib/store';
@@ -58,7 +58,7 @@ function editRow(d: Draft, i: number, now: Date, clash: boolean): TemplateResult
   const badge = running ? '進行中' : b.rec ? (b.rec.float ? '浮動' : '') : past ? (locked ? '已過' : '沒做') : '';
   const canDone = !locked && !b.rec?.float && (!!b.rec || toMin(b.start) <= elapsed);
   const dur = fmtDur(toMin(b.end) - toMin(b.start));
-  const types: BlockType[] = activeTypes().map(t => t.id).filter(t => !LIFE_TYPES.has(t) || t === b.type);
+  const types: BlockType[] = activeTypes().filter(t => t.task || t.id === b.type).map(t => t.id);
   if (!types.includes(b.type)) types.push(b.type);
   return html`<li class="slot slot-edit ${past ? 'is-past' : ''} ${mine.length ? 'has-error' : ''} ${locked ? 'is-locked' : ''} ${clash ? 'is-clash' : ''}" data-i=${i}>
     <span class="edit-time"><span class="edit-when">${timeRange(b.start, b.end)}</span><span class="edit-dur">${dur}</span>${badge
