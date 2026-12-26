@@ -1490,12 +1490,8 @@
 }
 
 // 側欄的「恢復模式」：說明在上，每個能取消的時段一個勾選，名稱照類型上色，時間寫在後面
-#recover-box > .hint {
-  margin-block: 0.25rem 0.5rem;
-}
-
-#recover-box > .btn + .recover-list {
-  margin-top: 0.5rem;
+#recover-box > .recover-list {
+  margin-top: 0.25rem;
 }
 
 .recover-name {

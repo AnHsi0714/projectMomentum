@@ -23,29 +23,31 @@ export function recoverChoices(dk: string, blocks: Block[], now: Date): Block[] 
 }
 
 /**
- * 「今天」頁的恢復模式：平常只有「啟用恢復模式」，按了才列出能取消的時段，每個一個勾選，勾了就取消。
- * 有取消的時段時一直展開，才看得到、改得回來。沒有能勾的時段時整節不顯示
+ * 「今天」頁的恢復模式：標題本身是展開的按鈕（右邊有箭頭），粗線在標題下面，和旁邊的今日達標、待辦事項一樣，說明寫在線下。
+ * 展開才列出能取消的時段，每個一個勾選，勾了就取消。
+ * 有取消的時段時一直展開，才看得到、改得回來；這時標題不再是按鈕，說明改成取消了哪些。沒有能勾的時段時整節不顯示
  */
 export function recoverBox(dk: string, blocks: Block[], now: Date): TemplateResult | '' {
   const list = recoverChoices(dk, blocks, now);
   if (!list.length) return '';
-  const anyCanceled = list.some(b => isCanceled(dk, b));
-  const open = anyCanceled || state.recoverOpen === dk;
-  return html`<section class="sec" id="recover-box">
-    <h2 id="recover-title">恢復模式</h2>
-    <p class="hint" id="recover-note">${RECOVER_NOTE}</p>
-    ${anyCanceled
-      ? ''
-      : html`<button type="button" class="btn btn-text" data-recover-toggle aria-expanded=${open ? 'true' : 'false'} aria-controls="recover-list">${open ? '收起' : '啟用恢復模式'}</button>`}
-    ${open
-      ? html`<ul class="habits recover-list" id="recover-list" role="list" aria-labelledby="recover-title">
-          ${repeat(list, b => b.id, b => html`<li class="habit">
+  const canceled = list.filter(b => isCanceled(dk, b));
+  const open = canceled.length > 0 || state.recoverOpen === dk;
+  const sum = canceled.length ? `已取消 ${canceled.length} 個時段，不算沒做。取消勾選就改回來。` : RECOVER_NOTE;
+  return html`<section class="sec fold ${open ? 'is-open' : ''}" id="recover-box" aria-labelledby="recover-title">
+    ${canceled.length
+      ? html`<h2 id="recover-title">恢復模式</h2>`
+      : html`<h2 id="recover-title"><button type="button" class="fold-btn" data-recover-toggle aria-expanded=${open ? 'true' : 'false'}
+          aria-controls="recover-list" aria-describedby="recover-note">恢復模式</button></h2>`}
+    <p class="hint" id="recover-note">${sum}</p>
+    <ul class="habits recover-list" id="recover-list" role="list" aria-labelledby="recover-title" ?hidden=${!open}>
+      ${open
+        ? repeat(list, b => b.id, b => html`<li class="habit">
             <label class="check-label">
               <input type="checkbox" data-recover=${b.id} .checked=${live(isCanceled(dk, b))}>
               <span class="recover-name"><span class="mark-text ${markClass(b.type)}">${b.label}</span><span class="recover-time">${timeRange(b.start, b.end)}</span></span>
             </label>
-          </li>`)}
-        </ul>`
-      : ''}
+          </li>`)
+        : ''}
+    </ul>
   </section>`;
 }
