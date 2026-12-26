@@ -57,9 +57,15 @@ export function refStatus(dk: string, ref: string, now: Date): Status {
   return last.cut ? 'cut' : 'done';
 }
 
-/** 分鐘數 m 正在進行的固定時段，沒有是 undefined。這段時間照時鐘走，不能開始或繼續任務 */
-export const fixedAt = (blocks: Block[], m: number): Block | undefined =>
-  blocks.find(b => isClock(b) && toMin(b.start) <= m && m < toMin(b.end));
+/**
+ * 這一天照時鐘走的固定時段。恢復模式取消的不算：取消了就當作沒有這段，
+ * 不會擋住開始、不會讓正在做的任務自動結束，補記時也不用避開
+ */
+export const liveClocks = (dk: string, blocks: Block[]): Block[] => blocks.filter(b => isClock(b) && !isCanceled(dk, b));
+
+/** 分鐘數 m 正在進行的固定時段（取消的不算），沒有是 undefined。這段時間照時鐘走，不能開始或繼續任務 */
+export const fixedAt = (dk: string, blocks: Block[], m: number): Block | undefined =>
+  liveClocks(dk, blocks).find(b => toMin(b.start) <= m && m < toMin(b.end));
 
 /** 已經做了幾分鐘（只算結束了的紀錄） */
 export const spentOn = (dk: string, ref: string): number =>
@@ -325,9 +331,9 @@ export function lateStartProblem(dk: string, blocks: Block[], at: number, now: D
   if (running(dk)) return '現在已經有正在進行的紀錄，先按結束再補記。';
   const lastEnd = Math.max(0, ...logFor(dk).map(e => toMin(e.end ?? e.start)));
   if (at < lastEnd) return `前一段紀錄到 ${fmtTime(lastEnd)} 才結束，補記的開始時間要在這之後。更早的請在調整時間表裡改。`;
-  const during = fixedAt(blocks, at);
+  const during = fixedAt(dk, blocks, at);
   if (during) return `${fmtTime(at)} 是固定時段「${during.label}」，任務要在 ${during.end} 它結束後才能開始。`;
-  const fixed = blocks.find(b => isClock(b) && toMin(b.start) > at && toMin(b.start) <= m);
+  const fixed = liveClocks(dk, blocks).find(b => toMin(b.start) > at && toMin(b.start) <= m);
   if (fixed) return `${fmtTime(at)} 到現在之間有固定時段「${fixed.label}」，請在調整時間表裡補記。`;
   return null;
 }
@@ -366,9 +372,9 @@ export function lateFloatSpan(dk: string, blocks: Block[], f: Float, at: number,
   }
   const inside = log.find(e => toMin(e.start) <= at && at < (e.end ? toMin(e.end) : m));
   if (inside) return `${fmtTime(at)} 正在做「${entryName(dk, inside)}」，請換一個時間，或在調整時間表裡改。`;
-  const fixed = blocks.find(b => isClock(b) && toMin(b.start) <= at && at < toMin(b.end));
+  const fixed = fixedAt(dk, blocks, at);
   if (fixed) return `${fmtTime(at)} 是固定時段「${fixed.label}」，請換一個時間，或在調整時間表裡改。`;
-  const later = [...log.map(e => toMin(e.start)), ...blocks.filter(isClock).map(b => toMin(b.start))].filter(t => t > at && t <= m);
+  const later = [...log.map(e => toMin(e.start)), ...liveClocks(dk, blocks).map(b => toMin(b.start))].filter(t => t > at && t <= m);
   const stop = Math.min(at + f.minutes, ...later);
   return stop >= m && !later.length ? {} : { end: stop };
 }
@@ -476,7 +482,7 @@ export function plannedEnd(dk: string, e: Entry, blocks: Block[], floats: Float[
 }
 
 /**
- * 固定時段照時鐘走：正在進行的紀錄碰到固定時段開始（或就寢），就在那個時間自動結束。
+ * 固定時段照時鐘走：正在進行的紀錄碰到固定時段開始（或就寢），就在那個時間自動結束。恢復模式取消的固定時段不算。
  * 畫面重畫前呼叫，有改動就存檔。回傳有沒有改動。
  */
 export function settle(dk: string, blocks: Block[], now: Date): boolean {
@@ -484,7 +490,7 @@ export function settle(dk: string, blocks: Block[], now: Date): boolean {
   if (!r) return false;
   const m = elapsedMinutes(dk, now);
   const s = toMin(r.start);
-  const stops = blocks.filter(isClock).map(b => toMin(b.start)).filter(t => t > s && t <= m);
+  const stops = liveClocks(dk, blocks).map(b => toMin(b.start)).filter(t => t > s && t <= m);
   const sleep = sleepOn(dk);
   if (m >= sleep) stops.push(sleep);
   if (!stops.length) return false;

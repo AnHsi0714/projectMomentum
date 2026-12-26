@@ -4,7 +4,6 @@ import { markClass } from '../lib/kinds';
 import {
   currentContent, cutTasks, entriesOf, entryName, fixedAt, floatsLeft, lateFloats, logFor, nextContent, nextTask, plannedEnd, previousTask, remainingOf, running,
 } from '../lib/log';
-import { isCanceled } from '../lib/schedule';
 import { state } from '../state';
 import { fmtDur, fmtTime, nowMin, toMin } from '../lib/time';
 import type { Block, Entry, Float } from '../types';
@@ -82,13 +81,12 @@ function runningBody(m: number, dk: string, r: Entry, planEnd: number, nxt: Bloc
     ${actions}`;
 }
 
-/** 固定時段（上課、通勤）照時鐘：名稱、時間、還剩多久、進度尺 */
+/** 固定時段（上課、通勤）照時鐘：名稱、時間、還剩多久、進度尺。恢復模式取消的不會走到這裡（見 fixedAt） */
 function fixedBody(m: number, dk: string, cur: Block, nxt: Block | undefined): TemplateResult {
   const s = toMin(cur.start);
   const e = toMin(cur.end);
-  const canceled = isCanceled(dk, cur);
-  return html`<p class="hero-eyebrow">現在・固定${canceled ? html`<span class="badge">取消</span>` : ''}</p>
-    <h2 class="hero-title ${markClass(cur.type)} ${canceled ? 'is-canceled' : ''}">${cur.label}</h2>
+  return html`<p class="hero-eyebrow">現在・固定</p>
+    <h2 class="hero-title ${markClass(cur.type)}">${cur.label}</h2>
     <p class="hero-time">${timeRange(cur.start, cur.end)}</p>
     <p class="hero-count"><span class="hero-count-label">還剩</span> <span class="hero-count-value">${fmtDur(e - m)}</span></p>
     ${meter(m, s, e)}
@@ -206,7 +204,8 @@ export function hero(now: Date, dk: string, blocks: Block[], floats: Float[], ad
   const m = nowMin(now);
   const r = running(dk);
   const next = nextTask(dk, blocks, now);
-  const fixed = fixedAt(blocks, m);
+  // 恢復模式取消的固定時段不算，那段時間和休息一樣可以開始任務
+  const fixed = fixedAt(dk, blocks, m);
   const upcoming = blocks.find(b => toMin(b.start) > m && !isClock(b)) ?? next;
   let body: TemplateResult;
   /** 休息時可以補記的任務：列出開始、繼續按鈕的那些 */

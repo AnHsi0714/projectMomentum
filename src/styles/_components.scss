@@ -689,10 +689,6 @@
 .hero-title {
   text-decoration-thickness: 0.34em;
   text-underline-offset: -0.2em;
-
-  &.is-canceled {
-    text-decoration: line-through;
-  }
 }
 
 .legend {

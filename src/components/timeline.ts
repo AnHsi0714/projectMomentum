@@ -143,8 +143,9 @@ function planItem(dk: string, b: Block, now: Date, today: boolean, elapsed: numb
   const end = toMin(b.end);
   const task = !isClock(b);
   const st = task ? statusOf(dk, b, now) : null;
-  const current = !task && today && start <= elapsed && elapsed < end;
   const canceled = isCanceled(dk, b);
+  // 取消的固定時段當作沒有，不標現在，那段時間照休息算
+  const current = !task && !canceled && today && start <= elapsed && elapsed < end;
   const clockDone = !task && habitOf(b) !== null && end <= elapsed && !canceled;
   // 現在已經到了預定時間卻還沒按開始，標出來，不然這段時間看起來像是什麼都沒發生。取消的只標取消，不算沒做
   const due = st === 'todo' && today && start <= elapsed && !canceled;

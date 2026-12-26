@@ -5,7 +5,7 @@ import {
 } from './blocks';
 import { isKnownType } from './kinds';
 import { contentLabel, isAutoWake, logFor, plannedEnd, replaceLog } from './log';
-import { applyDay, baseBlocks, blocksFor, floatsFor, pendingFor } from './schedule';
+import { applyDay, baseBlocks, blocksFor, floatsFor, isCanceled, pendingFor } from './schedule';
 import { currentTime, dayStartMin, elapsedMinutes, fmtTime, parseKey, todayKey, toMin } from './time';
 
 /**
@@ -137,11 +137,13 @@ export function draftMerges(d: Draft): [number, number][] {
  * 做過的彼此重疊一定是衝突，同一段時間不能做兩件事。
  * 其他的重疊（牽涉到計畫或固定時段）只看現在之後的部分：現在之前的計畫只是參考，
  * 例如沒做的任務或通勤和做過的事疊在一起，不用為了它去改。過去的日子因此只檢查做過的。
+ * 恢復模式取消的時段當作沒有，和它重疊不算衝突。
  */
 export function draftConflicts(d: Draft): Conflict[] {
   const elapsed = elapsedMinutes(d.date, currentTime());
   return conflicts(d.blocks)
     .filter(c => !sameItem(d.blocks[c.a], d.blocks[c.b]))
+    .filter(c => ![d.blocks[c.a], d.blocks[c.b]].some(b => !b.rec && isCanceled(d.date, b)))
     .flatMap(c => {
       if (d.blocks[c.a].rec && d.blocks[c.b].rec) return [c];
       const start = Math.max(c.start, elapsed);

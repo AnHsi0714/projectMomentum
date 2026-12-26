@@ -244,7 +244,7 @@ function handleRun(act: string, ref: string | undefined, at: number | undefined,
   if (['start', 'again', 'float', 'switch', 'late'].includes(act) && elapsedMinutes(dk, now) >= sleepOn(dk)) return;
   // 固定時段照時鐘走，進行中不能開始或繼續任務。畫面每 20 秒才重畫，固定時段剛開始時舊的按鈕可能還在；
   // 不擋的話，任務會從固定時段開始的那一刻記起，一路疊在固定時段上，不會自動結束
-  const fixed = ['start', 'again', 'switch'].includes(act) ? fixedAt(blocks, elapsedMinutes(dk, now)) : undefined;
+  const fixed = ['start', 'again', 'switch'].includes(act) ? fixedAt(dk, blocks, elapsedMinutes(dk, now)) : undefined;
   if (fixed) {
     render();
     setMessage('hero-msg', `現在是固定時段「${fixed.label}」，到 ${fixed.end} 結束，結束後再開始任務。`, true);
