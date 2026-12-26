@@ -206,10 +206,8 @@ function stageUses(sd: SettingsDraft, saved: WeekTemplate, id: string): { day: n
 export const stageUsers = (sd: SettingsDraft, saved: WeekTemplate, id: string): string[] =>
   stageUses(sd, saved, id).map(u => `週${DAY_NAMES[u.day]}的${u.label}`);
 
-/** 用到這個階段的浮動事項名稱，不分星期、不重複，例如「早午餐」。id 也可以是不分先後（ANY_STAGE） */
-export const stageLabels = (sd: SettingsDraft, saved: WeekTemplate, id: string): string[] => [
-  ...new Set(stageUses(sd, saved, id).map(u => u.label)),
-];
+/** 每週範本裡有幾個浮動事項用到這個階段，每天分開算。id 也可以是不分先後（ANY_STAGE） */
+export const stageUseCount = (sd: SettingsDraft, saved: WeekTemplate, id: string): number => stageUses(sd, saved, id).length;
 
 /** 把用到 from 階段的浮動事項都改到 to 階段（刪除階段前用） */
 export function reassignStage(sd: SettingsDraft, saved: WeekTemplate, from: string, to: string): void {
@@ -254,10 +252,8 @@ function typeUses(sd: SettingsDraft, saved: WeekTemplate, id: string): { day: nu
 export const typeUsers = (sd: SettingsDraft, saved: WeekTemplate, id: string): string[] =>
   typeUses(sd, saved, id).map(u => `週${DAY_NAMES[u.day]}的${u.label}`);
 
-/** 用到這個類型的活動名稱，不分星期、不重複 */
-export const typeLabels = (sd: SettingsDraft, saved: WeekTemplate, id: string): string[] => [
-  ...new Set(typeUses(sd, saved, id).map(u => u.label)),
-];
+/** 每週範本裡有幾個活動用到這個類型，每天分開算 */
+export const typeUseCount = (sd: SettingsDraft, saved: WeekTemplate, id: string): number => typeUses(sd, saved, id).length;
 
 export const addDraftType = (sd: SettingsDraft): TypeDef => addType(sd.types);
 

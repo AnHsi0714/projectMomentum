@@ -13,7 +13,7 @@ import { PIN, TRASH } from '../components/icons';
 import { PRESET_NAME_MAX, presetSummary } from '../lib/presets';
 import { isAdjusted } from '../lib/schedule';
 import {
-  dayDraft, dirtyDays, dirtyNames, dirtyPresets, habitUsers, isSettingsDirty, presetDraft, stageLabels, startSettingsDraft, typeLabels, type SettingsDraft,
+  dayDraft, dirtyDays, dirtyNames, dirtyPresets, habitUsers, isSettingsDirty, presetDraft, stageUseCount, startSettingsDraft, typeUseCount, type SettingsDraft,
 } from '../lib/settings-draft';
 import { settings } from '../lib/store';
 import { draftSleepMin, isSleepDirty, isThemeDirty, liveOverlaps, spanOf, stripRows, type ActRow, type RowField, type RowProblem, type TemplateDraft } from '../lib/template-draft';
@@ -31,9 +31,6 @@ const PIN_LABEL: Record<Exclude<Mode, 'float'>, string> = { clock: '固定', sta
 
 /** 整份設定的草稿，還沒有就從設定檔開始 */
 export const currentSettingsDraft = (): SettingsDraft => (state.sdraft ??= startSettingsDraft(settings));
-
-/** 用到這個類型的活動（看草稿） */
-const typeUsersOf = (sd: SettingsDraft, id: string) => typeLabels(sd, settings.template, id);
 
 /** 正在編輯的特殊日範本；沒有在編輯（或已經刪掉、取消變更後不見了）是 undefined */
 export function currentPreset(): Preset | undefined {
@@ -169,14 +166,17 @@ function actRow(r: ActRow, i: number, d: TemplateDraft, overlaps: RowProblem[], 
   </li>`;
 }
 
-/** 用到某個階段或類型的活動，寫成一句話；沒有就說沒有 */
-const usedBy = (labels: string[], what = '階段') => (labels.length ? `用到的時段：${labels.join('、')}` : `還沒有時段用這個${what}`);
+/**
+ * 每週範本裡有幾個時段用到某個階段或類型，寫成一句話；沒有就說沒有。
+ * 只寫數量不列名稱：名稱一長就換好幾行，要刪除時才需要知道是哪些，刪除的提示會列出來（見 settings-page.ts）
+ */
+const usedBy = (n: number, what = '階段') => (n ? `每週範本有 ${n} 個時段用到` : `還沒有時段用這個${what}`);
 
 /**
- * 一個先後階段：拖曳把手、名稱、順序（1 到 n）與刪除，下面寫哪些活動用它。和活動一樣，按儲存才生效。
+ * 一個先後階段：拖曳把手、名稱、順序（1 到 n）與刪除，下面寫有幾個時段用它。和活動一樣，按儲存才生效。
  * 把手只給滑鼠與觸控用（見 list-drag.ts），鍵盤與閱讀器用順序選單，所以把手對閱讀器隱藏。
  */
-function stageRow(s: Stage, k: number, n: number, labels: string[]): TemplateResult {
+function stageRow(s: Stage, k: number, n: number, uses: number): TemplateResult {
   return html`<li class="stage-row">
     <span class="drag-grip" data-drag-grip aria-hidden="true" title="拖動來排順序"></span>
     <label class="field-label" for="st-${s.id}-label">名稱<input type="text" id="st-${s.id}-label" data-stage-label=${k}
@@ -185,7 +185,7 @@ function stageRow(s: Stage, k: number, n: number, labels: string[]): TemplateRes
       ${Array.from({ length: n }, (_, j) => html`<option value=${j} ?selected=${j === k}>${j + 1}</option>`)}
     </select></label>
     <button type="button" class="btn icon-btn icon-quiet is-danger" data-stage-act="delete" data-k=${k} title="刪除"><span class="sr-only">刪除階段「${s.label}」</span>${TRASH}</button>
-    <p class="hint stage-users">${usedBy(labels)}</p>
+    <p class="hint stage-users">${usedBy(uses)}</p>
   </li>`;
 }
 
@@ -234,10 +234,10 @@ const pickerValue = (t: TypeDef, colors: CustomColor[]): string => colors.find(c
 
 /**
  * 一個類型：名稱、算哪個習慣與刪除（內建的起床、休息不能刪，改寫一行說明），下面是底色的色塊、
- * 能不能插入成任務與要不要列在本週卡片的勾選（內建的不顯示，兩個都固定不行），最後是樣本與哪些活動用它。
+ * 能不能插入成任務與要不要列在本週卡片的勾選（內建的不顯示，兩個都固定不行），最後是樣本與有幾個時段用它。
  * 名稱打完離開欄位才改（見 settings-page.ts）。每週範本還在用的類型，按刪除時會說明要先改掉
  */
-function typeRow(t: TypeDef, k: number, habits: Habit[], users: string[], colors: CustomColor[]): TemplateResult {
+function typeRow(t: TypeDef, k: number, habits: Habit[], uses: number, colors: CustomColor[]): TemplateResult {
   return html`<li class="type-row">
     <label class="field-label" for="ty-${t.id}-label">名稱<input type="text" id="ty-${t.id}-label" data-type-label=${k}
       maxlength="20" autocomplete="off" .value=${live(t.label)}></label>
@@ -257,7 +257,7 @@ function typeRow(t: TypeDef, k: number, habits: Habit[], users: string[], colors
           <label class="check-label" for="ty-${t.id}-week"><input type="checkbox" id="ty-${t.id}-week" data-type-week=${k}
             .checked=${live(t.week)} aria-describedby="type-flags-note"><span>列在本週卡片</span></label>
         </div>`}
-    <p class="hint type-sample">樣本：<span class="mark ${markClass(t.id, [t])}">${t.label}</span>・${usedBy(users, '類型')}</p>
+    <p class="hint type-sample">樣本：<span class="mark ${markClass(t.id, [t])}">${t.label}</span>・${usedBy(uses, '類型')}</p>
   </li>`;
 }
 
@@ -425,12 +425,12 @@ export function renderSettings(): TemplateResult {
         <p class="hint" id="stage-note">做了後面階段的事，前面階段的按鈕就收起來。拖左邊的把手可以排順序，新的階段接在最後。</p>
         <div class="add-bar"><button type="button" class="btn btn-add" data-stage-act="add">${PLUS}新增階段</button></div>
         <ol class="stage-list" role="list" aria-describedby="stage-note" data-drag-list="stages">
-          ${sd.stages.map((st, k) => stageRow(st, k, sd.stages.length, stageLabels(sd, settings.template, st.id)))}
+          ${sd.stages.map((st, k) => stageRow(st, k, sd.stages.length, stageUseCount(sd, settings.template, st.id)))}
         </ol>
         <div class="stage-any">
           <h3>不分先後</h3>
           <p>什麼時候做都可以，按鈕留到做過為止。</p>
-          <p class="hint">${usedBy(stageLabels(sd, settings.template, ANY_STAGE))}</p>
+          <p class="hint">${usedBy(stageUseCount(sd, settings.template, ANY_STAGE))}</p>
         </div>
         <div class="stage-any">
           <h3>一天可以做好幾次</h3>
@@ -442,7 +442,7 @@ export function renderSettings(): TemplateResult {
         <p class="hint" id="type-flags-note">吃飯這類用浮動事項按開始的事，取消「可以插入成任務」，調整時間表時就不會出現在插入的選單裡。勾了「列在本週卡片」的，「本週」頁每天的卡片會列出它的時段時間。</p>
         <div class="add-bar"><button type="button" class="btn btn-add" data-type-act="add">${PLUS}新增類型</button></div>
         <ul class="type-list" role="list" aria-describedby="type-note">
-          ${sd.types.map((t, k) => typeRow(t, k, sd.habits, typeUsersOf(sd, t.id), sd.colors))}
+          ${sd.types.map((t, k) => typeRow(t, k, sd.habits, typeUseCount(sd, settings.template, t.id), sd.colors))}
         </ul>`)}
 
       ${fold('habits', '習慣與每週目標', `「本週」頁追蹤的習慣，以及一週幾天算達標。目前有 ${sd.habits.length} 個。`, html`
