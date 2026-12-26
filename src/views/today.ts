@@ -65,7 +65,6 @@ export function renderToday(): TemplateResult {
         ${draft ? html`${applyForm()}${presetForm(settings.presets)}${adjustBar()}` : ''}
       </section>
       <div class="stack">
-        ${recoverBox(dk, blocks, now)}
         <section class="sec" id="goals">
           <h2>今日達標</h2>
           ${habitList(dk, now)}
@@ -76,6 +75,7 @@ export function renderToday(): TemplateResult {
           <p class="hint" id="note-hint">開始前寫要產出什麼，結束時記錄進度與下一步。</p>
           <textarea id="note" rows="4" aria-describedby="note-hint" .value=${live(data.notes[dk] ?? '')}></textarea>
         </section>
+        ${recoverBox(dk, blocks, now)}
       </div>
     </div>`;
 }

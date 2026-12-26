@@ -19,7 +19,7 @@ import { clock, clockText, timeRange } from './time-range';
 //     每個繼續旁邊有「開始『X II』」（下一個內容）：做完單元一休息，回來做單元二時按這個，本週的次數多算一次。
 //     同名算同一個內容，所以下一個內容的名稱加上羅馬數字（見 log.ts 的 contentLabel）。
 // 浮動事項（吃飯、洗澡、假日起床）的開始按鈕列在下面，按下去會暫停正在做的任務。
-// 最下面是「忘了按開始？」，補記任務或浮動事項的開始時間。
+// 最下面是「忘了按開始？」，補記任務或浮動事項的開始時間，平常收起來。
 // 按鈕用 data-run 標示動作、data-ref 標示對象，由 main.ts 處理。
 
 const progress = (m: number, s: number, e: number) => Math.min(100, Math.max(0, Math.round(((m - s) / (e - s)) * 100)));
@@ -109,7 +109,8 @@ function lastEnded(dk: string, blocks: Block[]): Block | undefined {
 }
 
 /**
- * 忘了按開始時補記：選任務或浮動事項、填開始時間。
+ * 忘了按開始時補記：選任務或浮動事項、填開始時間。不常用，平常收起來，點「忘了按開始？」才展開。
+ * 用原生 details：展開的狀態不綁在範本上，每分鐘重畫不會被收回去。
  *   任務從那時開始記，現在還在進行。
  *   浮動事項做滿預定長度就結束，碰到後面的紀錄就停在那裡；起床要早於今天第一筆紀錄。
  * 選項的值前面加上 t:（任務）或 f:（浮動事項），由 main.ts 分辨。
@@ -124,14 +125,16 @@ function lateForm(tasks: Block[], floats: Float[]): TemplateResult | typeof noth
     ? html`<optgroup label="任務">${options(items.slice(0, tasks.length))}</optgroup>
         <optgroup label="浮動事項">${options(items.slice(tasks.length))}</optgroup>`
     : options(items);
-  return html`<div class="hero-late" role="group" aria-labelledby="late-title">
-    <span class="hero-late-label" id="late-title">忘了按開始？</span>
+  return html`<details class="hero-late">
+    <summary class="hero-late-label">忘了按開始？</summary>
+    <div class="hero-late-body">
     ${one
       ? html`<input type="hidden" id="late-task" value=${one.value}>`
       : html`<label class="field-label" for="late-task">項目<select id="late-task">${select}</select></label>`}
     <label class="field-label" for="late-start">${one ? html`「${one.label}」從幾點開始` : '從幾點開始'}（24 小時制）<input type="text" id="late-start" inputmode="numeric" autocomplete="off" placeholder="例如 1654" size="6"></label>
     <button type="button" class="btn btn-quiet" data-run="late">補記開始</button>
-  </div>`;
+    </div>
+  </details>`;
 }
 
 /**
