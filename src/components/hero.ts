@@ -130,7 +130,7 @@ function lateForm(tasks: Block[], floats: Float[]): TemplateResult | typeof noth
       ? html`<input type="hidden" id="late-task" value=${one.value}>`
       : html`<label class="field-label" for="late-task">項目<select id="late-task">${select}</select></label>`}
     <label class="field-label" for="late-start">${one ? html`「${one.label}」從幾點開始` : '從幾點開始'}（24 小時制）<input type="text" id="late-start" inputmode="numeric" autocomplete="off" placeholder="例如 1654" size="6"></label>
-    <button type="button" class="btn" data-run="late">補記開始</button>
+    <button type="button" class="btn btn-quiet" data-run="late">補記開始</button>
   </div>`;
 }
 

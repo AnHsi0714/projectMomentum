@@ -40,7 +40,7 @@ export function todoList(dk: string): TemplateResult {
           ${activeTypes().map(t => html`<option value=${t.id}>${t.label}</option>`)}
         </select></label>
       </div>
-      <div class="actions"><button type="submit" class="btn btn-add">${PLUS}新增</button></div>
+      <div class="actions"><button type="submit" class="btn btn-quiet btn-add">${PLUS}新增</button></div>
       <p class="form-msg" id="todo-msg" role="status"></p>
     </form>
   </section>`;

@@ -440,7 +440,7 @@ export function renderSettings(): TemplateResult {
         <p class="form-msg" id="set-msg" role="status"></p>
         <p class="form-msg is-error" id="set-error" role="alert"></p>
         <div class="actions">
-          <button type="button" class="btn btn-solid" data-set-act="save">儲存</button>
+          <button type="button" class="btn ${isSettingsDirty(sd) ? 'btn-solid' : ''}" data-set-act="save">儲存</button>
           <button type="button" class="btn" data-set-act="undo" ?disabled=${!sd.undo.length}>復原上一步</button>
           <button type="button" class="btn" data-set-act="revert" ?disabled=${!isSettingsDirty(sd)}>取消所有變更</button>
         </div>

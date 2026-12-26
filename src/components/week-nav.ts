@@ -38,9 +38,9 @@ export function weekNav(): TemplateResult {
     <span class="weeknav-tools">
       <form class="weeknav-jump" id="jump-form">
         <label class="field-label" for="jump-date">跳到日期<input type="date" id="jump-date" required .value=${dkey(state.selDate)}></label>
-        <button type="submit" class="btn">前往</button>
+        <button type="submit" class="btn btn-quiet">前往</button>
       </form>
-      <button type="button" class="btn" data-cal-toggle aria-expanded=${state.calOpen ? 'true' : 'false'} aria-controls="month-cal">月曆</button>
+      <button type="button" class="btn btn-quiet" data-cal-toggle aria-expanded=${state.calOpen ? 'true' : 'false'} aria-controls="month-cal">月曆</button>
     </span>
   </div>
   ${state.calOpen ? monthCal() : ''}`;

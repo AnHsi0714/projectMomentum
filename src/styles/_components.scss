@@ -103,6 +103,20 @@
   }
 }
 
+// 按鈕分四級：主要（btn-solid，一個畫面只有一兩個）、次要（btn）、輔助（btn-quiet）、文字（btn-link）。
+// 輔助級給導覽、前往、月曆、補記這類偶爾才用的：細框、字輕一點，懸停只加淺底，不搶主要按鈕的目光。
+// 觸控高度和一般按鈕一樣
+.btn-quiet {
+  border-width: 1px;
+  border-color: var(--line-strong);
+  font-weight: 500;
+
+  &:hover:not(:disabled) {
+    background: var(--surface-2);
+    color: var(--text);
+  }
+}
+
 .icon-btn {
   width: 2.75rem;
   padding: 0;
