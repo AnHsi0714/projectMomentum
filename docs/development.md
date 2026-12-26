@@ -243,7 +243,7 @@ src/
 - **改類型或任務對應的習慣**：在「設定」頁改，存在 `data/settings.json` 的 `types`。`kinds.ts` 的 `DEFAULT_TYPES` 只是第一次執行時的預設值。
 - **改習慣或每週目標**：在「設定」頁改，存在 `data/settings.json` 的 `habits`。`habits.ts` 的 `DEFAULT_HABITS` 只是第一次執行時的預設值。
 - **改回顧問題**：在「設定」頁改，存在 `data/settings.json` 的 `questions`。`habits.ts` 的 `DEFAULT_QUESTIONS` 只是第一次執行時的預設值。
-- **改名詞、取捨順序或規則頁的說明**：編輯 `src/config/terms.ts`。判斷規則改了，`docs/rules.md` 也要一起改。
+- **改名詞、取捨順序或規則頁的說明**：編輯 `src/config/terms.ts`。判斷規則改了，`docs/rules.md` 也要一起改。導覽（`config/tour.ts`）已經講過的操作，規則頁不再重複寫，`docs/rules.md` 照樣寫完整。
 - **新增的按鈕**：一律放在清單上方，按鈕前面一個「+」（`.add-mark`），新的項目放在最上面（先後階段例外，新的階段接在最後）。  
   和某個項目有關的新增（例如類型的底色）放在那個項目上，不另外開一區。
 - **按鈕分三級，走報紙的做法：實心、細框、底線**，填色與邊框都不同，一眼看得出先按哪個。A 比 B 重要，A 就用高一級的：
@@ -263,6 +263,7 @@ src/
 - **設定頁收起的節也看得出內容**：每一節的標題下面一句話，寫這一節管什麼與現在的設定（`views/settings.ts` 的 `fold` 的 `sum`），展開後收起來。
 - **不常用的表單收起來**：用原生 `<details>`，標題加 `.disclosure`（「忘了按開始？」用 `.hero-late-label`，樣式相同）。展開狀態不綁在範本上，每分鐘重畫不會被收回去。
 - **規則頁的細節**：`config/terms.ts` 的規則加上 `more: true`，就收進那一段最下面的「細節」。剛開始用就要知道的才直接列出來。
+- **規則頁的寫法**：重點用 `**…**` 包起來，畫面上變粗體（`views/terms.ts` 的 `marked`）。一件事只寫一次，散在幾條的合併；按鈕上寫著、發生時會問的這類看得出來的事不寫。
 - **改說明文字**：畫面上只留當下要用到的一兩句，操作方法寫在 `src/config/tour.ts` 的導覽。  
   每一步用選擇器指向一個區塊，區塊不在畫面上就自動跳過。改了區塊的 id 或 class 要一起改。
 - **改顏色**：編輯 `src/styles/_tokens.scss`，改完跑 `npm run check:contrast`。
