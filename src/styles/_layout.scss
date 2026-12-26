@@ -3,7 +3,7 @@
 .wrap {
   max-width: 72rem;
   margin-inline: auto;
-  padding: 0 1rem 3rem;
+  padding: 0 1rem 1.5rem;
 
   @include from($bp-sm) {
     padding-inline: 2rem;
@@ -197,7 +197,7 @@
 }
 
 .site-footer {
-  margin-top: 3rem;
+  margin-top: 1.5rem;
   padding-top: 1rem;
   border-top: 1px solid var(--line-strong);
   display: flex;

@@ -1537,8 +1537,10 @@
   background: var(--bg);
 }
 
-// 設定頁的儲存列不加上框線：每一節的標題已經有底線，再加一條會變成兩條粗線疊在一起
+// 設定頁的儲存列不加上框線：每一節的標題已經有底線，再加一條會變成兩條粗線疊在一起。
+// 上方也不另外留空，和上一節的距離就是整頁各節之間的間距
 .set-bar {
+  margin-top: 0;
   border-top: 0;
 }
 
@@ -2606,7 +2608,7 @@ select {
 
 // 儲存列：整頁共用一個，寫出還有哪些沒儲存，操作訊息也寫在這裡
 .set-status {
-  margin-top: 0.75rem;
+  margin-top: 0.25rem;
   color: var(--text-muted);
   font-size: 0.9375rem;
 
