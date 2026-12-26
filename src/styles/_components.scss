@@ -123,12 +123,16 @@
   border-color: var(--ink);
   background: var(--ink);
   color: var(--on-ink);
+  // 底線平常是透明的，懸停時從稍低的位置淡入、往上靠到字下面。過渡寫在下面「轉場」那一段
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.45em;
 
-  // 懸停：底色不變，字加底線，看得出按得下去
   &:hover:not(:disabled) {
     border-color: var(--ink);
     background: var(--ink);
-    text-decoration: underline;
+    text-decoration-color: currentcolor;
     text-underline-offset: 0.2em;
   }
 }
@@ -1944,6 +1948,13 @@ select {
   .cal-day,
   .site-nav a {
     transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  }
+
+  // 主要按鈕的底線：稍微延遲才開始，滑鼠只是經過時不會閃一下。要排在 .btn 後面，才不會被上面那條蓋掉
+  .btn-primary {
+    transition:
+      text-decoration-color 0.2s ease-out 0.06s,
+      text-underline-offset 0.2s ease-out 0.06s;
   }
 
   .hero-meter i {
