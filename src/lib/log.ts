@@ -191,6 +191,8 @@ export const doneParts = (i: HabitItem): number => (i.done ? i.parts : i.parts -
  *   任務：按過開始的。
  *   固定時段：開始時間到了的，結束時間到了就完成。
  *   有目標時間的浮動事項：按過開始的，或已經超過目標加寬限還沒開始的（沒完成）。
+ *   沒有目標時間的浮動事項：按過開始的，結束了一段就算完成（按結束，或開始別的事時跟著結束），還在做的是進行中。
+ *     開始與結束在同一分鐘的當成按錯，紀錄已經拿掉（見 close），所以不會算進去。
  * 名稱、類型都相同的任務與固定時段算同一個內容，併成一項，不管是任務和任務、固定和固定，還是任務和固定。
  * 例如早上和晚上各排一段「閱讀」，算一次；報告做到一半出門，到了不方便按繼續，先排成同名的固定時段，也算一次。
  */
@@ -236,7 +238,13 @@ export function habitItems(dk: string, now: Date): Map<string, HabitItem[]> {
     add(habitOf(b), nameKey(b.type, b.label), { ref: b.id, done: over, running: !over, parts: 1, clock: over ? b.id : undefined });
   }
   for (const f of floatsFor(day)) {
-    if (!f.start) continue;
+    if (!f.start) {
+      const es = entriesOf(dk, f.id);
+      if (!es.length) continue;
+      const done = es.some(e => e.end);
+      add(habitOf(f), `float\n${f.id}`, { ref: f.id, done, running: !done, parts: 1 });
+      continue;
+    }
     const verb = isWake(f) ? '起床' : '開始';
     const limit = toMin(f.start) + TARGET_GRACE;
     const at = isWake(f) ? wokeAt(dk, [f]) : entriesOf(dk, f.id)[0]?.start;

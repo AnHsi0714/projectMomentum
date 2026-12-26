@@ -18,7 +18,7 @@ export const SLOT_KINDS: { term: string; meaning: string }[] = [
   { term: "任務", meaning: "都不釘。**按開始才開始，按結束算完成**。" },
   {
     term: "浮動事項",
-    meaning: `沒有固定時間的事，例如吃飯，要做時按開始。有目標時間的，**晚 ${TARGET_GRACE} 分鐘以內**開始算完成。`,
+    meaning: `沒有固定時間的事，例如吃飯，要做時按開始。有目標時間的，**晚 ${TARGET_GRACE} 分鐘以內**開始算完成；沒有的，**按了結束**算完成。`,
   },
 ];
 
