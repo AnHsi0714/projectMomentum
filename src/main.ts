@@ -32,6 +32,7 @@ import { renderReview } from './views/review';
 import { renderTerms } from './views/terms';
 import { renderWeek } from './views/week';
 import { renderSettings } from './views/settings';
+import { renderChangelog } from './views/changelog';
 import { signInView } from './components/sign-in';
 import { startTour } from './tour';
 import type { TourId } from './config/tour';
@@ -39,7 +40,7 @@ import { hasTemplateChanges, initSettingsPage, leaveTemplateDraft, settingsStrip
 
 const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySelector<T>(sel)!;
 const main = $('#main');
-$('#app-version').textContent = `v${__APP_VERSION__}`;
+$('#app-version').textContent = `v${__APP_VERSION__} 更新紀錄`;
 
 const VIEWS: Record<ViewId, { title: string; render: () => TemplateResult }> = {
   today: { title: '今天', render: renderToday },
@@ -47,6 +48,7 @@ const VIEWS: Record<ViewId, { title: string; render: () => TemplateResult }> = {
   review: { title: '回顧', render: renderReview },
   terms: { title: '規則', render: renderTerms },
   settings: { title: '設定', render: renderSettings },
+  changelog: { title: '更新紀錄', render: renderChangelog },
 };
 
 /** 載入完成前（雲端版還在登入）不重畫頁面，也不跑時鐘 */

@@ -11,8 +11,8 @@ export interface TourStep {
   text: string;
 }
 
-/** 每個畫面一份，調整時間表另外一份 */
-export type TourId = ViewId | 'adjust';
+/** 每個畫面一份（更新紀錄頁沒有），調整時間表另外一份 */
+export type TourId = Exclude<ViewId, 'changelog'> | 'adjust';
 
 /** 時間條的鍵盤操作：導覽裡寫出來，時間條也讀給閱讀器聽 */
 export const STRIP_KEYS = '左右鍵移動 5 分鐘，Page Up／Page Down 移動 30 分鐘，Shift 加左右鍵改長度。';

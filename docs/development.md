@@ -195,9 +195,10 @@
 照版本發布：平常 push 到 main 不會部署，網站維持上一個版本。要上線時打版本標籤，GitHub 自動建置、部署，再建立同名的 Release（`.github/workflows/deploy.yml`）。
 
 1. 決定版本號：修 bug 加最後一碼（1.1.0 → 1.1.1），加功能加中間一碼（1.1.0 → 1.2.0），大改加第一碼（1.1.0 → 2.0.0）。
-2. 改 `package.json` 的版本：`npm version 1.2.0 --no-git-tag-version`，連同 `package-lock.json` 一起 commit。
-3. 打標籤並 push：`git push origin main`，再 `git tag v1.2.0`、`git push origin v1.2.0`。
-4. 在 repo 的 Actions 分頁看進度。完成後網站頁尾顯示新的版本號，Releases 頁多一筆，說明從 commit 自動產生。
+2. 改 `package.json` 的版本：`npm version 1.2.0 --no-git-tag-version`。
+3. 在 `src/config/changelog.ts` 最前面加一筆，寫這版使用者看得到的改變，每項一句話。網站上的「更新紀錄」頁從頁尾的版本號點進去，就是這份內容。連同 `package.json`、`package-lock.json` 一起 commit。
+4. 打標籤並 push：`git push origin main`，再 `git tag v1.2.0`、`git push origin v1.2.0`。
+5. 在 repo 的 Actions 分頁看進度。完成後網站頁尾顯示新的版本號，Releases 頁多一筆，說明從 commit 自動產生。
 
 - 標籤和 `package.json` 的版本不一樣時不會部署。`npm run build` 的檢查沒過也不會部署。
 - 新版有問題要還原：在 Actions 分頁選 Deploy，按 Run workflow，選上一個版本的標籤。
@@ -230,6 +231,7 @@ src/
     habits.ts            預設的習慣與每週目標、調整與恢復的說明、預設的回顧問題
     terms.ts             「規則」頁：時段的種類、取捨順序、開始與結束、完成與次數的判斷規則
     tour.ts              每頁導覽的內容
+    changelog.ts         「更新紀錄」頁：每個版本改了什麼
     kinds.ts             內建的螢光筆色板與算對比用的顏色、內建類型、預設的類型
   lib/
     time.ts              時間計算（照一天的分界點）、今天是哪一天、判斷目前時段與已完成
@@ -276,6 +278,7 @@ src/
     week.ts              本週
     review.ts            回顧與備份
     terms.ts             規則
+    changelog.ts         更新紀錄（從頁尾的版本號進來，不在導覽列）
   styles/
     _tokens.scss         顏色 token 與深色模式
     _base.scss           重設、字型、焦點框、動態與高對比設定

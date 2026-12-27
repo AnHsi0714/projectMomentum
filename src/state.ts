@@ -5,7 +5,7 @@ import type { SettingsDraft } from './lib/settings-draft';
 /** 設定頁可以收合的節：一天的開始、每週範本（含每天的就寢時間）、複製到其他天、特殊日範本、浮動事項的先後階段、類型、習慣、回顧問題 */
 export type FoldKey = 'day' | 'template' | 'copy' | 'presets' | 'stages' | 'types' | 'habits' | 'questions';
 
-export type ViewId = 'today' | 'week' | 'review' | 'terms' | 'settings';
+export type ViewId = 'today' | 'week' | 'review' | 'terms' | 'settings' | 'changelog';
 
 export const state: {
   /** 目前檢視的日期，三個畫面共用（週導覽以它所在的那一週為準） */
@@ -67,7 +67,7 @@ export const state: {
 let lastRoute: ViewId = 'today';
 
 /** 網址 hash 是否是路由，例如 #/week */
-export const isRouteHash = (hash: string) => /^#\/(today|week|review|terms|settings)$/.test(hash);
+export const isRouteHash = (hash: string) => /^#\/(today|week|review|terms|settings|changelog)$/.test(hash);
 
 /**
  * 由網址的 hash 決定畫面。不認識的 hash（例如頁內錨點）不會切換畫面，

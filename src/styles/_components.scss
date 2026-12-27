@@ -2298,6 +2298,17 @@ select {
   margin-top: 0.5rem;
 }
 
+// 更新紀錄頁：標在目前版本後面，比標題小一點，用青色和其他版本分開
+// 青色和連結同一個 token，在頁面底色上符合 AA
+.changelog-now {
+  margin-left: 0.25rem;
+  color: var(--accent);
+  // 標題是襯線字，細體的青色字太細看不清楚，改用內文的黑體加粗
+  font-family: var(--font-body);
+  font-size: 1rem;
+  font-weight: 700;
+}
+
 // 判斷規則：一般的項目符號清單，底下的例子縮排一層
 .rule-list {
   display: grid;
