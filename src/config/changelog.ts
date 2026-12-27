@@ -11,6 +11,15 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '1.3.0',
+    date: '2026-12-28',
+    changes: [
+      '頁尾的版本號可以點進「更新紀錄」，看每一版改了什麼。',
+      '「本週」的每日安排在每個時間後面標上 ✓ 或 ✗，回顧時一眼看出哪些時段沒照計畫。',
+      '分頁圖示的「律」改成黑體，縮小後筆畫比較清楚。',
+    ],
+  },
+  {
     version: '1.2.0',
     date: '2026-12-27',
     changes: [
