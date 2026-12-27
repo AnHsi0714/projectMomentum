@@ -23,7 +23,8 @@ jobs:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
-          node-version: 22
+          # Firebase SDK 要 Node 24.12 以上；Node 24 附的 npm 11 也和產生 package-lock.json 的版本一致
+          node-version: 24
           cache: npm
       - run: npm ci
       # 先跑型別、對比與字級檢查，沒過就不部署
