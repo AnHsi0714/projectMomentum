@@ -841,25 +841,31 @@
   }
 }
 
-// 螢光筆：一條粗底線畫在字的下半部，字疊在上面。不上色的類型沒有底線。
-// 底色只是輔助，時段類型一律由文字說明；文字與底色的對比由 check-contrast 把關
-.slot-label,
+// 螢光筆：字的下半部畫一條底色，字疊在上面。不上色的類型沒有底色。
+// 底色只是輔助，時段類型一律由文字說明；文字與底色的對比由 check-contrast 把關。
+// 用背景畫，不用底線：選取文字時 Chrome 一律用選取的文字色畫底線，螢光筆會變成一條墨色粗線蓋住字；
+// 背景則是被選取的底色蓋過。背景只照著字走的是行內元素，區塊元素（時間表的名稱、主視覺標題）裡面要再包一層 mark-text。
+// 換行時每一行各畫一條
 .legend .mark,
 .type-sample .mark,
 .term-name,
-.mark-text,
-.hero-title {
-  text-decoration: underline;
-  text-decoration-color: var(--mark, transparent);
-  text-decoration-thickness: 0.5em;
-  text-decoration-skip-ink: none;
-  text-underline-offset: -0.3em;
+.mark-text {
+  --mark-from: 58%;
+  --mark-to: 92%;
+
+  background-image: linear-gradient(
+    transparent var(--mark-from),
+    var(--mark, transparent) var(--mark-from) var(--mark-to),
+    transparent var(--mark-to)
+  );
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
 }
 
-// 主視覺的大標題同樣上色，字大所以底線細一點，才不會蓋掉太多字形
-.hero-title {
-  text-decoration-thickness: 0.34em;
-  text-underline-offset: -0.2em;
+// 主視覺的大標題同樣上色，字大所以色帶窄一點，才不會蓋掉太多字形
+.hero-title .mark-text {
+  --mark-from: 66%;
+  --mark-to: 90%;
 }
 
 .legend {
@@ -919,8 +925,8 @@
     background: var(--surface-2);
     color: var(--text-muted);
 
-    .slot-label {
-      text-decoration: none;
+    .slot-label .mark-text {
+      background-image: none;
     }
   }
 
@@ -935,8 +941,13 @@
     }
   }
 
+  // 取消的時段：刪除線取代螢光筆
   &.is-canceled .slot-label {
     text-decoration: line-through;
+
+    .mark-text {
+      background-image: none;
+    }
   }
 }
 
@@ -2225,14 +2236,12 @@ select {
     }
   }
 
-  // 螢光筆底線在高對比模式會被改成文字色的粗線，蓋住字，所以整個關掉
-  .slot-label,
+  // 高對比模式的底色一律是畫布色，螢光筆沒有意義，整個關掉
   .legend .mark,
   .type-sample .mark,
   .term-name,
-  .mark-text,
-  .hero-title {
-    text-decoration: none;
+  .mark-text {
+    background-image: none;
   }
 
   // 系統會把背景色全部換成畫布色，所以「選中、完成、現在」這類狀態要明確指定系統色，

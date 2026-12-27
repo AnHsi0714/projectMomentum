@@ -176,7 +176,7 @@ function viewRow(it: ViewItem): TemplateResult {
     .join(' ');
   return html`<li class=${cls} aria-current=${it.current ? 'time' : nothing} data-entry=${it.entry ?? nothing}>
     <span class="slot-time">${it.time}</span>
-    <span class="slot-label">${it.label}${!it.badge && it.past ? html`<span class="sr-only">（已過）</span>` : ''}</span>
+    <span class="slot-label"><span class="mark-text">${it.label}</span>${!it.badge && it.past ? html`<span class="sr-only">（已過）</span>` : ''}</span>
     ${it.plan || it.badge || it.canceled
       ? html`<span class="slot-badges">${it.plan ? html`<span class="slot-plan">${it.plan}</span>` : ''}${it.badge
           ? html`<span class="badge ${it.current ? 'badge-now' : ''}">${it.badge}</span>`

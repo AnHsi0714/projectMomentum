@@ -98,7 +98,7 @@ function runningBody(m: number, dk: string, r: Entry, planEnd: number, nxt: Bloc
         backs.map(b => html`<button type="button" class="btn" data-run="switch" data-ref=${b.id}>${act(PLAY, currentContent(dk, b), undefined, '繼續')}</button>`))
     : undefined;
   const info = html`<p class="hero-eyebrow">${r.float ? '進行中・浮動' : '進行中'}</p>
-    <h2 class="hero-title ${markClass(r.type)}">${name}</h2>
+    <h2 class="hero-title ${markClass(r.type)}"><span class="mark-text">${name}</span></h2>
     <p class="hero-time">${clock(r.start)} 開始</p>
     <p class="hero-count"><span class="hero-count-label">已進行</span> <span class="hero-count-value">${fmtDur(m - s)}</span></p>
     ${meter(m, s, planEnd)}
@@ -114,7 +114,7 @@ function fixedBody(m: number, dk: string, cur: Block, nxt: Block | undefined): P
   const s = toMin(cur.start);
   const e = toMin(cur.end);
   const info = html`<p class="hero-eyebrow">現在・固定</p>
-    <h2 class="hero-title ${markClass(cur.type)}">${cur.label}</h2>
+    <h2 class="hero-title ${markClass(cur.type)}"><span class="mark-text">${cur.label}</span></h2>
     <p class="hero-time">${timeRange(cur.start, cur.end)}</p>
     <p class="hero-count"><span class="hero-count-label">還剩</span> <span class="hero-count-value">${fmtDur(e - m)}</span></p>
     ${meter(m, s, e)}
