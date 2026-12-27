@@ -215,6 +215,7 @@ data/                    使用者紀錄（不進 Git）
 docs/
   development.md         開發說明（這份文件）
   rules.md               規則：作息、習慣與專案制度
+  screenshot.png         README 的首圖：「今天」頁，用範例資料截的，不是真實紀錄
 scripts/
   check-contrast.mjs     對比與字級檢查
 src/
