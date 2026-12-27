@@ -178,9 +178,10 @@
 ### 第一次部署
 
 1. 到 [Firebase 主控台](https://console.firebase.google.com/) 建立專案（不需要 Google Analytics）。
-2. Authentication：開始使用，登入方式啟用 Google。
+2. Authentication：按「開始使用」，再到「登入方式」新增 Google、啟用並儲存。沒做這步，登入會失敗（API 回傳 `CONFIGURATION_NOT_FOUND`）。
 3. Firestore Database：建立資料庫，選正式版模式，地區選 `asia-east1`（台灣）。
 4. 專案設定 > 一般 > 你的應用程式：新增網頁應用程式，把設定值抄進 `.env.production.local`。`AUTH_DOMAIN` 填 `你的專案.web.app`。
+   - 登入網域不是預設的 `firebaseapp.com`，要到 [Google Cloud 憑證](https://console.cloud.google.com/apis/credentials) 的「Web client (auto created by Google Service)」，在「已授權的重新導向 URI」加上 `https://你的專案.web.app/__/auth/handler`，否則登入會出現 `redirect_uri_mismatch`。
 5. 登入 Firebase CLI 並選專案：`npx firebase-tools login`，再 `npx firebase-tools use --add`。
 6. `npm run build`，再 `npx firebase-tools deploy`（網頁與安全規則一起部署）。
 7. 打開 `https://你的專案.web.app` 登入，到「回顧」頁匯入從 `npm run dev` 版本匯出的備份。

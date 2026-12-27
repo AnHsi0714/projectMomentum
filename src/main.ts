@@ -896,7 +896,11 @@ function askSignIn(acc: Account): Promise<User> {
         main.removeEventListener('click', onClick);
         resolve(user);
       } catch (err) {
-        show(err instanceof Error && err.message === 'cancelled' ? '登入沒有完成，可以再按一次。' : '登入失敗，請確認網路連線後再試一次。');
+        // 附上 Firebase 的錯誤代碼（例如 auth/operation-not-allowed），出問題時才查得到原因
+        const code = (err as { code?: string }).code;
+        show(err instanceof Error && err.message === 'cancelled'
+          ? '登入沒有完成，可以再按一次。'
+          : `登入失敗，請確認網路連線後再試一次。${code ? `（${code}）` : ''}`);
         main.querySelector<HTMLElement>('[data-sign-in]')?.focus();
       }
     });
