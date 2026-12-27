@@ -6,10 +6,14 @@ import {
   applySleepTimes, blocksOf, isBlockType, isTime, legacyType, parseBlocks, parseColors, parseDayStart, parseHabits, parsePending, parsePresets, parseQuestions, parseSleepTimes, parseStages, parseThemes,
   parseTemplate, parseTypes, withBuiltinTypes,
 } from './blocks';
+import { fileBackend } from './storage/file';
+import { readLocal, writeLocal, type Store } from './storage/local';
+import { changedMonths, printMonths, splitMonths, type MonthPrints } from './storage/months';
+import type { StorageBackend } from './storage/types';
 import { clockMin, parseKey, setDayStart, toMin } from './time';
 
-// 紀錄（AppData）存在 data/momentum.json，設定（Settings）存在 data/settings.json，
-// 分別由開發伺服器的 /api/data 與 /api/settings 讀寫；瀏覽器也各留一份暫存。
+// 紀錄（AppData）與設定（Settings）交給後端存（現在是開發伺服器的檔案，見 storage/），瀏覽器也各留一份暫存。
+// 這裡負責驗證、舊資料轉換與存檔的時機。
 
 export type SaveStatus = 'file' | 'local' | 'saving' | 'error';
 
@@ -33,13 +37,13 @@ export const settings: Settings = {
   welcomed: false,
 };
 
-/** 兩個檔案：存檔時只寫有變動的那個 */
-type Store = 'data' | 'settings';
-const STORES: Record<Store, { api: string; ls: string; value: () => unknown }> = {
-  data: { api: '/api/data', ls: 'momentum.v1', value: () => data },
-  settings: { api: '/api/settings', ls: 'momentum.settings.v1', value: () => settings },
-};
+const backend: StorageBackend = fileBackend;
+
+/** 紀錄與設定分開存：存檔時只寫有變動的那個 */
+const value = (which: Store): unknown => (which === 'data' ? data : settings);
 const dirty = new Set<Store>();
+/** 上次存到後端時每個月份的內容，存紀錄時只交出變動的月份 */
+let savedMonths: MonthPrints = new Map();
 
 let status: SaveStatus = 'local';
 let onStatus: (s: SaveStatus) => void = () => {};
@@ -248,36 +252,22 @@ function merge(src: StoredData) {
 const isEmpty = (d: object) =>
   !d || Object.values(d).every(v => !v || Object.keys(v).length === 0);
 
-const readLocal = (key: string): Record<string, unknown> => {
-  try {
-    const v: unknown = JSON.parse(localStorage.getItem(key) ?? '{}');
-    return isRecord(v) ? v : {};
-  } catch {
-    return {};
-  }
-};
-
-async function fetchJson(api: string): Promise<Record<string, unknown>> {
-  const res = await fetch(api);
-  if (!res.ok) throw new Error(String(res.status));
-  const v: unknown = await res.json();
-  return isRecord(v) ? v : {};
-}
-
 /**
- * 啟動時載入：優先讀資料夾裡的檔案；沒有伺服器時退回瀏覽器暫存。
- * 紀錄檔是空的但瀏覽器有舊資料，遷移到檔案；設定檔沒有範本但紀錄裡有（舊版），搬到設定檔。
+ * 啟動時載入：優先讀後端；讀不到（沒有伺服器）時退回瀏覽器暫存。
+ * 後端的紀錄是空的但瀏覽器有舊資料，遷移到後端；設定沒有範本但紀錄裡有（舊版），搬到設定。
  */
 export async function load(): Promise<void> {
-  const local = readLocal(STORES.data.ls);
-  const localSettings = readLocal(STORES.settings.ls);
+  const local = readLocal('data');
+  const localSettings = readLocal('settings');
   try {
-    const [file, fileSettings] = await Promise.all([fetchJson(STORES.data.api), fetchJson(STORES.settings.api)]);
-    const migrate = isEmpty(file) && !isEmpty(local);
-    const src = (migrate ? local : file) as StoredData;
-    const moveTemplate = fileSettings.template === undefined && src.template !== undefined;
-    mergeSettings(moveTemplate ? { template: src.template } : fileSettings);
+    const remote = await backend.load();
+    const migrate = isEmpty(remote.data) && !isEmpty(local);
+    const src = (migrate ? local : remote.data) as StoredData;
+    const moveTemplate = remote.settings.template === undefined && src.template !== undefined;
+    mergeSettings(moveTemplate ? { template: src.template } : remote.settings);
     merge(src);
+    // 遷移時後端還沒有任何月份，全部都要寫
+    savedMonths = migrate ? new Map() : printMonths(splitMonths(data));
     setStatus('file');
     if (migrate || moveTemplate) {
       dirty.add('data');
@@ -292,22 +282,23 @@ export async function load(): Promise<void> {
   }
 }
 
-function saveLocal(which: Store): string {
-  const body = JSON.stringify(STORES[which].value(), null, 2);
-  try { localStorage.setItem(STORES[which].ls, body); } catch { /* ignore */ }
-  return body;
+/** 紀錄交給後端：沒有月份變動就不寫 */
+async function saveData(): Promise<void> {
+  const months = splitMonths(data);
+  const prints = printMonths(months);
+  const changed = changedMonths(months, prints, savedMonths);
+  if (Object.keys(changed).length === 0) return;
+  await backend.saveData(changed, data);
+  savedMonths = prints;
 }
 
 async function flush(): Promise<void> {
   const todo = [...dirty];
   dirty.clear();
-  const bodies = todo.map(w => [w, saveLocal(w)] as const);
-  if (status === 'local') return; // 沒有伺服器，只存瀏覽器
+  todo.forEach(w => writeLocal(w, value(w)));
+  if (status === 'local') return; // 沒有後端，只存瀏覽器
   try {
-    for (const [w, body] of bodies) {
-      const res = await fetch(STORES[w].api, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body });
-      if (!res.ok) throw new Error(String(res.status));
-    }
+    for (const w of todo) await (w === 'data' ? saveData() : backend.saveSettings(settings));
     setStatus('file');
   } catch {
     todo.forEach(w => dirty.add(w)); // 下一次存檔再試
@@ -319,7 +310,7 @@ let timer: number | undefined;
 /** 紀錄變更後呼叫；稍微延遲合併多次輸入 */
 export function save(which: Store = 'data'): void {
   dirty.add(which);
-  saveLocal(which);
+  writeLocal(which, value(which));
   if (status !== 'local') setStatus('saving');
   clearTimeout(timer);
   timer = window.setTimeout(flush, 400);

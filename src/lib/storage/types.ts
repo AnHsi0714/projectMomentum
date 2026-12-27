@@ -1,0 +1,23 @@
+import type { AppData, Settings } from '../../types';
+import type { MonthKey, MonthDoc } from './months';
+
+/** 從後端讀到的原始內容，還沒驗證：格式檢查與舊版轉換由 store.ts 負責 */
+export interface Loaded {
+  data: Record<string, unknown>;
+  settings: Record<string, unknown>;
+}
+
+/**
+ * 存紀錄與設定的地方。現在是開發伺服器的檔案（file.ts），之後可以換成雲端資料庫。
+ * 瀏覽器暫存（local.ts）不算後端：每次變更都先寫一份，後端讀不到時才拿來用
+ */
+export interface StorageBackend {
+  /** 讀不到（例如沒有伺服器）時丟出錯誤 */
+  load(): Promise<Loaded>;
+  saveSettings(settings: Settings): Promise<void>;
+  /**
+   * changed 是和上次存檔相比有變動的月份，null 表示那個月已經沒有紀錄。
+   * 以月份為單位存的後端只寫 changed；整份存成一個檔案的後端直接寫 data
+   */
+  saveData(changed: Record<MonthKey, MonthDoc | null>, data: AppData): Promise<void>;
+}
