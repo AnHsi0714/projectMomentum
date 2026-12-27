@@ -1,0 +1,32 @@
+rules_version = '2';
+
+// 每個帳號只能讀寫自己 users/{帳號 id}/ 底下的資料，別人的讀不到也改不了。
+// 只收程式會寫的兩種文件（格式見 src/lib/storage/firestore.ts），其他路徑一律拒絕。
+// 一份文件最大 1 MiB 由 Firestore 本身限制
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid} {
+      function isOwner() {
+        return request.auth != null && request.auth.uid == uid;
+      }
+
+      // 設定：一段 JSON 文字
+      match /meta/settings {
+        allow read, delete: if isOwner();
+        allow create, update: if isOwner()
+          && request.resource.data.keys().hasOnly(['json'])
+          && request.resource.data.json is string;
+      }
+
+      // 一個月的紀錄，文件名是 YYYY-MM
+      match /months/{month} {
+        allow read, delete: if isOwner();
+        allow create, update: if isOwner()
+          && month.matches('^[0-9]{4}-[0-9]{2}$')
+          && request.resource.data.keys().hasOnly(['days', 'reviews'])
+          && (!('days' in request.resource.data) || request.resource.data.days is map)
+          && (!('reviews' in request.resource.data) || request.resource.data.reviews is map);
+      }
+    }
+  }
+}

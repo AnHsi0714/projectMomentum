@@ -17,7 +17,10 @@ import { blocksFor, floatsFor, setCanceled, templateFor } from './lib/schedule';
 import { addTodo, moveTodo, removeTodo, setTodoDone, todosFor } from './lib/todos';
 import { addPreset, presetActsFromDay, presetNameProblem } from './lib/presets';
 import { addSavedPreset } from './lib/settings-draft';
-import { data, exportJson, importJson, load, save, saveSettings, settings, setStatusListener, type SaveStatus } from './lib/store';
+import { data, exportJson, importJson, load, refresh, save, saveNow, saveSettings, settings, setStatusListener, statusText, useBackend } from './lib/store';
+import { cloudEnabled } from './lib/cloud-config';
+import { setLocalScope } from './lib/storage/local';
+import type { User } from 'firebase/auth';
 import { addDays, currentTime, dkey, elapsedMinutes, fmtDur, fmtMD, fmtTime, isDone, isToday, logicalDay, mondayOf, pad, parseKey, todayKey, toMin } from './lib/time';
 import { currentRoute, isRouteHash, state, type ViewId } from './state';
 import { calMonth } from './components/month-cal';
@@ -27,6 +30,7 @@ import { renderReview } from './views/review';
 import { renderTerms } from './views/terms';
 import { renderWeek } from './views/week';
 import { renderSettings } from './views/settings';
+import { signInView } from './components/sign-in';
 import { startTour } from './tour';
 import type { TourId } from './config/tour';
 import { hasTemplateChanges, initSettingsPage, leaveTemplateDraft, settingsStrip } from './settings-page';
@@ -42,12 +46,11 @@ const VIEWS: Record<ViewId, { title: string; render: () => TemplateResult }> = {
   settings: { title: '設定', render: renderSettings },
 };
 
-const STATUS_TEXT: Record<SaveStatus, string> = {
-  file: '已儲存到 data 資料夾',
-  saving: '儲存中…',
-  local: '僅存在瀏覽器，請用 npm run dev 開啟',
-  error: '儲存失敗，請確認伺服器仍在執行',
-};
+/** 載入完成前（雲端版還在登入）不重畫頁面，也不跑時鐘 */
+let ready = false;
+/** 雲端帳號的程式（lib/account.ts），只有雲端版登入後才載入 */
+type Account = typeof import('./lib/account');
+let account: Account | null = null;
 
 function updateClock(now: Date) {
   $('#clock').textContent = `${fmtMD(now)} 週${DAY_NAMES[now.getDay()]} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
@@ -672,6 +675,8 @@ main.addEventListener('click', e => {
   } else if (action) {
     const num = (v: string | undefined) => (v === undefined ? undefined : Number(v));
     handleAction(action.dataset.act!, num(action.dataset.i), num(action.dataset.k));
+  } else if (t.closest('#btn-sign-out')) {
+    void signOutAndReload();
   } else if (t.closest('#btn-export')) {
     exportJson();
   } else if (t.closest('#btn-import')) {
@@ -840,16 +845,16 @@ initSettingsPage(main, { render, setMessage, focusStill });
 setStatusListener(s => {
   const status = $('#save-status');
   status.dataset.state = s;
-  $('#save-text').textContent = STATUS_TEXT[s];
+  $('#save-text').textContent = statusText(s);
   // 螢幕閱讀器只在最終狀態改變時才播報，儲存中不播報，避免每次輸入都被打斷
   if (s !== 'saving') {
     const live = $('#save-live');
-    if (live.textContent !== STATUS_TEXT[s]) live.textContent = STATUS_TEXT[s];
+    if (live.textContent !== statusText(s)) live.textContent = statusText(s);
   }
 });
 
 window.addEventListener('hashchange', () => {
-  if (!isRouteHash(location.hash)) return;
+  if (!ready || !isRouteHash(location.hash)) return;
   // 離開設定頁時，範本有沒儲存的變更先問；想留下來就把網址改回設定頁（不會再觸發 hashchange）
   if (shown === 'settings' && location.hash !== '#/settings' && !leaveTemplateDraft()) {
     history.replaceState(null, '', '#/settings');
@@ -869,10 +874,57 @@ document.querySelector('.skip-link')?.addEventListener('click', e => {
   main.focus();
 });
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) tick();
+  if (document.hidden || !ready) return;
+  tick();
+  // 雲端版：回到這個分頁時重新讀一次，另一台裝置的變更才看得到。調整時間表或改設定到一半時不讀，免得蓋掉
+  if (account && !state.draft && !hasTemplateChanges()) {
+    refresh().then(read => { if (read) render(); }).catch(() => { /* 讀不到就用手上的，下次再讀 */ });
+  }
 });
 
-load().then(() => {
+/** 雲端版還沒登入：顯示登入畫面，登入成功才往下走 */
+function askSignIn(acc: Account): Promise<User> {
+  return new Promise(resolve => {
+    const show = (msg: string, busy = false) => paint(signInView(msg, busy), main);
+    show('');
+    $('#save-text').textContent = '尚未登入';
+    main.addEventListener('click', async function onClick(e) {
+      if (!(e.target as HTMLElement).closest('[data-sign-in]')) return;
+      show('', true);
+      try {
+        const user = await acc.signIn();
+        main.removeEventListener('click', onClick);
+        resolve(user);
+      } catch (err) {
+        show(err instanceof Error && err.message === 'cancelled' ? '登入沒有完成，可以再按一次。' : '登入失敗，請確認網路連線後再試一次。');
+        main.querySelector<HTMLElement>('[data-sign-in]')?.focus();
+      }
+    });
+  });
+}
+
+/** 有 Firebase 設定的版本：先登入，再把資料改存到這個帳號的雲端。沒有設定時什麼都不做，照樣存 data 資料夾 */
+async function signInFirst(): Promise<void> {
+  if (!cloudEnabled) return;
+  const acc = await import('./lib/account');
+  const user = (await acc.currentUser()) ?? (await askSignIn(acc));
+  account = acc;
+  setLocalScope(user.uid);
+  useBackend(acc.backendFor(user));
+  state.account = user.email ?? user.displayName ?? 'Google 帳號';
+  // 在別的分頁登出或換了帳號：重新整理，回到登入畫面或換成新帳號的紀錄
+  acc.onUserChange(u => { if (u?.uid !== user.uid) location.reload(); });
+}
+
+/** 登出：先把沒存的變更送出（離線時最多等 3 秒，沒送出的會留到下次登入再送），再回到登入畫面 */
+async function signOutAndReload(): Promise<void> {
+  await Promise.race([saveNow(), new Promise(r => setTimeout(r, 3000))]);
+  await account?.signOutNow();
+  location.reload();
+}
+
+signInFirst().then(load).then(() => {
+  ready = true;
   // 一天的分界點讀進來之後才知道今天是哪一天（例如分界點 04:00，凌晨 01:00 還算昨天）
   if (state.followToday) state.selDate = logicalDay(currentTime());
   render();

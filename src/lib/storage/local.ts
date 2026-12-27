@@ -4,11 +4,19 @@ export type Store = 'data' | 'settings';
 
 const KEYS: Record<Store, string> = { data: 'momentum.v1', settings: 'momentum.settings.v1' };
 
+/**
+ * 登入雲端後，暫存照帳號分開（key 後面加上帳號 id）：同一個瀏覽器換人登入，
+ * 不會讀到別人的暫存，也不會把它當成舊資料搬進自己的帳號
+ */
+let scope = '';
+export const setLocalScope = (id: string): void => { scope = id ? `:${id}` : ''; };
+const keyOf = (which: Store) => KEYS[which] + scope;
+
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
 export function readLocal(which: Store): Record<string, unknown> {
   try {
-    const v: unknown = JSON.parse(localStorage.getItem(KEYS[which]) ?? '{}');
+    const v: unknown = JSON.parse(localStorage.getItem(keyOf(which)) ?? '{}');
     return isRecord(v) ? v : {};
   } catch {
     return {};
@@ -16,5 +24,5 @@ export function readLocal(which: Store): Record<string, unknown> {
 }
 
 export function writeLocal(which: Store, value: unknown): void {
-  try { localStorage.setItem(KEYS[which], JSON.stringify(value, null, 2)); } catch { /* 空間不夠或停用暫存，照樣交給後端 */ }
+  try { localStorage.setItem(keyOf(which), JSON.stringify(value, null, 2)); } catch { /* 空間不夠或停用暫存，照樣交給後端 */ }
 }

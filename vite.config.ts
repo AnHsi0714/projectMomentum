@@ -1,4 +1,5 @@
 import { defineConfig, type Plugin } from 'vite';
+import { VitePWA } from 'vite-plugin-pwa';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -48,4 +49,34 @@ function dataApi(): Plugin {
   };
 }
 
-export default defineConfig({ plugins: [dataApi()] });
+// 可安裝的網頁（PWA）：建置時產生 manifest 與 service worker，把頁面快取起來，離線也能打開。
+// 新版本等所有分頁都關掉、下次打開才換上，不會在調整時間表到一半時重新整理。npm run dev 不啟用
+const pwa = VitePWA({
+  registerType: 'prompt',
+  includeAssets: ['icons/apple-touch-icon.png', 'icons/icon.svg'],
+  manifest: {
+    name: 'Momentum 律動計畫',
+    short_name: 'Momentum',
+    description: '每天打開就知道現在該做什麼的個人時間表',
+    lang: 'zh-Hant',
+    start_url: '/#/today',
+    display: 'standalone',
+    background_color: '#ffffff',
+    theme_color: '#00778a',
+    icons: [
+      { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+      { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' },
+      { src: 'icons/maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+    ],
+  },
+  workbox: {
+    // 資料 API 與 Firebase 登入用的網址不能回傳快取的頁面
+    navigateFallbackDenylist: [/^\/api\//, /^\/__\//],
+  },
+});
+
+export default defineConfig({
+  plugins: [dataApi(), pwa],
+  // 雲端帳號的程式（Firebase 登入與資料庫）約 650 KB，只有雲端版登入時才載入
+  build: { chunkSizeWarningLimit: 700 },
+});

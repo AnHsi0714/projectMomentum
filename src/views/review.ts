@@ -55,5 +55,14 @@ export function renderReview(): TemplateResult {
         </div>
         <p class="form-msg" id="backup-msg" role="status"></p>
       </section>
+      ${state.account
+        ? html`<section class="sec" id="account-sec">
+            <h2>帳號</h2>
+            <p class="hint">用 ${state.account} 登入，紀錄存在雲端。登出後這台裝置要再登入才看得到紀錄。</p>
+            <div class="actions">
+              <button type="button" class="btn" id="btn-sign-out">登出</button>
+            </div>
+          </section>`
+        : ''}
     </div>`;
 }

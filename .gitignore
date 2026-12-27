@@ -7,3 +7,7 @@ data/settings.json
 
 # 個人的待辦計畫，不提交
 /plan.md
+
+# Firebase 專案設定與部署暫存
+.env*.local
+.firebase/

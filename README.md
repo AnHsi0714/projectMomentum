@@ -73,9 +73,12 @@ npm run dev
 
 ## 資料與隱私
 
-紀錄與設定只存在自己的電腦：專案裡的 `data/momentum.json`（紀錄）與 `data/settings.json`（設定），瀏覽器也會留一份暫存。  
+用 `npm run dev` 時，紀錄與設定只存在自己的電腦：專案裡的 `data/momentum.json`（紀錄）與 `data/settings.json`（設定），瀏覽器也會留一份暫存。  
 這兩個檔案已經列入 `.gitignore`，不會被提交到 Git。  
 要備份請用「回顧」頁的匯出。
+
+也可以部署成雲端版：手機加到主畫面當 App 用，用 Google 帳號登入後，手機和電腦共用同一份紀錄，只有自己讀得到。  
+設定步驟見 [docs/development.md](docs/development.md) 的「雲端版」。
 
 ## 文件
 

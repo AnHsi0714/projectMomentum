@@ -88,7 +88,7 @@
     background: currentcolor;
   }
 
-  &[data-state='file'] {
+  &[data-state='saved'] {
     color: var(--ok);
   }
 

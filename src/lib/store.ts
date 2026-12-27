@@ -15,7 +15,7 @@ import { clockMin, parseKey, setDayStart, toMin } from './time';
 // 紀錄（AppData）與設定（Settings）交給後端存（現在是開發伺服器的檔案，見 storage/），瀏覽器也各留一份暫存。
 // 這裡負責驗證、舊資料轉換與存檔的時機。
 
-export type SaveStatus = 'file' | 'local' | 'saving' | 'error';
+export type SaveStatus = 'saved' | 'local' | 'saving' | 'error';
 
 const emptyData = (): AppData => ({
   checks: {}, schedules: {}, pending: {}, log: {}, confirmed: {}, recover: {}, notes: {}, todos: {}, reviews: {},
@@ -37,7 +37,9 @@ export const settings: Settings = {
   welcomed: false,
 };
 
-const backend: StorageBackend = fileBackend;
+let backend: StorageBackend = fileBackend;
+/** 換成雲端後端，要在 load 之前呼叫 */
+export const useBackend = (b: StorageBackend): void => { backend = b; };
 
 /** 紀錄與設定分開存：存檔時只寫有變動的那個 */
 const value = (which: Store): unknown => (which === 'data' ? data : settings);
@@ -49,6 +51,8 @@ let status: SaveStatus = 'local';
 let onStatus: (s: SaveStatus) => void = () => {};
 export const setStatusListener = (fn: (s: SaveStatus) => void) => { onStatus = fn; };
 const setStatus = (s: SaveStatus) => { status = s; onStatus(s); };
+/** 儲存狀態的文字，照目前的後端 */
+export const statusText = (s: SaveStatus): string => (s === 'saving' ? '儲存中…' : backend.labels[s]);
 
 /**
  * 舊版的資料多一個 modes（每天選正常、調整、恢復），讀進來時轉成新格式。
@@ -268,7 +272,7 @@ export async function load(): Promise<void> {
     merge(src);
     // 遷移時後端還沒有任何月份，全部都要寫
     savedMonths = migrate ? new Map() : printMonths(splitMonths(data));
-    setStatus('file');
+    setStatus('saved');
     if (migrate || moveTemplate) {
       dirty.add('data');
       dirty.add('settings');
@@ -280,6 +284,23 @@ export async function load(): Promise<void> {
     merge(src);
     setStatus('local');
   }
+}
+
+/**
+ * 從後端重新讀一次：另一台裝置可能改過。還有沒存完的變更、或剛才讀不到後端時不讀，免得蓋掉這裡的變更。
+ * 回傳有沒有讀
+ */
+export async function refresh(): Promise<boolean> {
+  const idle = () => status === 'saved' && dirty.size === 0;
+  if (!idle()) return false;
+  const remote = await backend.load();
+  if (!idle()) return false; // 讀的時候又改了東西
+  mergeSettings(remote.settings);
+  merge(remote.data as StoredData);
+  savedMonths = printMonths(splitMonths(data));
+  writeLocal('data', data);
+  writeLocal('settings', settings);
+  return true;
 }
 
 /** 紀錄交給後端：沒有月份變動就不寫 */
@@ -299,7 +320,7 @@ async function flush(): Promise<void> {
   if (status === 'local') return; // 沒有後端，只存瀏覽器
   try {
     for (const w of todo) await (w === 'data' ? saveData() : backend.saveSettings(settings));
-    setStatus('file');
+    setStatus('saved');
   } catch {
     todo.forEach(w => dirty.add(w)); // 下一次存檔再試
     setStatus('error');
@@ -307,6 +328,13 @@ async function flush(): Promise<void> {
 }
 
 let timer: number | undefined;
+
+/** 不等延遲，馬上把還沒存的變更交給後端（例如登出前） */
+export async function saveNow(): Promise<void> {
+  clearTimeout(timer);
+  if (dirty.size) await flush();
+}
+
 /** 紀錄變更後呼叫；稍微延遲合併多次輸入 */
 export function save(which: Store = 'data'): void {
   dirty.add(which);

@@ -24,6 +24,11 @@ async function put(api: string, value: unknown): Promise<void> {
 
 /** 兩個檔案各自整份寫入：紀錄有任何月份變動就寫整個紀錄檔 */
 export const fileBackend: StorageBackend = {
+  labels: {
+    saved: '已儲存到 data 資料夾',
+    local: '僅存在瀏覽器，請用 npm run dev 開啟',
+    error: '儲存失敗，請確認伺服器仍在執行',
+  },
   async load() {
     const [data, settings] = await Promise.all([get(API.data), get(API.settings)]);
     return { data, settings };

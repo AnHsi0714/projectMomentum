@@ -28,9 +28,9 @@
 - 瀏覽器 localStorage 會同步存一份暫存。
   - 第一次啟動時若檔案是空的，會把瀏覽器裡的舊資料搬進檔案。
   - 伺服器沒開時，頁面右上角會顯示「僅存在瀏覽器」。
-- 讀寫經過 `lib/storage/` 的後端介面（`StorageBackend`），現在的後端是上面兩個檔案（`storage/file.ts`）。
+- 讀寫經過 `lib/storage/` 的後端介面（`StorageBackend`）。沒有 Firebase 設定時是上面兩個檔案（`storage/file.ts`），有設定時是雲端（見下面「雲端版」）。
   - 存紀錄時照月份切開（`storage/months.ts`），和上次存檔比對，只把有變動的月份交給後端；整份存一個檔案的後端有變動就寫整份。
-  - 一天約 1 KB、一個月幾十 KB，之後換成雲端資料庫時一個月存一份。
+  - 一天約 1 KB、一個月幾十 KB。
 - 「回顧」頁可匯出／匯入 JSON，備份檔包含紀錄和每週範本；匯入會覆蓋目前所有紀錄，執行前會先確認。
 - 紀錄是個人資料，已列入 `.gitignore`，不會被提交到 Git。
   - 儲存庫若是公開的，提交上去就等於公開你的筆記與回顧。
@@ -162,6 +162,31 @@
   - 舊版的值是勾選當下這一天已經過的分鐘數（1080 就是 18:00），當時只取消運動：讀取時換成那天結束時間晚於它的 `exercise` 時段。
   - 更舊的 `modes` 選過恢復模式的日子，換成那天所有的 `exercise` 時段，存檔後 `modes` 就不再出現。
 
+## 雲端版（PWA 與 Firebase）
+
+`npm run build` 會產生可安裝的網頁（PWA）：手機可以加到主畫面，離線也能打開。  
+有 Firebase 設定時，建置出來的版本要先用 Google 帳號登入，紀錄存在雲端，手機和電腦共用。
+
+- 設定寫在 `.env.production.local`（格式見 `.env.example`，已列入 `.gitignore`），只有建置與 `npm run preview` 會用。`npm run dev` 照樣存 `data/` 資料夾。
+- Firestore 裡每個帳號的資料在 `users/{帳號 id}/` 底下：設定一份，紀錄一個月一份。每天、每週各存成一段 JSON 文字，格式見 `storage/firestore.ts`。
+  - 存檔只改有變動的那幾天，兩台裝置改不同天不會互相蓋掉，同一天以後存的為準。
+  - 切回分頁時重新讀一次，另一台裝置的變更才看得到；調整時間表或改設定到一半時不讀。
+- 安全規則在 `firestore.rules`：只能讀寫自己的資料，只收這兩種文件。
+- 登入後瀏覽器暫存照帳號分開，同一個瀏覽器換人登入不會讀到別人的暫存。
+- 新版本等所有分頁都關掉、下次打開才換上。
+
+### 第一次部署
+
+1. 到 [Firebase 主控台](https://console.firebase.google.com/) 建立專案（不需要 Google Analytics）。
+2. Authentication：開始使用，登入方式啟用 Google。
+3. Firestore Database：建立資料庫，選正式版模式，地區選 `asia-east1`（台灣）。
+4. 專案設定 > 一般 > 你的應用程式：新增網頁應用程式，把設定值抄進 `.env.production.local`。`AUTH_DOMAIN` 填 `你的專案.web.app`。
+5. 登入 Firebase CLI 並選專案：`npx firebase-tools login`，再 `npx firebase-tools use --add`。
+6. `npm run build`，再 `npx firebase-tools deploy`（網頁與安全規則一起部署）。
+7. 打開 `https://你的專案.web.app` 登入，到「回顧」頁匯入從 `npm run dev` 版本匯出的備份。
+
+之後改了程式，重複第 6 步就好。
+
 ## 專案結構
 
 ```
@@ -199,10 +224,13 @@ src/
     todos.ts             待辦事項：新增、勾選完成（同時記進筆記）、移到隔天、刪除
     store.ts             載入、儲存時機、驗證與舊資料轉換
     storage/
-      types.ts           後端介面：讀取、存設定、存變動的月份
+      types.ts           後端介面：讀取、存設定、存變動的月份、狀態文字
       months.ts          紀錄照月份切開與組回，比對哪些月份變了
       file.ts            後端：開發伺服器的 data/ 檔案
-      local.ts           瀏覽器暫存
+      firestore.ts       後端：雲端資料庫，只寫有變動的那幾天
+      local.ts           瀏覽器暫存，登入後照帳號分開
+    cloud-config.ts      Firebase 設定（從 .env 讀），判斷是不是雲端版
+    account.ts           Google 登入、登出，建立雲端後端；只有雲端版才載入
     motion.ts            動態工具：是否減少動態、填錯時搖晃欄位
   components/            元件：傳入資料、回傳 lit-html 模板的函式
     hero.ts              「現在」區塊與進度尺
@@ -220,6 +248,7 @@ src/
     month-cal.ts         週導覽下面展開的月曆
     view-head.ts         每個畫面的頂端標題與導覽按鈕
     welcome.ts           第一次開啟的歡迎卡：先調整作息，或套用範例作息
+    sign-in.ts           雲端版還沒登入時的登入畫面
     time-range.ts        時間範圍（09:00–10:30）
     pending.ts           暫待區
   views/                 每個畫面一個檔案，只負責把元件組起來

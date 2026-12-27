@@ -12,6 +12,8 @@ export const state: {
   selDate: Date;
   /** 是否跟著「今天」走，跨過午夜時會自動換日 */
   followToday: boolean;
+  /** 雲端版登入的帳號（Email），顯示在「回顧」頁；存在資料夾的版本是 null */
+  account: string | null;
   /** 正在調整的那一天的草稿。有草稿就是調整模式，按更新或保存才存檔，不寫進資料檔 */
   draft: Draft | null;
   /**
@@ -44,6 +46,7 @@ export const state: {
 } = {
   selDate: new Date(),
   followToday: true,
+  account: null,
   draft: null,
   recoverTouched: null,
   recoverOpen: null,

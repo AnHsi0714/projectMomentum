@@ -15,9 +15,11 @@
     "@types/node": "^26.6.6",
     "sass": "^1.108.2",
     "typescript": "^7.0.2",
-    "vite": "^8.3.8"
+    "vite": "^8.3.8",
+    "vite-plugin-pwa": "^2.0.0"
   },
   "dependencies": {
+    "firebase": "^13.5.1",
     "lit-html": "^3.3.3"
   }
 }

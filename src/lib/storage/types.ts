@@ -7,11 +7,19 @@ export interface Loaded {
   settings: Record<string, unknown>;
 }
 
+/** 頁面右上角的儲存狀態：存好了、只存在瀏覽器（讀不到後端）、存失敗。儲存中的文字各後端共用 */
+export interface StatusLabels {
+  saved: string;
+  local: string;
+  error: string;
+}
+
 /**
- * 存紀錄與設定的地方。現在是開發伺服器的檔案（file.ts），之後可以換成雲端資料庫。
+ * 存紀錄與設定的地方：開發伺服器的檔案（file.ts）或雲端資料庫（firestore.ts）。
  * 瀏覽器暫存（local.ts）不算後端：每次變更都先寫一份，後端讀不到時才拿來用
  */
 export interface StorageBackend {
+  readonly labels: StatusLabels;
   /** 讀不到（例如沒有伺服器）時丟出錯誤 */
   load(): Promise<Loaded>;
   saveSettings(settings: Settings): Promise<void>;

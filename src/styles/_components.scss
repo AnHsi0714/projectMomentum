@@ -348,6 +348,17 @@
   }
 }
 
+// 雲端版的登入畫面，沿用歡迎卡的框
+.sign-in {
+  p + p {
+    margin-top: 0.5rem;
+  }
+
+  .form-msg {
+    margin-top: 0.75rem;
+  }
+}
+
 // 週導覽與日期
 
 .weeknav {
