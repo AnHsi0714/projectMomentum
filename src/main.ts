@@ -39,6 +39,7 @@ import { hasTemplateChanges, initSettingsPage, leaveTemplateDraft, settingsStrip
 
 const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySelector<T>(sel)!;
 const main = $('#main');
+$('#app-version').textContent = `v${__APP_VERSION__}`;
 
 const VIEWS: Record<ViewId, { title: string; render: () => TemplateResult }> = {
   today: { title: '今天', render: renderToday },

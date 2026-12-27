@@ -1,5 +1,6 @@
 import { defineConfig, type Plugin } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
+import pkg from './package.json' with { type: 'json' };
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -77,6 +78,8 @@ const pwa = VitePWA({
 
 export default defineConfig({
   plugins: [dataApi(), pwa],
+  // 版本號（package.json 的 version）寫進程式，顯示在頁尾，打開網站就知道是哪一版
+  define: { __APP_VERSION__: JSON.stringify(pkg.version) },
   // 雲端帳號的程式（Firebase 登入與資料庫）約 650 KB，只有雲端版登入時才載入
   build: { chunkSizeWarningLimit: 700 },
 });

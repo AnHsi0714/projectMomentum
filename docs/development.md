@@ -188,11 +188,20 @@
 6. `npm run build`，再 `npx firebase-tools deploy`（網頁與安全規則一起部署）。
 7. 打開 `https://你的專案.web.app` 登入，到「回顧」頁匯入從 `npm run dev` 版本匯出的備份。
 
-之後改了程式，push 到 GitHub 的 main 就會自動部署（`.github/workflows/deploy.yml`），進度在 repo 的 Actions 分頁看。
+### 發布新版本
+
+照版本發布：平常 push 到 main 不會部署，網站維持上一個版本。要上線時打版本標籤，GitHub 自動建置、部署，再建立同名的 Release（`.github/workflows/deploy.yml`）。
+
+1. 決定版本號：修 bug 加最後一碼（1.1.0 → 1.1.1），加功能加中間一碼（1.1.0 → 1.2.0），大改加第一碼（1.1.0 → 2.0.0）。
+2. 改 `package.json` 的版本：`npm version 1.2.0 --no-git-tag-version`，連同 `package-lock.json` 一起 commit。
+3. 打標籤並 push：`git push origin main`，再 `git tag v1.2.0`、`git push origin v1.2.0`。
+4. 在 repo 的 Actions 分頁看進度。完成後網站頁尾顯示新的版本號，Releases 頁多一筆，說明從 commit 自動產生。
+
+- 標籤和 `package.json` 的版本不一樣時不會部署。`npm run build` 的檢查沒過也不會部署。
+- 新版有問題要還原：在 Actions 分頁選 Deploy，按 Run workflow，選上一個版本的標籤。
 - 建置時讀 repo Variables 裡的 4 個 `VITE_FIREBASE_*`，部署用的金鑰是 Secret `FIREBASE_SERVICE_ACCOUNT_MOMENTUM_EDE96`（服務帳號 `github-deploy`，只有部署網站的權限）。
-- `npm run build` 的檢查沒過就不會部署。
 - 自動部署只換網站。改了 `firestore.rules` 要自己跑 `npx firebase-tools deploy --only firestore`。
-- 不想等 push，也可以照第 6 步手動部署。
+- 不經過 GitHub 也可以照上面第 6 步手動部署，但頁尾的版本號只看 `package.json`，不代表有打標籤。
 
 ## 專案結構
 

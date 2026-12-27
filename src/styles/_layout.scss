@@ -207,6 +207,11 @@
   color: var(--text-muted);
   font-size: 0.875rem;
 
+  // 版本號靠右，和左邊的規則重點分開
+  .footer-version {
+    margin: 0 0 0 auto;
+  }
+
   // 標題連到規則頁，名稱和導覽列的「規則」一樣，新人才知道這幾句從哪來
   .footer-title {
     color: var(--accent);

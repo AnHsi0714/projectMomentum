@@ -90,7 +90,7 @@ npm run dev
 瀏覽器會自動開啟。這個版本不用登入，紀錄存在專案的 `data/` 資料夾，和網站上的紀錄是分開的。  
 「規則」頁的內容寫在 `src/config/terms.ts`。
 
-push 到 GitHub 的 main 會自動部署到網站，部署設定見 [docs/development.md](docs/development.md) 的「雲端版」。
+網站照版本發布：push 到 main 不會部署，打 `v1.2.0` 這樣的版本標籤才會自動部署，步驟見 [docs/development.md](docs/development.md) 的「發布新版本」。網站頁尾寫著目前的版本號。
 
 ## 資料與隱私
 

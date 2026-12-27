@@ -1,26 +1,37 @@
-# push 到 main 時自動建置並部署網站到 Firebase Hosting（https://momentum-ede96.web.app）。
+# 照版本發布：push 出 v 開頭的標籤（例如 v1.1.0）時，自動建置並部署網站到 Firebase Hosting（https://momentum-ede96.web.app），
+# 再建立同名的 GitHub Release，說明從 commit 自動產生。平常 push 到 main 不部署。發布步驟見 docs/development.md 的「發布新版本」。
 # Firebase 設定從 repo 的 Variables 讀（Settings > Secrets and variables > Actions），部署用的金鑰在 Secrets。
 # 只部署網站；改了 firestore.rules 要在自己電腦跑 npx firebase-tools deploy --only firestore
 name: Deploy
 
 on:
   push:
-    branches: [main]
+    tags: ['v*']
+  # 手動部署：在 Actions 分頁選一個標籤執行，可以重新部署舊版本來還原
   workflow_dispatch:
 
-# 連續 push 時只留最新的一次，舊的部署取消
+# 同時只跑一個部署，新的取消舊的
 concurrency:
   group: deploy
   cancel-in-progress: true
 
 permissions:
-  contents: read
+  contents: write # 建立 Release
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+      # 標籤要和 package.json 的版本一樣，頁尾顯示的版本號才對得上
+      - name: Check version
+        if: github.ref_type == 'tag'
+        run: |
+          want="v$(node -p "require('./package.json').version")"
+          if [ "$GITHUB_REF_NAME" != "$want" ]; then
+            echo "::error::標籤 $GITHUB_REF_NAME 和 package.json 的版本 $want 不一樣"
+            exit 1
+          fi
       - uses: actions/setup-node@v5
         with:
           # Firebase SDK 要 Node 24.12 以上
@@ -42,3 +53,9 @@ jobs:
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_MOMENTUM_EDE96 }}
           projectId: momentum-ede96
           channelId: live
+      # 部署成功才建立 Release；重新部署舊版本時 Release 已經有了，略過
+      - name: Create release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --generate-notes --verify-tag
