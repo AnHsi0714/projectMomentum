@@ -7,7 +7,7 @@ import { habitList } from '../components/habit-list';
 import { hero } from '../components/hero';
 import { pendingList } from '../components/pending';
 import { recoverBox } from '../components/recover';
-import { todoList } from '../components/todo-list';
+import { doneList, todoList } from '../components/todo-list';
 import { legend, timeline } from '../components/timeline';
 import { viewHead } from '../components/view-head';
 import { weekNav } from '../components/week-nav';
@@ -74,7 +74,8 @@ export function renderToday(): TemplateResult {
         ${todoList(dk)}
         <section class="sec field">
           <h2><label for="note">今日產出與進度</label></h2>
-          <p class="hint" id="note-hint">開始前寫要產出什麼，結束時記錄進度與下一步。</p>
+          <p class="hint" id="note-hint">勾完的待辦會列在下面。開始前寫要產出什麼，結束時記錄進度與下一步。</p>
+          ${doneList(dk)}
           <textarea id="note" rows="4" aria-describedby="note-hint" .value=${live(data.notes[dk] ?? '')}></textarea>
         </section>
         ${recoverBox(dk, blocks, now)}

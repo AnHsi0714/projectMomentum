@@ -45,3 +45,6 @@ export const PARK = icon('icon-line', svg`<path d="M8 2v6.5M5.25 5.75L8 8.5l2.75
 
 /** 新增：十字 */
 export const PLUS_ICON = icon('icon-line', svg`<path d="M8 2.5v11M2.5 8h11"/>`);
+
+/** 編輯：斜放的鉛筆 */
+export const PENCIL = icon('icon-line', svg`<path d="M10.5 2.5l3 3-8 8h-3v-3zM8.75 4.25l3 3"/>`);

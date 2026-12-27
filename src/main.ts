@@ -14,7 +14,7 @@ import {
 import { isKnownType, syncMarkStyles } from './lib/kinds';
 import { reducedMotion, shake } from './lib/motion';
 import { blocksFor, floatsFor, setCanceled, templateFor } from './lib/schedule';
-import { addTodo, moveTodo, removeTodo, setTodoDone, todosFor } from './lib/todos';
+import { addTodo, editTodo, moveTodo, removeTodo, setTodoDone, todosFor } from './lib/todos';
 import { addPreset, presetActsFromDay, presetNameProblem } from './lib/presets';
 import { addSavedPreset } from './lib/settings-draft';
 import {
@@ -608,6 +608,42 @@ function handleTodo(btn: HTMLElement): void {
   focusStill(next || $('#todo-text'));
 }
 
+/** 開始編輯一項待辦：那一列換成表單，焦點放到文字欄、選取全部，可以直接重打 */
+function startTodoEdit(id: string): void {
+  state.todoEdit = { dk: dkey(state.selDate), id };
+  render();
+  const input = main.querySelector<HTMLInputElement>('#todo-edit-text');
+  if (!input) return;
+  focusStill(input);
+  input.select();
+}
+
+/** 結束編輯（儲存或取消）：那一列換回原樣，焦點回到它的鉛筆按鈕 */
+function endTodoEdit(id: string, msg?: string): void {
+  state.todoEdit = null;
+  render();
+  if (msg) setMessage('todo-msg', msg);
+  const pencil = main.querySelector<HTMLElement>(`[data-todo-edit="${CSS.escape(id)}"]`);
+  focusStill(pencil || $('#todo-text'));
+}
+
+/** 儲存編輯中的待辦：沒填文字就搖晃欄位並說明，不結束編輯 */
+function submitTodoEdit(form: HTMLFormElement): void {
+  const id = form.dataset.id!;
+  const input = $<HTMLInputElement>('#todo-edit-text');
+  const type = $<HTMLSelectElement>('#todo-edit-type').value;
+  // 已經刪掉的類別照樣留在選單上，選著它儲存就維持原樣
+  const keep = todosFor(dkey(state.selDate)).find(x => x.id === id)?.type;
+  const t = editTodo(dkey(state.selDate), id, input.value, isKnownType(type) || type === keep ? type : '');
+  if (!t) {
+    setMessage('todo-edit-msg', '請先填要做的事。', true);
+    focusStill(input);
+    shake(input);
+    return;
+  }
+  endTodoEdit(id, `已更新「${t.text}」。`);
+}
+
 /** 定時與回到分頁時呼叫：更新時鐘、跨日換日、就地更新「現在」 */
 /**
  * 套用別的裝置的變更（雲端版，見 store.ts 的 applyRemote）。調整時間表、改設定到一半或拖曳中先不套用，
@@ -648,9 +684,15 @@ main.addEventListener('click', e => {
   const stripRow = t.closest<HTMLElement>('[data-row]');
 
   const todoBtn = t.closest<HTMLElement>('[data-todo-move], [data-todo-del]');
+  const todoEditBtn = t.closest<HTMLElement>('[data-todo-edit]');
+  const todoCancel = t.closest<HTMLElement>('[data-todo-cancel]');
 
   if (todoBtn) {
     handleTodo(todoBtn);
+  } else if (todoEditBtn) {
+    startTodoEdit(todoEditBtn.dataset.todoEdit!);
+  } else if (todoCancel) {
+    endTodoEdit(todoCancel.dataset.todoCancel!);
   } else if (t.closest('[data-recover-toggle]')) {
     const dk = dkey(state.selDate);
     state.recoverOpen = state.recoverOpen === dk ? null : dk;
@@ -704,6 +746,11 @@ main.addEventListener('submit', e => {
   if (form.id === 'todo-form') {
     e.preventDefault();
     submitTodo();
+    return;
+  }
+  if (form.id === 'todo-edit-form') {
+    e.preventDefault();
+    submitTodoEdit(form);
     return;
   }
 });
@@ -826,6 +873,13 @@ const KEY_STEP: Record<string, number> = { ArrowLeft: -STEP_MIN, ArrowRight: STE
 main.addEventListener('keydown', e => {
   const t = e.target as HTMLElement;
   if (calKey(e, t)) return;
+  // 編輯待辦時按 Esc 等於取消
+  const editForm = t.closest<HTMLFormElement>('#todo-edit-form');
+  if (editForm && e.key === 'Escape') {
+    e.preventDefault();
+    endTodoEdit(editForm.dataset.id!);
+    return;
+  }
   // 補記開始的時間欄按 Enter 等於按「補記開始」
   if (t.id === 'late-start' && e.key === 'Enter') {
     e.preventDefault();

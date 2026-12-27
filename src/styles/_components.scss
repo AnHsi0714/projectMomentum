@@ -179,7 +179,8 @@
 }
 
 // 只有圖示、沒有框的小動作（例如每一列的暫待、刪除、導覽的關閉）：懸停才出現淺底。
-// 刪除與關閉加 is-danger：懸停或鍵盤移到上面時圖示變成錯誤色、稍微放大，不加底色
+// 刪除與關閉加 is-danger：懸停或鍵盤移到上面時圖示變成錯誤色、稍微放大，不加底色。
+// 編輯加 is-edit：一樣的動作，顏色是亮青色
 .icon-quiet {
   border-color: transparent;
 
@@ -188,13 +189,24 @@
   }
 
   &.is-danger:hover:not(:disabled),
-  &.is-danger:focus-visible {
+  &.is-danger:focus-visible,
+  &.is-edit:hover:not(:disabled),
+  &.is-edit:focus-visible {
     background: transparent;
-    color: var(--danger);
 
     .icon {
       transform: scale(1.2);
     }
+  }
+
+  &.is-danger:hover:not(:disabled),
+  &.is-danger:focus-visible {
+    color: var(--danger);
+  }
+
+  &.is-edit:hover:not(:disabled),
+  &.is-edit:focus-visible {
+    color: var(--accent);
   }
 }
 
@@ -1721,6 +1733,41 @@
   flex-wrap: wrap;
   gap: 0.25rem;
   margin-left: auto;
+}
+
+// 編輯中的待辦：那一列換成和新增一樣的表單，儲存與取消排在類別後面
+.todo.is-editing {
+  display: block;
+  padding-block: 0.5rem;
+
+  > .todo-edit {
+    margin-block: 0;
+  }
+}
+
+.todo-edit-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+// 今日產出與進度上面的勾完的待辦：一項一行，前面是勾，在筆記框上面
+.done-list {
+  margin: 0 0 0.75rem;
+  padding: 0;
+  list-style: none;
+
+  > li {
+    display: flex;
+    align-items: baseline;
+    gap: 0.5rem;
+    padding-block: 0.25rem;
+  }
+}
+
+.done-tick {
+  flex: none;
+  color: var(--ok);
+  font-weight: 700;
 }
 
 // 新增待辦：文字、類別與「+」排成一列，在清單上面。文字欄比類別寬，放不下時換行，「+」跟著類別

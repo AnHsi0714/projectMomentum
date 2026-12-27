@@ -1,25 +1,27 @@
 import type { BlockType, Todo } from '../types';
 import { newId } from './blocks';
-import { typeLabel } from './kinds';
 import { data, save, TODO_MAX } from './store';
 import { addDays, dkey, parseKey } from './time';
 
-// 待辦事項：掛在某一天，手動勾選完成。勾了在那天的「今日產出與進度」記一行，取消勾選就拿掉那一行。
+// 待辦事項：掛在某一天，手動勾選完成。勾完的列在那天的「今日產出與進度」上面，每次畫面更新時從這裡算，不寫進筆記。
 // 沒做完的可以移到隔天，排在隔天清單的最後。
 
 export const todosFor = (dk: string): Todo[] => data.todos[dk] ?? [];
 
-/** 勾完時寫進筆記的那一行，例如「✓ 寫第三章（深度工作）」 */
-export const noteLine = (t: Todo): string => `✓ ${t.text}${t.type ? `（${typeLabel(t.type)}）` : ''}`;
+/** 那天勾完的待辦，依清單的順序 */
+export const doneTodos = (dk: string): Todo[] => todosFor(dk).filter(t => t.done);
 
 function setList(dk: string, list: Todo[]): void {
   if (list.length) data.todos[dk] = list;
   else delete data.todos[dk];
 }
 
-/** 新增一項，排在最後。文字前後的空白拿掉，超過上限的截掉；空白的不新增，回傳 null */
+/** 文字前後的空白拿掉，超過上限的截掉 */
+const cleanText = (text: string): string => text.trim().slice(0, TODO_MAX);
+
+/** 新增一項，排在最後。空白的不新增，回傳 null */
 export function addTodo(dk: string, text: string, type: BlockType | ''): Todo | null {
-  const clean = text.trim().slice(0, TODO_MAX);
+  const clean = cleanText(text);
   if (!clean) return null;
   const t: Todo = { id: newId(), text: clean };
   if (type) t.type = type;
@@ -28,31 +30,24 @@ export function addTodo(dk: string, text: string, type: BlockType | ''): Todo | 
   return t;
 }
 
-/** 筆記加上一行：原本有字而且沒有換行結尾的，先換行 */
-function appendLine(note: string, line: string): string {
-  if (!note) return line;
-  return `${note}${note.endsWith('\n') ? '' : '\n'}${line}`;
+/** 改一項的文字與類別，勾選與位置不變。找不到或文字空白的不改，回傳 null */
+export function editTodo(dk: string, id: string, text: string, type: BlockType | ''): Todo | null {
+  const t = todosFor(dk).find(x => x.id === id);
+  const clean = cleanText(text);
+  if (!t || !clean) return null;
+  t.text = clean;
+  if (type) t.type = type;
+  else delete t.type;
+  save();
+  return t;
 }
 
-/** 筆記拿掉最後一個完全相同的那一行；找不到（例如自己改過）就不動 */
-function removeLine(note: string, line: string): string {
-  const lines = note.split('\n');
-  const at = lines.lastIndexOf(line);
-  if (at < 0) return note;
-  lines.splice(at, 1);
-  return lines.join('\n');
-}
-
-/** 勾選或取消勾選完成，同時在那天的筆記記上或拿掉一行 */
+/** 勾選或取消勾選完成 */
 export function setTodoDone(dk: string, id: string, done: boolean): void {
   const t = todosFor(dk).find(x => x.id === id);
   if (!t || !!t.done === done) return;
   if (done) t.done = true;
   else delete t.done;
-  const note = data.notes[dk] ?? '';
-  const next = done ? appendLine(note, noteLine(t)) : removeLine(note, noteLine(t));
-  if (next) data.notes[dk] = next;
-  else delete data.notes[dk];
   save();
 }
 
@@ -67,7 +62,7 @@ export function moveTodo(dk: string, id: string): string | null {
   return next;
 }
 
-/** 刪掉一項。已經記進筆記的那一行留著，當成做過的紀錄 */
+/** 刪掉一項。勾完的刪掉後也不再列在今日產出與進度 */
 export function removeTodo(dk: string, id: string): void {
   setList(dk, todosFor(dk).filter(x => x.id !== id));
   save();

@@ -43,6 +43,8 @@ export const state: {
   /** 設定頁「複製」的來源星期，null 表示跟著上面選的那一天；複製到的星期 */
   copyFrom: number | null;
   copyTo: number[];
+  /** 正在編輯的待辦事項：哪一天、哪一項。換到別天時那一天的清單照常顯示，回到那天還在編輯 */
+  todoEdit: { dk: string; id: string } | null;
 } = {
   selDate: new Date(),
   followToday: true,
@@ -59,6 +61,7 @@ export const state: {
   sdraft: null,
   copyFrom: null,
   copyTo: [],
+  todoEdit: null,
 };
 
 let lastRoute: ViewId = 'today';
