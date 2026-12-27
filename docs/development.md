@@ -186,7 +186,11 @@
 6. `npm run build`，再 `npx firebase-tools deploy`（網頁與安全規則一起部署）。
 7. 打開 `https://你的專案.web.app` 登入，到「回顧」頁匯入從 `npm run dev` 版本匯出的備份。
 
-之後改了程式，重複第 6 步就好。
+之後改了程式，push 到 GitHub 的 main 就會自動部署（`.github/workflows/deploy.yml`），進度在 repo 的 Actions 分頁看。
+- 建置時讀 repo Variables 裡的 4 個 `VITE_FIREBASE_*`，部署用的金鑰是 Secret `FIREBASE_SERVICE_ACCOUNT_MOMENTUM_EDE96`（服務帳號 `github-deploy`，只有部署網站的權限）。
+- `npm run build` 的檢查沒過就不會部署。
+- 自動部署只換網站。改了 `firestore.rules` 要自己跑 `npx firebase-tools deploy --only firestore`。
+- 不想等 push，也可以照第 6 步手動部署。
 
 ## 專案結構
 
