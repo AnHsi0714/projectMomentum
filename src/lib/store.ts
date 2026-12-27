@@ -7,9 +7,9 @@ import {
   parseTemplate, parseTypes, withBuiltinTypes,
 } from './blocks';
 import { fileBackend } from './storage/file';
-import { readLocal, writeLocal, type Store } from './storage/local';
-import { changedMonths, printMonths, splitMonths, type MonthPrints } from './storage/months';
-import type { StorageBackend } from './storage/types';
+import { readLocal, readPending, writeLocal, writePending, type Store } from './storage/local';
+import { monthOfKey, overlayDays, printDays, SETTINGS_KEY, splitMonths, type MonthDoc, type MonthKey, type Prints } from './storage/months';
+import type { Loaded, StorageBackend } from './storage/types';
 import { clockMin, parseKey, setDayStart, toMin } from './time';
 
 // 紀錄（AppData）與設定（Settings）交給後端存（現在是開發伺服器的檔案，見 storage/），瀏覽器也各留一份暫存。
@@ -41,11 +41,24 @@ let backend: StorageBackend = fileBackend;
 /** 換成雲端後端，要在 load 之前呼叫 */
 export const useBackend = (b: StorageBackend): void => { backend = b; };
 
-/** 紀錄與設定分開存：存檔時只寫有變動的那個 */
 const value = (which: Store): unknown => (which === 'data' ? data : settings);
-const dirty = new Set<Store>();
-/** 上次存到後端時每個月份的內容，存紀錄時只交出變動的月份 */
-let savedMonths: MonthPrints = new Map();
+
+/**
+ * 存檔照天比對（單位見 months.ts 的 Prints）：confirmed 是後端已經有的內容，
+ * 現在的內容和它不同的那幾天，就是還沒存上去的變更，存檔時只送這幾天所在的月份。
+ * 這份清單也記在瀏覽器暫存（writePending），存不上去又重新整理時，才知道哪幾天要用暫存裡的版本
+ */
+let confirmed: Prints = new Map();
+/** 讀不到後端時，上次留下來還沒存上去的項目。那時沒有後端的內容可以比對，等能存時一起送 */
+let carry = new Set<string>();
+
+const currentPrints = (): Prints => printDays(data).set(SETTINGS_KEY, JSON.stringify(settings));
+
+function pendingKeys(prints: Prints = currentPrints()): Set<string> {
+  const out = new Set(carry);
+  for (const k of new Set([...prints.keys(), ...confirmed.keys()])) if (prints.get(k) !== confirmed.get(k)) out.add(k);
+  return out;
+}
 
 let status: SaveStatus = 'local';
 let onStatus: (s: SaveStatus) => void = () => {};
@@ -259,10 +272,13 @@ const isEmpty = (d: object) =>
 /**
  * 啟動時載入：優先讀後端；讀不到（沒有伺服器）時退回瀏覽器暫存。
  * 後端的紀錄是空的但瀏覽器有舊資料，遷移到後端；設定沒有範本但紀錄裡有（舊版），搬到設定。
+ * 上次有沒存上去的變更（離線、額度用完、伺服器沒開），那幾天改用暫存裡的版本再補存；其他天照後端，
+ * 另一台裝置改過的不會被蓋掉
  */
 export async function load(): Promise<void> {
   const local = readLocal('data');
   const localSettings = readLocal('settings');
+  const unsaved = new Set(readPending());
   try {
     const remote = await backend.load();
     const migrate = isEmpty(remote.data) && !isEmpty(local);
@@ -270,60 +286,49 @@ export async function load(): Promise<void> {
     const moveTemplate = remote.settings.template === undefined && src.template !== undefined;
     mergeSettings(moveTemplate ? { template: src.template } : remote.settings);
     merge(src);
-    // 遷移時後端還沒有任何月份，全部都要寫
-    savedMonths = migrate ? new Map() : printMonths(splitMonths(data));
-    setStatus('saved');
-    if (migrate || moveTemplate) {
-      dirty.add('data');
-      dirty.add('settings');
-      await flush();
+    // 遷移時後端還沒有任何資料，全部都要寫
+    confirmed = migrate ? new Map() : currentPrints();
+    if (moveTemplate) confirmed.delete(SETTINGS_KEY);
+    carry = new Set();
+    remoteSettings = JSON.stringify(remote.settings);
+    if (!migrate && unsaved.size) {
+      if (unsaved.has(SETTINGS_KEY) && Object.keys(localSettings).length) mergeSettings(localSettings);
+      // 設定可能換了（範本會影響紀錄的檢查），就算沒有要換的日子也重新檢查一次
+      merge(overlayDays(structuredClone(data) as unknown as Record<string, unknown>, local, unsaved) as StoredData);
     }
+    setStatus('saved');
+    if (pendingKeys().size) await flush();
   } catch {
     const src = local as StoredData;
     mergeSettings(localSettings.template !== undefined ? localSettings : { template: src.template });
     merge(src);
+    confirmed = currentPrints();
+    carry = unsaved;
     setStatus('local');
   }
 }
 
-/**
- * 從後端重新讀一次：另一台裝置可能改過。還有沒存完的變更、或剛才讀不到後端時不讀，免得蓋掉這裡的變更。
- * 回傳有沒有讀
- */
-export async function refresh(): Promise<boolean> {
-  const idle = () => status === 'saved' && dirty.size === 0;
-  if (!idle()) return false;
-  const remote = await backend.load();
-  if (!idle()) return false; // 讀的時候又改了東西
-  mergeSettings(remote.settings);
-  merge(remote.data as StoredData);
-  savedMonths = printMonths(splitMonths(data));
-  writeLocal('data', data);
-  writeLocal('settings', settings);
-  return true;
-}
-
-/** 紀錄交給後端：沒有月份變動就不寫 */
-async function saveData(): Promise<void> {
-  const months = splitMonths(data);
-  const prints = printMonths(months);
-  const changed = changedMonths(months, prints, savedMonths);
-  if (Object.keys(changed).length === 0) return;
-  await backend.saveData(changed, data);
-  savedMonths = prints;
-}
-
+/** 把還沒存上去的項目交給後端：紀錄送那幾天所在的月份，設定變了才送設定 */
 async function flush(): Promise<void> {
-  const todo = [...dirty];
-  dirty.clear();
-  todo.forEach(w => writeLocal(w, value(w)));
+  const prints = currentPrints();
+  const keys = pendingKeys(prints);
+  writePending(keys);
   if (status === 'local') return; // 沒有後端，只存瀏覽器
+  if (keys.size === 0) { setStatus('saved'); return; }
   try {
-    for (const w of todo) await (w === 'data' ? saveData() : backend.saveSettings(settings));
-    setStatus('saved');
+    const months = splitMonths(data);
+    const changed: Record<MonthKey, MonthDoc | null> = {};
+    for (const k of keys) if (k !== SETTINGS_KEY) changed[monthOfKey(k)] = months[monthOfKey(k)] ?? null;
+    if (Object.keys(changed).length) await backend.saveData(changed, data);
+    if (keys.has(SETTINGS_KEY)) await backend.saveSettings(settings);
+    confirmed = prints;
+    carry = new Set();
+    // 送出時又改了東西的話，save 已經排好下一次存檔
+    const left = pendingKeys();
+    writePending(left);
+    setStatus(left.size ? 'saving' : 'saved');
   } catch {
-    todo.forEach(w => dirty.add(w)); // 下一次存檔再試
-    setStatus('error');
+    setStatus('error'); // 清單還在，下一次存檔或 retrySave 再送
   }
 }
 
@@ -332,16 +337,69 @@ let timer: number | undefined;
 /** 不等延遲，馬上把還沒存的變更交給後端（例如登出前） */
 export async function saveNow(): Promise<void> {
   clearTimeout(timer);
-  if (dirty.size) await flush();
+  if (pendingKeys().size) await flush();
 }
 
-/** 紀錄變更後呼叫；稍微延遲合併多次輸入 */
+/** 上次存檔失敗的話再試一次（時鐘每次走都呼叫，例如額度恢復或伺服器重開之後） */
+export function retrySave(): void {
+  if (status === 'error') void flush();
+}
+
+/** 紀錄變更後呼叫；稍微延遲合併多次輸入。還沒存上去的清單馬上記下，存檔前關掉頁面也不會漏 */
 export function save(which: Store = 'data'): void {
-  dirty.add(which);
   writeLocal(which, value(which));
+  writePending(pendingKeys());
   if (status !== 'local') setStatus('saving');
   clearTimeout(timer);
   timer = window.setTimeout(flush, 400);
+}
+
+/** 上次收到的雲端設定（原始文字），用來分辨設定是不是別的裝置改的 */
+let remoteSettings = '';
+/** 別的裝置的變更，還沒套用的最新一份 */
+let incoming: Loaded | null = null;
+
+/** 開始接收別的裝置的變更（後端支援的話）。收到時呼叫 onChange，由畫面決定什麼時候 applyRemote */
+export function watchRemote(onChange: () => void): void {
+  backend.subscribe?.(remote => {
+    incoming = remote;
+    onChange();
+  });
+}
+
+/**
+ * 套用別的裝置的變更：雲端變了、這裡又沒有待存變更的那幾天換成雲端的版本；
+ * 兩邊都改了的，留這裡的（等一下存檔會蓋過去）。回傳紀錄或設定有沒有變，畫面要不要重畫
+ */
+export function applyRemote(): boolean {
+  const remote = incoming;
+  incoming = null;
+  if (!remote) return false;
+  const local = currentPrints();
+  // 設定：別的裝置改了、這裡又沒有待存的設定，才換成雲端的
+  const settingsText = JSON.stringify(remote.settings);
+  const tookSettings = settingsText !== remoteSettings && local.get(SETTINGS_KEY) === confirmed.get(SETTINGS_KEY);
+  remoteSettings = settingsText;
+  if (tookSettings) mergeSettings(remote.settings);
+
+  const theirs = printDays(remote.data as unknown as AppData);
+  const adopt: string[] = [];
+  for (const k of new Set([...theirs.keys(), ...confirmed.keys()])) {
+    if (k === SETTINGS_KEY) continue;
+    const t = theirs.get(k);
+    if (t === confirmed.get(k)) continue;
+    if (local.get(k) === confirmed.get(k)) adopt.push(k);
+    if (t === undefined) confirmed.delete(k);
+    else confirmed.set(k, t);
+  }
+  if (!adopt.length && !tookSettings) return false;
+  // 設定換了也要重新檢查紀錄（範本會影響調整過的時間表）
+  merge(overlayDays(structuredClone(data) as unknown as Record<string, unknown>, remote.data, adopt) as StoredData);
+  if (tookSettings) confirmed.set(SETTINGS_KEY, JSON.stringify(settings));
+  writeLocal('data', data);
+  writeLocal('settings', settings);
+  writePending(pendingKeys());
+  return true;
 }
 
 /** 設定變更後呼叫 */

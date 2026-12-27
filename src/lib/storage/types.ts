@@ -28,4 +28,9 @@ export interface StorageBackend {
    * 以月份為單位存的後端只寫 changed；整份存成一個檔案的後端直接寫 data
    */
   saveData(changed: Record<MonthKey, MonthDoc | null>, data: AppData): Promise<void>;
+  /**
+   * 別的裝置存檔時通知，內容和 load 的格式相同（整份）。不支援的後端沒有這個方法。
+   * 回傳停止通知的函式
+   */
+  subscribe?(onChange: (remote: Loaded) => void): () => void;
 }

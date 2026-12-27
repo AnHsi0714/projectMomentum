@@ -17,7 +17,9 @@ import { blocksFor, floatsFor, setCanceled, templateFor } from './lib/schedule';
 import { addTodo, moveTodo, removeTodo, setTodoDone, todosFor } from './lib/todos';
 import { addPreset, presetActsFromDay, presetNameProblem } from './lib/presets';
 import { addSavedPreset } from './lib/settings-draft';
-import { data, exportJson, importJson, load, refresh, save, saveNow, saveSettings, settings, setStatusListener, statusText, useBackend } from './lib/store';
+import {
+  applyRemote, data, exportJson, importJson, load, retrySave, save, saveNow, saveSettings, settings, setStatusListener, statusText, useBackend, watchRemote,
+} from './lib/store';
 import { cloudEnabled } from './lib/cloud-config';
 import { setLocalScope } from './lib/storage/local';
 import type { User } from 'firebase/auth';
@@ -606,9 +608,20 @@ function handleTodo(btn: HTMLElement): void {
 }
 
 /** 定時與回到分頁時呼叫：更新時鐘、跨日換日、就地更新「現在」 */
+/**
+ * 套用別的裝置的變更（雲端版，見 store.ts 的 applyRemote）。調整時間表、改設定到一半或拖曳中先不套用，
+ * 免得畫面上改到一半的東西對不上，等下一次 tick 再套
+ */
+function syncRemote(): void {
+  if (!ready || state.draft || hasTemplateChanges() || isStripDragging()) return;
+  if (applyRemote()) render();
+}
+
 function tick() {
   const now = currentTime();
   updateClock(now);
+  retrySave();
+  syncRemote();
   if (state.followToday && dkey(state.selDate) !== todayKey(now)) {
     state.selDate = logicalDay(now);
     state.draft = null; // 過了分界點，昨天的調整已經沒有意義
@@ -876,10 +889,6 @@ document.querySelector('.skip-link')?.addEventListener('click', e => {
 document.addEventListener('visibilitychange', () => {
   if (document.hidden || !ready) return;
   tick();
-  // 雲端版：回到這個分頁時重新讀一次，另一台裝置的變更才看得到。調整時間表或改設定到一半時不讀，免得蓋掉
-  if (account && !state.draft && !hasTemplateChanges()) {
-    refresh().then(read => { if (read) render(); }).catch(() => { /* 讀不到就用手上的，下次再讀 */ });
-  }
 });
 
 /** 雲端版還沒登入：顯示登入畫面，登入成功才往下走 */
@@ -933,4 +942,6 @@ signInFirst().then(load).then(() => {
   if (state.followToday) state.selDate = logicalDay(currentTime());
   render();
   window.setInterval(tick, 20_000);
+  // 雲端版：別的裝置存檔時馬上收到
+  watchRemote(syncRemote);
 });

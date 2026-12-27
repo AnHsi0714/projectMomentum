@@ -1,13 +1,14 @@
-import { collection, deleteField, doc, getDoc, getDocs, setDoc, writeBatch, type Firestore } from 'firebase/firestore';
+import { collection, deleteField, doc, getDoc, getDocs, onSnapshot, setDoc, writeBatch, type DocumentData, type Firestore } from 'firebase/firestore';
 import { joinMonths, type MonthDoc, type MonthKey } from './months';
-import type { StorageBackend } from './types';
+import type { Loaded, StorageBackend } from './types';
 
 /**
  * 雲端資料庫（Cloud Firestore）。每個帳號的資料都在 users/{帳號 id}/ 底下，安全規則只讓本人讀寫（見 firestore.rules）：
  *   users/{uid}/meta/settings      { json: 設定 }
  *   users/{uid}/months/{YYYY-MM}   { days: { 日期: 那天的紀錄 }, reviews: { 週一日期: 那週的回答 } }
  * 每天、每週各存成一段 JSON 文字：Firestore 不收陣列裡的陣列與 undefined，存成文字最單純。
- * 存檔只改有變動的那幾天，兩台裝置改不同天不會互相蓋掉；同一天以後存的為準
+ * 存檔只改有變動的那幾天，兩台裝置改不同天不會互相蓋掉；同一天以後存的為準。
+ * 別的裝置存檔時，onSnapshot 會馬上收到（subscribe）
  */
 
 /** 一個月份文件裡的內容：日期或週一日期對應到 JSON 文字 */
@@ -28,6 +29,22 @@ function parseAll<T>(stored: Record<string, string>): Record<string, T> {
     try { out[k] = JSON.parse(text) as T; } catch { /* 丟掉 */ }
   }
   return out;
+}
+
+const storedOf = (raw: DocumentData): StoredMonth => ({ days: texts(raw.days), reviews: texts(raw.reviews) });
+
+/** 讀到的月份與設定轉成 load 的格式 */
+function toLoaded(stored: Map<MonthKey, StoredMonth>, settingsJson: unknown): Loaded {
+  const months: Record<MonthKey, MonthDoc> = {};
+  for (const [key, m] of stored) months[key] = { days: parseAll(m.days), reviews: parseAll(m.reviews) };
+  let settings: Record<string, unknown> = {};
+  if (typeof settingsJson === 'string') {
+    try {
+      const v: unknown = JSON.parse(settingsJson);
+      if (isRecord(v)) settings = v;
+    } catch { /* 壞掉的設定當成沒有，用預設 */ }
+  }
+  return { data: { ...joinMonths(months) }, settings };
 }
 
 const stringifyAll = (o: Record<string, unknown>): Record<string, string> =>
@@ -57,23 +74,30 @@ export function firestoreBackend(db: Firestore, uid: string): StorageBackend {
     async load() {
       // 離線時 Firestore 會改讀這台裝置上的快取
       const [settingsSnap, monthsSnap] = await Promise.all([getDoc(settingsRef), getDocs(monthsRef)]);
-      const months: Record<MonthKey, MonthDoc> = {};
-      known = new Map();
-      for (const d of monthsSnap.docs) {
-        const raw = d.data();
-        const stored: StoredMonth = { days: texts(raw.days), reviews: texts(raw.reviews) };
-        known.set(d.id, stored);
-        months[d.id] = { days: parseAll(stored.days), reviews: parseAll(stored.reviews) };
-      }
-      const json: unknown = settingsSnap.data()?.json;
-      let settings: Record<string, unknown> = {};
-      if (typeof json === 'string') {
-        try {
-          const v: unknown = JSON.parse(json);
-          if (isRecord(v)) settings = v;
-        } catch { /* 壞掉的設定當成沒有，用預設 */ }
-      }
-      return { data: { ...joinMonths(months) }, settings };
+      known = new Map(monthsSnap.docs.map(d => [d.id, storedOf(d.data())]));
+      return toLoaded(known, settingsSnap.data()?.json);
+    },
+
+    subscribe(onChange) {
+      // 月份與設定各自監聽，兩邊都收到過一次之後，任一邊變了就交出整份。
+      // 這台裝置自己還沒送到雲端的寫入（hasPendingWrites）不算別的裝置的變更，略過
+      let stored: Map<MonthKey, StoredMonth> | null = null;
+      let settingsJson: unknown;
+      let gotSettings = false;
+      const emit = () => { if (stored && gotSettings) onChange(toLoaded(stored, settingsJson)); };
+      const offMonths = onSnapshot(monthsRef, snap => {
+        if (snap.metadata.hasPendingWrites) return;
+        stored = new Map(snap.docs.map(d => [d.id, storedOf(d.data())]));
+        known = new Map(stored);
+        emit();
+      }, () => { /* 斷線時 Firestore 會自己重連 */ });
+      const offSettings = onSnapshot(settingsRef, snap => {
+        if (snap.metadata.hasPendingWrites) return;
+        settingsJson = snap.data()?.json;
+        gotSettings = true;
+        emit();
+      }, () => {});
+      return () => { offMonths(); offSettings(); };
     },
 
     saveSettings: settings => setDoc(settingsRef, { json: JSON.stringify(settings) }),
