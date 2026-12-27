@@ -209,6 +209,7 @@
 
 ```
 index.html               頁面骨架（地標、跳過連結、導覽）
+public/icons/            分頁與 App 的圖示：和頁首一樣的「律」字方印，字形從 Noto Serif TC 粗細 900 轉成外框。原稿是 icon.svg（分頁圖示也用它）與 maskable.svg（字縮小，Android 裁成圓形也不會切到），PNG 由這兩個輸出
 vite.config.ts           Vite 設定，內含存檔 API（寫入 data/）
 data/                    使用者紀錄（不進 Git）
 docs/
